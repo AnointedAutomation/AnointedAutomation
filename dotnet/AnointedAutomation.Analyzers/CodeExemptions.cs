@@ -64,7 +64,7 @@ namespace AnointedAutomation.Analyzers
                 return type.Members.All(IsDataMember);
             }
 
-            return type is InterfaceDeclarationSyntax;
+            return type is InterfaceDeclarationSyntax && type.Members.All(static member => !HasBody(member));
         }
 
         /// <summary>
@@ -109,6 +109,22 @@ namespace AnointedAutomation.Analyzers
         }
 
         /// <summary>
+        /// Decides whether a member declaration holds a body or logic, so an interface with such a member is not data.
+        /// </summary>
+        /// <param name="member">The member declaration.</param>
+        /// <returns>True when the member has a body.</returns>
+        private static bool HasBody(MemberDeclarationSyntax member)
+        {
+            return member switch
+            {
+                MethodDeclarationSyntax method => method.Body != null || method.ExpressionBody != null,
+                PropertyDeclarationSyntax property => property.ExpressionBody != null || HasLogicAccessors(property),
+                EventDeclarationSyntax eventDeclaration => HasLogicAccessors(eventDeclaration),
+                _ => false
+            };
+        }
+
+        /// <summary>
         /// Decides whether an event or property accessor list holds logic, such as a block body or an
         /// expression-bodied accessor.
         /// </summary>
@@ -129,7 +145,7 @@ namespace AnointedAutomation.Analyzers
 
             foreach (AccessorDeclarationSyntax accessor in accessorList.Accessors)
             {
-                if (accessor.Body != null)
+                if (accessor.Body != null || accessor.ExpressionBody != null)
                 {
                     return true;
                 }

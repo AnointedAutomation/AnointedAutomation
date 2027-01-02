@@ -48,20 +48,20 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
-        /// Proves git is asked for the diff of the base ref, so the diff set is scoped to the change.
+        /// Proves git is asked for the merge-base diff of the base ref, so the diff set is scoped to the change.
         /// </summary>
         [Fact]
         public void Compute_UsesTheBaseRef()
         {
-            string[] seen = new string[1];
+            List<string[]> calls = new List<string[]>();
             string GitCommand(string[] args)
             {
-                seen[0] = args[2];
+                calls.Add(args);
                 return string.Empty;
             }
 
             _ = DiffSet.Compute("origin/develop", GitCommand);
-            Assert.Equal("origin/develop", seen[0]);
+            Assert.Contains(calls, args => args.Contains("origin/develop...HEAD"));
         }
     }
 }

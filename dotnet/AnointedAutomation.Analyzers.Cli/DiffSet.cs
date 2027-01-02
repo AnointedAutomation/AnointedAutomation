@@ -32,14 +32,15 @@ namespace AnointedAutomation.Analyzers.Cli
                 throw new ArgumentNullException(nameof(git));
             }
 
-            string output = git(new string[] { "diff", "--name-only", baseRef });
-            if (output == null)
+            string output = git(new string[] { "diff", "--name-only", "--diff-filter=d", baseRef + "...HEAD" });
+            string untracked = git(new string[] { "ls-files", "--others", "--exclude-standard" });
+            if (output == null || untracked == null)
             {
                 throw new InvalidOperationException("git did not return any output.");
             }
 
             List<string> files = new List<string>();
-            foreach (string line in output.Split('\n'))
+            foreach (string line in (output + "\n" + untracked).Split('\n'))
             {
                 string trimmed = line.Trim();
                 if (trimmed.Length == 0 || !trimmed.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
