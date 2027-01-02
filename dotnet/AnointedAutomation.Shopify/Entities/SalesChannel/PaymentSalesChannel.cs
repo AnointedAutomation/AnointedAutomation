@@ -46,11 +46,3 @@ public class PaymentSalesChannel: ShopifyObject
     [JsonProperty("unique_token", Order = -1000)]
     public string? UniqueToken { get; set; }
 }
-
-/// <summary>Represents a Shopify next action.</summary>
-public class NextAction
-{
-    /// <summary>Gets or sets the redirect URL.</summary>
-    [JsonProperty("redirect_url")]
-    public Uri? RedirectUrl { get; set; }
-}

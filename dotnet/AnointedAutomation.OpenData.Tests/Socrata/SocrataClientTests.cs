@@ -99,9 +99,9 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
         }
 
         [Fact]
-        public async Task GetPageAsync_NotArray_ThrowsSocrataException()
+        public Task GetPageAsync_NotArray_ThrowsSocrataException()
         {
-            await Assert.ThrowsAsync<SocrataException>(() => Client(new StubHandler(HttpStatusCode.OK, "{}")).GetPageAsync(Query(null, null), CancellationToken.None));
+            return Assert.ThrowsAsync<SocrataException>(() => Client(new StubHandler(HttpStatusCode.OK, "{}")).GetPageAsync(Query(null, null), CancellationToken.None));
         }
 
         [Fact]
@@ -125,12 +125,12 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
         }
 
         [Fact]
-        public async Task GetPageAsync_Timeout_ThrowsTimeoutException()
+        public Task GetPageAsync_Timeout_ThrowsTimeoutException()
         {
             StubHandler handler = new StubHandler(HttpStatusCode.OK, "[]");
             handler.Delay = TimeSpan.FromSeconds(10);
             SocrataClient client = new SocrataClient(new HttpClient(handler), "token", TimeSpan.FromMilliseconds(50));
-            await Assert.ThrowsAsync<TimeoutException>(() => client.GetPageAsync(Query(null, null), CancellationToken.None));
+            return Assert.ThrowsAsync<TimeoutException>(() => client.GetPageAsync(Query(null, null), CancellationToken.None));
         }
 
         [Fact]

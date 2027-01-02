@@ -40,7 +40,7 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int RotationIntervalDays = 7;
         private readonly SortedDictionary<uint, KeyEntry> _entries = new SortedDictionary<uint, KeyEntry>();
-        private readonly object _lock = new object();
+        private readonly System.Threading.Lock _lock = new System.Threading.Lock();
         private bool _disposed;
         private uint _latestEpoch;
 

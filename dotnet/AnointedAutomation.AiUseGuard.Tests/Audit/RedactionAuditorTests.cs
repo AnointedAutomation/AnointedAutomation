@@ -269,7 +269,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
 
         /// <summary>Proves a result made from another text is refused, so the hash cannot describe the wrong value.</summary>
         [Fact]
-        public async Task RecordAsync_ValueNotAtItsSpan_ThrowsArgumentException()
+        public Task RecordAsync_ValueNotAtItsSpan_ThrowsArgumentException()
         {
             RedactionAuditor auditor = new RedactionAuditor(new InMemoryAuditSink(), TestGuards.AuditKey, new FixedTimeProvider());
             RedactionResult result = new RedactionResult(
@@ -277,25 +277,25 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
                 new Detection[] { new Detection("phrase", RedactionCategory.Custom, 0, 3, "abc") },
                 new Dictionary<string, string>(StringComparer.Ordinal));
 
-            await Assert.ThrowsAsync<ArgumentException>(
+            return Assert.ThrowsAsync<ArgumentException>(
                 () => auditor.RecordAsync(result, "abd", "call-14", CancellationToken.None));
         }
 
-        private static async Task RecordAsync(InMemoryAuditSink sink, byte[] key)
+        private static Task RecordAsync(InMemoryAuditSink sink, byte[] key)
         {
-            await RecordAsync(sink, Fixture, "call-1", key);
+            return RecordAsync(sink, Fixture, "call-1", key);
         }
 
-        private static async Task RecordAsync(InMemoryAuditSink sink, string text, string correlationId)
+        private static Task RecordAsync(InMemoryAuditSink sink, string text, string correlationId)
         {
-            await RecordAsync(sink, text, correlationId, TestGuards.AuditKey);
+            return RecordAsync(sink, text, correlationId, TestGuards.AuditKey);
         }
 
-        private static async Task RecordAsync(InMemoryAuditSink sink, string text, string correlationId, byte[] key)
+        private static Task RecordAsync(InMemoryAuditSink sink, string text, string correlationId, byte[] key)
         {
             RedactionAuditor auditor = new RedactionAuditor(sink, key, new FixedTimeProvider());
             RedactionResult result = new PromptRedactor(TestGuards.Default()).Redact(text);
-            await auditor.RecordAsync(result, text, correlationId, CancellationToken.None);
+            return auditor.RecordAsync(result, text, correlationId, CancellationToken.None);
         }
 
         private static async Task<string> WriteLogAsync(string text, byte[] key, string correlationId)

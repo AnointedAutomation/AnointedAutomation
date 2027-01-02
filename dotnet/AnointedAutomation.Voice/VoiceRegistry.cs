@@ -25,7 +25,7 @@ namespace AnointedAutomation.Voice
         /// <summary>How long an empty room keeps host state after its last host write (the token lifetime plus skew).</summary>
         public const long EmptyRoomMaxAgeSeconds = VoiceTokenFormat.MaxLifetimeSeconds + VoiceTokenFormat.ClockSkewSeconds;
         private readonly Func<long> _clock;
-        private readonly object _createLock = new object();
+        private readonly System.Threading.Lock _createLock = new System.Threading.Lock();
         private readonly ConcurrentDictionary<string, long> _invalidatedAt = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
         private readonly VoiceMetrics _metrics;
         private readonly VoiceServerOptions _options;

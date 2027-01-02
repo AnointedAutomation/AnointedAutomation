@@ -22,7 +22,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(30);
         private readonly Func<DateTimeOffset> _clock;
 
-        private readonly object _sweepGate = new object();
+        private readonly System.Threading.Lock _sweepGate = new System.Threading.Lock();
 
         private readonly ConcurrentDictionary<string, Window> _windows = new ConcurrentDictionary<string, Window>(StringComparer.Ordinal);
         private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
@@ -120,7 +120,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private sealed class Window
         {
-            public readonly object Gate = new object();
+            public readonly System.Threading.Lock Gate = new System.Threading.Lock();
             public int Count;
             public TimeSpan Length;
             public DateTimeOffset Start;

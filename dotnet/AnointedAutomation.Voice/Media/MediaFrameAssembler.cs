@@ -23,7 +23,7 @@ namespace AnointedAutomation.Voice.Media
 
         private readonly byte[] _channelKey;
         private readonly Dictionary<string, MediaCipher> _ciphers = new Dictionary<string, MediaCipher>(StringComparer.Ordinal);
-        private readonly object _gate = new object();
+        private readonly System.Threading.Lock _gate = new System.Threading.Lock();
         private readonly Dictionary<string, List<PartialFrame>> _pending = new Dictionary<string, List<PartialFrame>>(StringComparer.Ordinal);
         private bool _disposed;
 

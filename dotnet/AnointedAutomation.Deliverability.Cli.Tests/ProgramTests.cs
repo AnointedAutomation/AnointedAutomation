@@ -54,9 +54,9 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
 
         /// <summary>Proves a null argument array is rejected rather than dereferenced.</summary>
         [Fact]
-        public async Task Main_NullArgs_Throws()
+        public Task Main_NullArgs_Throws()
         {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => Program.Main(null!));
+            return Assert.ThrowsAsync<ArgumentNullException>(() => Program.Main(null!));
         }
 
         /// <summary>Proves an unknown argument prints the usage to standard error and exits 2.</summary>

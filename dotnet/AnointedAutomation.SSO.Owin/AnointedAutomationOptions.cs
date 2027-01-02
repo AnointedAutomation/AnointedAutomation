@@ -166,5 +166,20 @@ namespace AnointedAutomation.SSO.Owin
                 throw new InvalidOperationException("AnointedAutomationOptions.AuthenticationType is required.");
             }
         }
+        /// <summary>The scopes that will be requested, in order and without duplicates.</summary>
+        /// <returns>openid, then email when requested, then the additional scopes.</returns>
+        public IReadOnlyList<string> GetScopes()
+        {
+            List<string> scopes = new List<string> { AnointedAutomationDefaults.OpenIdScope };
+            if (RequestEmail)
+            {
+                scopes.Add(AnointedAutomationDefaults.EmailScope);
+            }
+            foreach (string scope in AdditionalScopes.Where(candidate => !scopes.Contains(candidate, StringComparer.Ordinal)))
+            {
+                scopes.Add(scope);
+            }
+            return scopes;
+        }
     }
 }

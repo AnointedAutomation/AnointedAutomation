@@ -62,13 +62,13 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression, or null to test for any row.</param>
         /// <returns>True if any matching entity exists.</returns>
-        public async Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null)
+        public Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null)
         {
             if (predicate == null)
             {
-                return await _dbSet.AnyAsync();
+                return _dbSet.AnyAsync();
             }
-            return await _dbSet.AnyAsync(predicate);
+            return _dbSet.AnyAsync(predicate);
         }
 
         /// <summary>
@@ -76,13 +76,13 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression, or null to count all.</param>
         /// <returns>The count of matching entities.</returns>
-        public async Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null)
+        public Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null)
         {
             if (predicate == null)
             {
-                return await _dbSet.CountAsync();
+                return _dbSet.CountAsync();
             }
-            return await _dbSet.CountAsync(predicate);
+            return _dbSet.CountAsync(predicate);
         }
 
         /// <summary>
@@ -132,9 +132,9 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression.</param>
         /// <returns>True if any matching entity exists.</returns>
-        public async Task<bool> ExistsAsync(Expression<Func<T, bool>> predicate)
+        public Task<bool> ExistsAsync(Expression<Func<T, bool>> predicate)
         {
-            return await _dbSet.AnyAsync(predicate);
+            return _dbSet.AnyAsync(predicate);
         }
 
         /// <summary>
@@ -152,9 +152,9 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression.</param>
         /// <returns>The first matching entity, or null if none found.</returns>
-        public async Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate)
+        public Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate)
         {
-            return await _dbSet.FirstOrDefaultAsync(predicate);
+            return _dbSet.FirstOrDefaultAsync(predicate);
         }
 
         /// <summary>
@@ -254,10 +254,10 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="entities">The entities with updated values.</param>
         /// <returns>The number of state entries written to the database.</returns>
-        public async Task<int> UpdateRangeAsync(IEnumerable<T> entities)
+        public Task<int> UpdateRangeAsync(IEnumerable<T> entities)
         {
             _dbSet.UpdateRange(entities);
-            return await _context.SaveChangesAsync();
+            return _context.SaveChangesAsync();
         }
     }
 }

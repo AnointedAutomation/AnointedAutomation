@@ -19,33 +19,6 @@ using System.Linq;
 
 namespace AnointedAutomation.Shopify.Webhooks
 {
-    /// <summary>An existing subscription.</summary>
-    public sealed record ShopifyWebhookSubscription(string Id, string Topic, string Uri);
-
-    /// <summary>A wanted subscription: GraphQL topic enum (e.g. ORDERS_CREATE) and delivery URI.</summary>
-    public sealed record ShopifyWebhookTarget(string Topic, string Uri);
-
-    /// <summary>What a sync did for one subscription.</summary>
-    public enum ShopifyWebhookChange
-    {
-        /// <summary>Not set.</summary>
-        Unknown = 0,
-        /// <summary>Already present, left alone.</summary>
-        Kept = 1,
-        /// <summary>Created.</summary>
-        Created = 2,
-        /// <summary>Stale (under the managed prefix, not wanted), deleted.</summary>
-        Deleted = 3,
-        /// <summary>The create or delete failed; see Error.</summary>
-        Failed = 4,
-    }
-
-    /// <summary>One sync outcome.</summary>
-    public sealed record ShopifyWebhookOutcome(string Topic, string Uri, ShopifyWebhookChange Change, string? SubscriptionId, string? Error);
-
-    /// <summary>The diff between wanted and existing subscriptions.</summary>
-    public sealed record ShopifyWebhookPlan(IReadOnlyList<ShopifyWebhookSubscription> Keep, IReadOnlyList<ShopifyWebhookTarget> Create,
-        IReadOnlyList<ShopifyWebhookSubscription> Delete);
 
     /// <summary>Lists, creates and deletes webhook subscriptions, and syncs them to a wanted set.</summary>
     public sealed class ShopifyWebhookRegistrar

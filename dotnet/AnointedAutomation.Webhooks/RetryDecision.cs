@@ -4,17 +4,6 @@ using System;
 
 namespace AnointedAutomation.Webhooks
 {
-    /// <summary>
-    /// What to do after a try failed: wait and try again, or stop for good.
-    /// </summary>
-    public enum RetryAction
-    {
-        /// <summary>Wait <see cref="RetryDecision.Delay"/> and try again.</summary>
-        RetryAfter,
-
-        /// <summary>Stop trying; the delivery will not be delivered by this policy.</summary>
-        GiveUp,
-    }
 
     /// <summary>
     /// The immutable answer of <see cref="RetryPlanner.Plan"/>: the action to take, the wait when there is one, and a

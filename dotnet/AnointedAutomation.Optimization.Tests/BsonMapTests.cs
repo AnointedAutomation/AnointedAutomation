@@ -271,4 +271,26 @@ namespace AnointedAutomation.Optimization.Tests
             { "nothing", BsonNull.Value },
         };
     }
+
+    public partial class BsonMapTests
+    {
+        /// <summary>
+        /// Proves GetLongOr logs a Warning and uses the fallback for a Decimal128 outside the decimal range, the
+        /// behaviour the Repository.Mongo suite pinned.
+        /// </summary>
+        [Fact]
+        public void GetLongOr_Decimal128OutsideTheDecimalRange_LogsAWarningAndUsesTheFallback()
+        {
+            BsonDocument doc = new BsonDocument { { "huge", Decimal128.Parse("1E+100") } };
+
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                Assert.Equal(5L, doc.GetLongOr("huge", 5L));
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.Equal(typeof(OverflowException).FullName, log.ExceptionType);
+            }
+        }
+    }
+
 }

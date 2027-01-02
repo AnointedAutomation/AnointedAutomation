@@ -24,7 +24,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         private readonly HashSet<string> _allowProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly IpNetworkList _configured;
         private readonly IpNetworkList _configuredProxies;
-        private readonly object _gate = new object();
+        private readonly System.Threading.Lock _gate = new System.Threading.Lock();
         private readonly ConcurrentDictionary<string, IpNetworkList> _lists = new ConcurrentDictionary<string, IpNetworkList>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _proxyProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private IpNetworkList _trusted;

@@ -5,29 +5,6 @@ using System;
 
 namespace AnointedAutomation.Shopify.GraphQL
 {
-    /// <summary>How a call ended: whether it was answered, and whether a failed call could have changed the store.</summary>
-    public enum ShopifyCallOutcome
-    {
-        /// <summary>Not set.</summary>
-        Unknown = 0,
-
-        /// <summary>Shopify answered and the call did not apply (4xx, top-level errors, userErrors, retries exhausted on
-        /// a safe call).</summary>
-        Failed = 1,
-
-        /// <summary>A mutation without an idempotency key met a 5xx or a network failure: it may or may not have applied.
-        /// It was NOT resent. Reconcile by reading the store before acting again.</summary>
-        Indeterminate = 2,
-
-        /// <summary>The call got a final 2xx answer that is not THROTTLED. Only on a <see cref="ShopifyGraphQlFinalResult"/>,
-        /// never on an exception.</summary>
-        Answered = 3,
-
-        /// <summary>The call was not sent: the cost bucket needs longer than the request's wait budget
-        /// (<see cref="ShopifyGraphQlRequest.MaxPreSendWait"/>). Nothing was reserved; try again at
-        /// <see cref="ShopifyGraphQlException.RetryNotBefore"/>.</summary>
-        NotSent = 4,
-    }
 
     /// <summary>A Shopify GraphQL call that failed. Carries no body and no token.</summary>
     public sealed class ShopifyGraphQlException : Exception

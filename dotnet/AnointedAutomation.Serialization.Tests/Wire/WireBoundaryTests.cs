@@ -11,39 +11,6 @@ using Xunit;
 
 namespace AnointedAutomation.Serialization.Tests.Wire
 {
-    /// <summary>A typed vendor DTO (hybrid member casing: value types camelCase, references PascalCase).</summary>
-    public class WireOrderDto
-    {
-        /// <summary>Creation time.</summary>
-        [JsonPropertyOrder(2)]
-        public DateTime createdAt { get; set; }
-
-        /// <summary>Order id.</summary>
-        [JsonPropertyOrder(0)]
-        public string OrderId { get; set; } = string.Empty;
-
-        /// <summary>Quantity.</summary>
-        [JsonPropertyOrder(1)]
-        public int quantity { get; set; }
-    }
-
-    /// <summary>A DTO that wrongly pins a wire name.</summary>
-    public class WirePinnedDto
-    {
-        /// <summary>Pinned member.</summary>
-        [JsonPropertyName("pinned")]
-        public string Foo { get; set; } = string.Empty;
-    }
-
-    /// <summary>A DTO whose two members render to one vendor key.</summary>
-    public class WireCollidingDto
-    {
-        /// <summary>First member.</summary>
-        public string OrderId { get; set; } = string.Empty;
-
-        /// <summary>Second member, same snake_case rendering.</summary>
-        public string Order_id { get; set; } = string.Empty;
-    }
 
     /// <summary>The raw JsonNode path and the typed path of the wire boundary.</summary>
     public class WireBoundaryTests

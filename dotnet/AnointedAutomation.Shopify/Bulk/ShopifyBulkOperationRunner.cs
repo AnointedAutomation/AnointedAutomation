@@ -25,39 +25,6 @@ using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Shopify.Bulk
 {
-    /// <summary>Timing collaborators of <see cref="ShopifyBulkOperationRunner"/>. Every property is required.</summary>
-    public sealed class ShopifyBulkOperationRunnerOptions
-    {
-        /// <summary>Clock for the deadlines.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public required TimeProvider Clock { get; init; }
-
-        /// <summary>How the runner waits (Task.Delay in production, a recorder in tests).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public required Func<TimeSpan, CancellationToken, Task> Delay { get; init; }
-
-        /// <summary>Longest wait between polls (the interval doubles up to this).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public required TimeSpan MaxPollInterval { get; init; }
-
-        /// <summary>How long one operation (or a busy slot) is waited on before giving up.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public required TimeSpan MaxWait { get; init; }
-
-        /// <summary>First wait between polls.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public required TimeSpan PollInterval { get; init; }
-
-        /// <summary>2 s first poll, 30 s cap, 25 h budget (Shopify stops a bulk operation after about 24 h).</summary>
-        public static ShopifyBulkOperationRunnerOptions Standard() => new ShopifyBulkOperationRunnerOptions
-        {
-            PollInterval = TimeSpan.FromSeconds(2),
-            MaxPollInterval = TimeSpan.FromSeconds(30),
-            MaxWait = TimeSpan.FromHours(25),
-            Delay = (wait, token) => Task.Delay(wait, token),
-            Clock = TimeProvider.System,
-        };
-    }
 
     /// <summary>Runs and reads Shopify bulk operations.</summary>
     public sealed class ShopifyBulkOperationRunner

@@ -53,12 +53,4 @@ namespace AnointedAutomation.Concepts.Providers
             return null;
         }
     }
-
-    /// <summary>
-    /// The Retry-After delay seen by one attempt, if the response carried one.
-    /// </summary>
-    internal sealed class RetryAfterSlot
-    {
-        public TimeSpan? Delay { get; set; }
-    }
 }

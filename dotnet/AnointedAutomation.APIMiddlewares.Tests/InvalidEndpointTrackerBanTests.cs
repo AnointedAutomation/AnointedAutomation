@@ -421,9 +421,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 options);
         }
 
-        private static async Task Hit(InvalidEndpointTrackerMiddleware middleware, string ip, string path, Action<HttpRequest>? configure = null)
+        private static Task Hit(InvalidEndpointTrackerMiddleware middleware, string ip, string path, Action<HttpRequest>? configure = null)
         {
-            await middleware.InvokeAsync(NewContext(ip, path, configure));
+            return middleware.InvokeAsync(NewContext(ip, path, configure));
         }
 
         private static DefaultHttpContext NewContext(string ip, string path, Action<HttpRequest>? configure = null)

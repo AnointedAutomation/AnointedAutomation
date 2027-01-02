@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
     public sealed class InterpretationLedger
     {
         private readonly TimeProvider clock;
-        private readonly object gate = new object();
+        private readonly System.Threading.Lock gate = new System.Threading.Lock();
         private readonly Dictionary<string, Task<InterpretationEntry>> inFlight = new Dictionary<string, Task<InterpretationEntry>>(StringComparer.Ordinal);
         private readonly IPromotionPolicy policy;
         private readonly IInterpretationStore store;
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         /// <param name="ask">Asks the language engine; called at most once per owner, query and model.</param>
         /// <param name="cancellationToken">Cancels only this caller's wait; the shared ask runs to completion.</param>
         /// <returns>The cached or newly recorded entry.</returns>
-        public async Task<InterpretationEntry> GetOrRecord(
+        public Task<InterpretationEntry> GetOrRecord(
             OwnerScope owner,
             string queryKey,
             string model,
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
                 }
             }
 
-            return await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return pending.WaitAsync(cancellationToken);
         }
 
         /// <summary>

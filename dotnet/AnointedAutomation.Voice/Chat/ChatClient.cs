@@ -231,12 +231,12 @@ namespace AnointedAutomation.Voice.Chat
         /// <returns>A task that completes when the pong arrives.</returns>
         /// <exception cref="ChatClientException">The connection is closed or was lost.</exception>
         /// <exception cref="TimeoutException">No pong within the request timeout.</exception>
-        public async Task PingAsync(CancellationToken cancellationToken)
+        public Task PingAsync(CancellationToken cancellationToken)
         {
             byte[] nonce = RandomNumberGenerator.GetBytes(PingLength);
             string key = Convert.ToHexString(nonce);
             TaskCompletionSource<bool> pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            await RequestAsync(ChatFrameType.Ping, nonce, pending, () => Register(_pendingPings, key, pending), () => Unregister(_pendingPings, key), cancellationToken).ConfigureAwait(false);
+            return RequestAsync(ChatFrameType.Ping, nonce, pending, () => Register(_pendingPings, key, pending), () => Unregister(_pendingPings, key), cancellationToken);
         }
 
         /// <summary>Publishes this device's public bundle.</summary>
@@ -268,7 +268,7 @@ namespace AnointedAutomation.Voice.Chat
         /// <exception cref="InvalidOperationException">A report of the same message is already waiting.</exception>
         /// <exception cref="ChatClientException">The connection is closed or was lost.</exception>
         /// <exception cref="TimeoutException">No answer within the request timeout.</exception>
-        public async Task<ChatStatus> ReportAsync(ChatQueuedMessage delivered, ReadOnlyMemory<byte> frankingKey, ReadOnlyMemory<byte> message, CancellationToken cancellationToken)
+        public Task<ChatStatus> ReportAsync(ChatQueuedMessage delivered, ReadOnlyMemory<byte> frankingKey, ReadOnlyMemory<byte> message, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(delivered);
             RequireLength(frankingKey, ChatCodec.CommitmentLength, nameof(frankingKey));
@@ -278,7 +278,7 @@ namespace AnointedAutomation.Voice.Chat
             RequirePayload(payload, nameof(message));
             string key = Convert.ToHexString(delivered.MessageId.Span);
             TaskCompletionSource<ChatStatus> pending = new TaskCompletionSource<ChatStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
-            return await RequestAsync(ChatFrameType.Report, payload, pending, () => Register(_pendingReports, key, pending), () => Unregister(_pendingReports, key), cancellationToken).ConfigureAwait(false);
+            return RequestAsync(ChatFrameType.Report, payload, pending, () => Register(_pendingReports, key, pending), () => Unregister(_pendingReports, key), cancellationToken);
         }
 
         /// <summary>Sends one sealed envelope to recipient devices.</summary>
@@ -292,7 +292,7 @@ namespace AnointedAutomation.Voice.Chat
         /// <exception cref="InvalidOperationException">A send with the same message id is already waiting.</exception>
         /// <exception cref="ChatClientException">The connection is closed or was lost.</exception>
         /// <exception cref="TimeoutException">No answer within the request timeout.</exception>
-        public async Task<ChatStatus> SendAsync(ReadOnlyMemory<byte> messageId, ReadOnlyMemory<byte> commitment, IReadOnlyList<string> recipientDeviceIds, ReadOnlyMemory<byte> envelope, CancellationToken cancellationToken)
+        public Task<ChatStatus> SendAsync(ReadOnlyMemory<byte> messageId, ReadOnlyMemory<byte> commitment, IReadOnlyList<string> recipientDeviceIds, ReadOnlyMemory<byte> envelope, CancellationToken cancellationToken)
         {
             RequireLength(messageId, ChatCodec.MessageIdLength, nameof(messageId));
             RequireLength(commitment, ChatCodec.CommitmentLength, nameof(commitment));
@@ -311,7 +311,7 @@ namespace AnointedAutomation.Voice.Chat
             RequirePayload(payload, nameof(envelope));
             string key = Convert.ToHexString(messageId.Span);
             TaskCompletionSource<ChatStatus> pending = new TaskCompletionSource<ChatStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
-            return await RequestAsync(ChatFrameType.Send, payload, pending, () => Register(_pendingSends, key, pending), () => Unregister(_pendingSends, key), cancellationToken).ConfigureAwait(false);
+            return RequestAsync(ChatFrameType.Send, payload, pending, () => Register(_pendingSends, key, pending), () => Unregister(_pendingSends, key), cancellationToken);
         }
 
         private static byte[] BuildFrame(ChatFrameType type, byte[] payload)

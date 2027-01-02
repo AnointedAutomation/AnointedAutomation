@@ -14,37 +14,6 @@ using AnointedAutomation.Search.Scoring;
 
 namespace AnointedAutomation.Search.Index
 {
-    /// <summary>One document's occurrences of one term in one field.</summary>
-    public readonly struct Posting
-    {
-        private readonly int _docId;
-        private readonly int _termFreq;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="Posting"/> class.
-        /// </summary>
-        /// <param name="docId">The doc ID.</param>
-        /// <param name="termFreq">The term freq.</param>
-        /// <param name="positions">The positions.</param>
-        public Posting(int docId, int termFreq, int[] positions)
-        {
-            _docId = docId;
-            _termFreq = termFreq;
-            Positions = positions;
-        }
-
-        /// <summary>The id of the document the term occurs in.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public int DocId => _docId;
-
-        /// <summary>Sorted positions; empty for fields that do not keep them.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public int[] Positions { get; }
-
-        /// <summary>How many times the term occurs in the document.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int TermFreq => _termFreq;
-    }
 
     /// <summary>An immutable in-memory inverted index over a fixed list of text fields. Terms are per field
     /// (Lucene's field + term), with per field document frequencies, lengths and a sorted term dictionary.</summary>

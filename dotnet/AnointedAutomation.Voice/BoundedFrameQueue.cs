@@ -16,7 +16,7 @@ namespace AnointedAutomation.Voice
     public sealed class BoundedFrameQueue
     {
         private readonly byte[]?[] _items;
-        private readonly object _lock = new object();
+        private readonly System.Threading.Lock _lock = new System.Threading.Lock();
         private readonly SemaphoreSlim _signal = new SemaphoreSlim(0, 1);
         private bool _completed;
         private int _count;

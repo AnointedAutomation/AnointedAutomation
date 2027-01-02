@@ -11,24 +11,6 @@ using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
-    /// <summary>The agent files the URL audit asks for, so one soft-404 rule covers all of them.</summary>
-    internal enum AgentFileKind
-    {
-        /// <summary>Not specified.</summary>
-        None = 0,
-
-        /// <summary>The robots policy.</summary>
-        Robots,
-
-        /// <summary>The XML sitemap.</summary>
-        Sitemap,
-
-        /// <summary>The curated llms.txt index.</summary>
-        Llms,
-
-        /// <summary>The machine readable llms.json file.</summary>
-        LlmsJson
-    }
 
     /// <summary>
     /// The agent-file rules both audits share: robots policy, llms.txt, llms.json and JSON-LD. Keeping one owner means

@@ -25,7 +25,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Guards the cache.
         /// </summary>
-        private readonly object gate = new object();
+        private readonly System.Threading.Lock gate = new System.Threading.Lock();
 
         /// <summary>
         /// The cached text, most recently used first.

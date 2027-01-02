@@ -15,11 +15,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Privacy
     public sealed class DataSubjectAccessHandlerTests
     {
         [Fact]
-        public async Task AbortedRequestNeverCallsExporter()
+        public Task AbortedRequestNeverCallsExporter()
         {
             DefaultHttpContext context = Authenticated();
             context.RequestAborted = new CancellationToken(true);
-            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            return Assert.ThrowsAsync<OperationCanceledException>(() =>
                 DataSubjectAccessHandler.HandleAsync<string>(context, (_, _, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(5)));
         }
 

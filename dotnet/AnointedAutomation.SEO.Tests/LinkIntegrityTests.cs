@@ -471,7 +471,7 @@ namespace AnointedAutomation.SEO.Tests
         private sealed class FakeHandler : HttpMessageHandler
         {
             private readonly Dictionary<string, Answer> _answers = new Dictionary<string, Answer>(StringComparer.Ordinal);
-            private readonly object _sync = new object();
+            private readonly System.Threading.Lock _sync = new System.Threading.Lock();
             private int _inFlight;
             private int _maxInFlight;
 

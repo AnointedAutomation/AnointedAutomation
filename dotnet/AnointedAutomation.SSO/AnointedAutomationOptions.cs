@@ -7,7 +7,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+#if NETFRAMEWORK
+namespace AnointedAutomation.SSO.Owin
+#else
 namespace AnointedAutomation.SSO
+#endif
 {
     /// <summary>
     /// Settings for "Sign in with Anointed Automation". <see cref="ClientId"/>, <see cref="ClientSecret"/> and
@@ -115,4 +119,24 @@ namespace AnointedAutomation.SSO
             }
         }
     }
+
+    public partial class AnointedAutomationOptions
+    {
+        /// <summary>The scopes that will be requested, in order and without duplicates.</summary>
+        /// <returns>openid, then email when requested, then the additional scopes.</returns>
+        public IReadOnlyList<string> GetScopes()
+        {
+            List<string> scopes = new List<string> { AnointedAutomationDefaults.OpenIdScope };
+            if (RequestEmail)
+            {
+                scopes.Add(AnointedAutomationDefaults.EmailScope);
+            }
+            foreach (string scope in AdditionalScopes.Where(candidate => !scopes.Contains(candidate, StringComparer.Ordinal)))
+            {
+                scopes.Add(scope);
+            }
+            return scopes;
+        }
+    }
+
 }

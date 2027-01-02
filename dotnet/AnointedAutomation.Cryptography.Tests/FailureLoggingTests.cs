@@ -31,7 +31,7 @@ namespace AnointedAutomation.Cryptography.Tests
             sealedValue[0] ^= 0x01;
             byte[] opened = new byte[plaintext.Length];
             List<LogMessage> captured = new List<LogMessage>();
-            object gate = new object();
+            System.Threading.Lock gate = new System.Threading.Lock();
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 lock (gate)

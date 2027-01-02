@@ -9,16 +9,6 @@ using Xunit;
 
 namespace AnointedAutomation.Deliverability.Tests
 {
-    /// <summary>
-    /// Marks the parity tests as a collection that never runs next to another one, because they read the
-    /// process-wide resolver construction counter.
-    /// </summary>
-    [CollectionDefinition(ParityCollectionDefinition.Name, DisableParallelization = true)]
-    public static class ParityCollectionDefinition
-    {
-        /// <summary>The collection name.</summary>
-        public const string Name = "Deliverability parity fixtures";
-    }
 
     /// <summary>
     /// Covers #846: one shared fixture set, read by both stacks, proves every checker prints the same report for the

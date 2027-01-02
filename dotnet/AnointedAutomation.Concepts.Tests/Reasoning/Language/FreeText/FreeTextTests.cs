@@ -149,11 +149,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         }
 
         [Fact]
-        public async Task Reasoner_InvalidReply_Throws()
+        public Task Reasoner_InvalidReply_Throws()
         {
             FreeTextReasoner reasoner = new FreeTextReasoner(new FakeStructuredModel("{}"));
 
-            await Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(new FreeTextQuestion("Hi", AskMode.DreamAnalysis), CancellationToken.None));
+            return Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(new FreeTextQuestion("Hi", AskMode.DreamAnalysis), CancellationToken.None));
         }
 
         [Fact]

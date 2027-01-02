@@ -88,9 +88,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>True when the collection exists.</returns>
-        async Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken)
+        Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.CollectionExistsAsync(Database, collectionName, cancellationToken);
+            return MongoGatewayOps.CollectionExistsAsync(Database, collectionName, cancellationToken);
         }
 
         /// <summary>
@@ -109,10 +109,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <param name="collation">The collation used to compare strings; required.</param>
-        async Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
+        Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
-            return await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Collation = collation });
+            return Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Collation = collation });
         }
 
         /// <summary>
@@ -130,9 +130,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The number of matches.</returns>
-        async Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, cancellationToken: cancellationToken);
+            return Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -145,10 +145,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="limit">The most to count (1 or more; 0 or less throws).</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The number of matches, at most <paramref name="limit"/>.</returns>
-        async Task<long> CountUpToAsync<T>(string collectionName, FilterDefinition<T> filter, int limit, CancellationToken cancellationToken)
+        Task<long> CountUpToAsync<T>(string collectionName, FilterDefinition<T> filter, int limit, CancellationToken cancellationToken)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-            return await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Limit = limit }, cancellationToken);
+            return Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Limit = limit }, cancellationToken);
         }
 
         /// <summary>
@@ -159,9 +159,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="compressor">The block compressor; <see cref="MongoBlockCompressor.ServerDefault"/> passes no storage engine option, and <see cref="MongoBlockCompressor.None"/> (no choice made) throws <see cref="ArgumentOutOfRangeException"/>.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>True when this call created the collection; false when it already existed.</returns>
-        async Task<bool> CreateCollectionAsync(string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
+        Task<bool> CreateCollectionAsync(string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.CreateCollectionIfMissingAsync(Database, collectionName, compressor, cancellationToken);
+            return MongoGatewayOps.CreateCollectionIfMissingAsync(Database, collectionName, compressor, cancellationToken);
         }
 
         /// <summary>
@@ -178,9 +178,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="document">The document to create.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        async Task CreateDocumentAsync<T>(string collectionName, T document, CancellationToken cancellationToken)
+        Task CreateDocumentAsync<T>(string collectionName, T document, CancellationToken cancellationToken)
         {
-            await Database.GetCollection<T>(collectionName).InsertOneAsync(document, cancellationToken: cancellationToken);
+            return Database.GetCollection<T>(collectionName).InsertOneAsync(document, cancellationToken: cancellationToken);
         }
 
         // ---- Standard write queries (additive) -----------------------------
@@ -236,9 +236,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The delete result.</returns>
-        async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).DeleteOneAsync(filter, cancellationToken);
+            return Database.GetCollection<T>(collectionName).DeleteOneAsync(filter, cancellationToken);
         }
 
         /// <summary><see cref="DeleteDocumentAsync{T}(string, FilterDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
@@ -248,9 +248,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this delete; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The delete result.</returns>
-        async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).DeleteOneAsync(filter, cancellationToken);
+            return MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).DeleteOneAsync(filter, cancellationToken);
         }
 
         /// <summary>
@@ -267,9 +267,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The delete result.</returns>
-        async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).DeleteManyAsync(filter, cancellationToken);
+            return Database.GetCollection<T>(collectionName).DeleteManyAsync(filter, cancellationToken);
         }
 
         /// <summary><see cref="DeleteManyAsync{T}(string, FilterDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
@@ -279,9 +279,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this delete; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The delete result.</returns>
-        async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).DeleteManyAsync(filter, cancellationToken);
+            return MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).DeleteManyAsync(filter, cancellationToken);
         }
 
         /// <summary>
@@ -317,10 +317,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="indexName">The index name; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        async Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
-            await Database.GetCollection<BsonDocument>(collectionName).Indexes.DropOneAsync(indexName, cancellationToken);
+            return Database.GetCollection<BsonDocument>(collectionName).Indexes.DropOneAsync(indexName, cancellationToken);
         }
 
         // ---- More gateway operations (additive, default bodies, 6.1.0) ----------------------------------------------
@@ -332,9 +332,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="indexName">The name of the index; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>True when this call dropped the index; false when it was not present.</returns>
-        async Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.DropIndexIfExistsAsync(Database.GetCollection<BsonDocument>(collectionName), indexName, cancellationToken);
+            return MongoGatewayOps.DropIndexIfExistsAsync(Database.GetCollection<BsonDocument>(collectionName), indexName, cancellationToken);
         }
 
         // ---- Index management (additive) -----------------------------------
@@ -360,10 +360,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="model">The index model; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The name of the index.</returns>
-        async Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
+        Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(model);
-            return await Database.GetCollection<T>(collectionName).Indexes.CreateOneAsync(model, cancellationToken: cancellationToken);
+            return Database.GetCollection<T>(collectionName).Indexes.CreateOneAsync(model, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -406,9 +406,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="models">The index models; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The names of the indexes, in order.</returns>
-        async Task<List<string>> EnsureIndexesRecreatingOnConflictAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        Task<List<string>> EnsureIndexesRecreatingOnConflictAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.EnsureIndexesRecreatingAsync(Database.GetCollection<T>(collectionName), models, cancellationToken);
+            return MongoGatewayOps.EnsureIndexesRecreatingAsync(Database.GetCollection<T>(collectionName), models, cancellationToken);
         }
 
         /// <summary>
@@ -422,9 +422,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="model">The index model; required, and named when a conflict can happen.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The name of the index.</returns>
-        async Task<string> EnsureIndexRecreatingOnConflictAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
+        Task<string> EnsureIndexRecreatingOnConflictAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.EnsureIndexRecreatingAsync(Database.GetCollection<T>(collectionName), model, cancellationToken);
+            return MongoGatewayOps.EnsureIndexRecreatingAsync(Database.GetCollection<T>(collectionName), model, cancellationToken);
         }
 
         /// <summary>
@@ -489,10 +489,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="options">The driver options; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The deleted document, or null.</returns>
-        async Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken)
+        Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return await Database.GetCollection<T>(collectionName).FindOneAndDeleteAsync(filter, options, cancellationToken);
+            return (Task<T?>)Database.GetCollection<T>(collectionName).FindOneAndDeleteAsync(filter, options, cancellationToken);
         }
 
         /// <summary>
@@ -527,10 +527,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="options">The driver options; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The matched document (before or after the update, per the options), or null.</returns>
-        async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken)
+        Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return await Database.GetCollection<T>(collectionName).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+            return (Task<T?>)Database.GetCollection<T>(collectionName).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
         }
 
         /// <summary><see cref="FindOneAndUpdateAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, FindOneAndUpdateOptions{T, T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
@@ -542,10 +542,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this update; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The matched document (before or after the update, per the options), or null.</returns>
-        async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+            return (Task<T?>)MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
         }
 
         /// <summary>
@@ -637,7 +637,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="sort">The sort definition, or null for natural order.</param>
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
         /// <param name="collation">The collation used to compare strings; required.</param>
-        async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, Collation collation)
+        Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
@@ -646,7 +646,7 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 find = find.Sort(sort);
             }
-            return await find.Limit(limit).ToListAsync();
+            return find.Limit(limit).ToListAsync();
         }
 
         /// <summary>
@@ -666,7 +666,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The matching documents.</returns>
-        async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
+        Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
             IFindFluent<T, T> find = Database.GetCollection<T>(collectionName).Find(filter);
@@ -674,7 +674,7 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 find = find.Sort(sort);
             }
-            return await find.Limit(limit).ToListAsync(cancellationToken);
+            return find.Limit(limit).ToListAsync(cancellationToken);
         }
 
         /// <summary>
@@ -754,7 +754,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The projected documents.</returns>
-        async Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
+        Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(projection);
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
@@ -763,7 +763,7 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 find = find.Sort(sort);
             }
-            return await find.Limit(limit).Project(projection).ToListAsync(cancellationToken);
+            return find.Limit(limit).Project(projection).ToListAsync(cancellationToken);
         }
 
         /// <summary>
@@ -780,7 +780,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="limit">The most documents to return (1 or more).</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The projected window.</returns>
-        async Task<List<TProjection>> GetProjectedPagedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int skip, int limit, CancellationToken cancellationToken)
+        Task<List<TProjection>> GetProjectedPagedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int skip, int limit, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(projection);
             ArgumentOutOfRangeException.ThrowIfNegative(skip);
@@ -790,7 +790,7 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 find = find.Sort(sort);
             }
-            return await find.Skip(skip).Limit(limit).Project(projection).ToListAsync(cancellationToken);
+            return find.Skip(skip).Limit(limit).Project(projection).ToListAsync(cancellationToken);
         }
 
         /// <summary>
@@ -809,10 +809,10 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <param name="collation">The collation used to compare strings; required.</param>
-        async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
+        Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
-            return await Database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
+            return (Task<T?>)Database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
         }
 
         // ---- Convenience: expression-predicate overloads (additive) --------
@@ -837,9 +837,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The first match, or null.</returns>
-        async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).Find(filter).FirstOrDefaultAsync(cancellationToken);
+            return (Task<T?>)Database.GetCollection<T>(collectionName).Find(filter).FirstOrDefaultAsync(cancellationToken);
         }
 
         // ---- Convenience: write-by-id (additive) ---------------------------
@@ -872,9 +872,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="document">The replacement document.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The replace result.</returns>
-        async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken)
+        Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+            return Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -887,9 +887,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="isUpsert">True inserts the document when the filter matches nothing; false leaves the collection unchanged then.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The replace result; <c>UpsertedId</c> is set when an upsert inserted the document.</returns>
-        async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken)
+        Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, new ReplaceOptions { IsUpsert = isUpsert }, cancellationToken);
+            return Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, new ReplaceOptions { IsUpsert = isUpsert }, cancellationToken);
         }
 
         /// <summary>
@@ -947,9 +947,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this insert; <see cref="MongoDurabilityPolicy.Default"/> leaves it unchanged.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>True when inserted; false when a document with the same key already exists.</returns>
-        async Task<bool> TryInsertAsync<T>(string collectionName, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<bool> TryInsertAsync<T>(string collectionName, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.TryInsertAsync(Database.GetCollection<T>(collectionName), document, durability, cancellationToken);
+            return MongoGatewayOps.TryInsertAsync(Database.GetCollection<T>(collectionName), document, durability, cancellationToken);
         }
 
         /// <summary>
@@ -979,9 +979,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="updateDefinition">The update definition.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The update result.</returns>
-        async Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, CancellationToken cancellationToken)
+        Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
+            return Database.GetCollection<T>(collectionName).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
         }
 
         // ---- Per-operation write durability (additive, default bodies, 5.2.0) ---------------------------------------
@@ -996,9 +996,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this update; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The update result.</returns>
-        async Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
+            return MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -1017,9 +1017,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="update">The update definition.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The update result.</returns>
-        async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
+        Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
+            return Database.GetCollection<T>(collectionName).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
         }
 
         /// <summary><see cref="UpdateManyAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
@@ -1030,9 +1030,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this update; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The update result.</returns>
-        async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
+            return MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -1051,9 +1051,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="update">The update definition.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The update result.</returns>
-        async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
+        Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
         {
-            return await Database.GetCollection<T>(collectionName).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+            return Database.GetCollection<T>(collectionName).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
         }
 
         /// <summary><see cref="UpsertAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
@@ -1064,9 +1064,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="durability">The write durability of this upsert; required.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The update result.</returns>
-        async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+            return MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
         }
     }
 }

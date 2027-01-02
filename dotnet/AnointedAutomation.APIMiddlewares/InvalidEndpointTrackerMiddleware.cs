@@ -383,7 +383,7 @@ namespace AnointedAutomation.APIMiddleware
         }
         private sealed class IpAttempts
         {
-            internal readonly object Gate = new object();
+            internal readonly System.Threading.Lock Gate = new System.Threading.Lock();
             internal readonly Queue<KeyValuePair<DateTimeOffset, string>> Hits = new Queue<KeyValuePair<DateTimeOffset, string>>();
             internal bool Evicted;
         }

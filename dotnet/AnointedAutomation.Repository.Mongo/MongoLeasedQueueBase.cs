@@ -74,14 +74,14 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="order">Which job goes first.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>The job after the claim, or null when none was claimable.</returns>
-        protected async Task<TJob?> ClaimOneAsync(FilterDefinition<TJob> claimable, UpdateDefinition<TJob> claim, SortDefinition<TJob> order, CancellationToken cancellationToken)
+        protected Task<TJob?> ClaimOneAsync(FilterDefinition<TJob> claimable, UpdateDefinition<TJob> claim, SortDefinition<TJob> order, CancellationToken cancellationToken)
         {
             FindOneAndUpdateOptions<TJob, TJob> options = new FindOneAndUpdateOptions<TJob, TJob>
             {
                 Sort = order,
                 ReturnDocument = ReturnDocument.After
             };
-            return await Mongo.FindOneAndUpdateAsync(CollectionName, claimable, claim, options, cancellationToken).ConfigureAwait(false);
+            return Mongo.FindOneAndUpdateAsync(CollectionName, claimable, claim, options, cancellationToken);
         }
 
         /// <summary>The update clearing the lease, for a job that finished.</summary>

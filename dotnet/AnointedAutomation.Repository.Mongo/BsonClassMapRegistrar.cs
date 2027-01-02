@@ -18,7 +18,7 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class BsonClassMapRegistrar
     {
-        private static readonly object _lock = new object();
+        private static readonly System.Threading.Lock _lock = new System.Threading.Lock();
         private static bool _isRegistered = false;
 
         /// <summary>

@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts.Gemini
             }
         }
 
-        private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
+        private Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
         {
             // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
             ct.ThrowIfCancellationRequested();
@@ -131,7 +131,7 @@ namespace AnointedAutomation.Concepts.Gemini
             double milliseconds = Math.Min(wanted, MaxBackoff.TotalMilliseconds);
             TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
             LogMessage.Warning($"Gemini transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
-            await Task.Delay(delay, ct).ConfigureAwait(false);
+            return Task.Delay(delay, ct);
         }
 
         private GeminiConfigurationException LogAuthFailure(Exception ex, int status)

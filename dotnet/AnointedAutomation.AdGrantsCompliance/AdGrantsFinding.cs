@@ -4,41 +4,6 @@ using System;
 
 namespace AnointedAutomation.AdGrantsCompliance
 {
-    /// <summary>
-    /// How much a finding matters. <see cref="None"/> is the undetermined value (the enum convention for value 0); a
-    /// rule never produces it.
-    /// </summary>
-    public enum AdGrantSeverity
-    {
-        /// <summary>Not determined.</summary>
-        None = 0,
-
-        /// <summary>Worth knowing, nothing to fix.</summary>
-        Info = 1,
-
-        /// <summary>A likely policy problem, or one the policy wording does not fully confirm.</summary>
-        Warning = 2,
-
-        /// <summary>A policy breach that can suspend or deactivate the account.</summary>
-        Error = 3
-    }
-
-    /// <summary>
-    /// How well the policy page confirms a rule. <see cref="Unknown"/> is the undetermined value (the enum convention
-    /// for value 0). A rule whose wording the current policy pages do not fully state is
-    /// <see cref="Unconfirmed"/>, so a user is never told something false.
-    /// </summary>
-    public enum FindingConfidence
-    {
-        /// <summary>Not determined.</summary>
-        Unknown = 0,
-
-        /// <summary>The policy pages fetched on the verified date state the rule.</summary>
-        Confirmed = 1,
-
-        /// <summary>A second-hand source or a conflict in the policy pages mentions the rule.</summary>
-        Unconfirmed = 2
-    }
 
     /// <summary>
     /// One compliance result: the rule that produced it, how much it matters, how well the policy page confirms it, a

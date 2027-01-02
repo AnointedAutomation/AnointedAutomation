@@ -129,9 +129,9 @@ namespace AnointedAutomation.Optimization.Tests
         }
 
         [Fact]
-        public async Task GetFileFromInternetAsync_NullClient_Throws()
+        public Task GetFileFromInternetAsync_NullClient_Throws()
         {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => FileManagement.GetFileFromInternetAsync(null!, "http://example.test/x", NewTempPath()));
+            return Assert.ThrowsAsync<ArgumentNullException>(() => FileManagement.GetFileFromInternetAsync(null!, "http://example.test/x", NewTempPath()));
         }
         [Fact]
         public void SharedHttpClient_UsesHandlerWithFiveMinutePooledConnectionLifetime()

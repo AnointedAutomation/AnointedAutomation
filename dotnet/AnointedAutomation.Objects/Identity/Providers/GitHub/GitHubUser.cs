@@ -231,28 +231,4 @@ namespace AnointedAutomation.Objects.GitHub
         [JsonProperty("user_view_type", Order = 2)]
         public string? UserViewType { get; set; }
     }
-
-    /// <summary>The <c>plan</c> object of a GitHub private user.</summary>
-    public class GitHubPlan
-    {
-        /// <summary>Number of collaborators the plan allows.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("collaborators", Order = 0)]
-        public int? Collaborators { get; set; }
-
-        /// <summary>The plan name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("name", Order = 1)]
-        public string? Name { get; set; }
-
-        /// <summary>Number of private repositories the plan allows.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("private_repos", Order = 3)]
-        public int? PrivateRepos { get; set; }
-
-        /// <summary>The plan's storage space.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("space", Order = 2)]
-        public long? Space { get; set; }
-    }
 }

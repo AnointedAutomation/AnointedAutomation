@@ -6,12 +6,6 @@ using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
-    /// <summary>
-    /// One control in the GDPR readiness catalog: what it checks, the article it maps to and how to fix it.
-    /// </summary>
-    public sealed class GdprControlDefinition : ControlDefinition
-    {
-    }
 
     /// <summary>
     /// The catalog of every GDPR control the auditor can report, shared by the code, <c>controls.yaml</c> and

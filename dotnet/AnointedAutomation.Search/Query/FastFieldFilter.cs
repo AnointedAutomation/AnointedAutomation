@@ -140,30 +140,4 @@ namespace AnointedAutomation.Search.Query
             };
         }
     }
-
-    /// <summary>Sort by a fast field. Documents without a value sort last either way.</summary>
-    public sealed class SortField
-    {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SortField"/> class.
-        /// </summary>
-        /// <param name="field">The field.</param>
-        /// <param name="descending">The descending.</param>
-        public SortField(string field, bool descending)
-        {
-            if (string.IsNullOrWhiteSpace(field))
-            {
-                throw new ArgumentException("Field is required.", nameof(field));
-            }
-            Field = field;
-            Descending = descending;
-        }
-
-        /// <summary>Whether to sort from the largest value to the smallest.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool Descending { get; }
-        /// <summary>The fast field to sort by.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Field { get; }
-    }
 }

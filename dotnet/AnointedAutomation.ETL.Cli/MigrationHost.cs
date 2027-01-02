@@ -53,9 +53,9 @@ namespace AnointedAutomation.ETL.Cli
             app.MapPost("/migration/jobs/{runId}/cancel", async (HttpContext context, string runId) => await CancelJobAsync(context, engine, runId).ConfigureAwait(false));
         }
 
-        private static async Task ApplyJobAsync(HttpContext context, MigrationEngine engine, MigrationHostOptions options, string runId)
+        private static Task ApplyJobAsync(HttpContext context, MigrationEngine engine, MigrationHostOptions options, string runId)
         {
-            await GuardAsync(
+            return GuardAsync(
                 context,
                 "MigrationHost: apply failed.",
                 "An error occurred during the apply operation.",
@@ -63,36 +63,36 @@ namespace AnointedAutomation.ETL.Cli
                 runId,
                 async () =>
                 {
-                    string body = await ReadBodyAsync(context).ConfigureAwait(false);
+                    string body = await ReadBodyAsync(context);
                     (MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode) = ParseApplyRequest(body);
                     if (!ArePathsAllowed(plan, options))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" });
                         return;
                     }
 
                     MigrationJob? existing = engine.FindJob(runId);
                     if (existing == null)
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status404NotFound, new { error = "Unknown run id." }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status404NotFound, new { error = "Unknown run id." });
                         return;
                     }
 
                     if (!MigrationEngine.IsPending(existing.Status))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "The run is not pending." }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "The run is not pending." });
                         return;
                     }
 
                     if (!string.Equals(existing.PlanDigest, plan.ComputeDigest(), StringComparison.Ordinal))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "The plan digest does not match the job." }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "The plan digest does not match the job." });
                         return;
                     }
 
                     MigrationJob job = engine.StartApply(runId, plan, approvedDigest, approvedTarget, approvedMode);
-                    await WriteJsonAsync(context, StatusCodes.Status202Accepted, job).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                    await WriteJsonAsync(context, StatusCodes.Status202Accepted, job);
+                });
         }
 
         private static bool ArePathsAllowed(MigrationPlan plan, MigrationHostOptions options)
@@ -143,9 +143,9 @@ namespace AnointedAutomation.ETL.Cli
             await next(context).ConfigureAwait(false);
         }
 
-        private static async Task CancelJobAsync(HttpContext context, MigrationEngine engine, string runId)
+        private static Task CancelJobAsync(HttpContext context, MigrationEngine engine, string runId)
         {
-            await GuardAsync(
+            return GuardAsync(
                 context,
                 "MigrationHost: cancel failed.",
                 "An error occurred while cancelling the job.",
@@ -154,13 +154,13 @@ namespace AnointedAutomation.ETL.Cli
                 async () =>
                 {
                     MigrationJob job = engine.Cancel(runId);
-                    await WriteJsonAsync(context, StatusCodes.Status200OK, new { status = job.Status.ToString(), runId }).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                    await WriteJsonAsync(context, StatusCodes.Status200OK, new { status = job.Status.ToString(), runId });
+                });
         }
 
-        private static async Task CreateJobAsync(HttpContext context, MigrationEngine engine, MigrationHostOptions options)
+        private static Task CreateJobAsync(HttpContext context, MigrationEngine engine, MigrationHostOptions options)
         {
-            await GuardAsync(
+            return GuardAsync(
                 context,
                 "MigrationHost: job creation failed.",
                 "An error occurred while creating the job.",
@@ -168,11 +168,11 @@ namespace AnointedAutomation.ETL.Cli
                 null,
                 async () =>
                 {
-                    string body = await ReadBodyAsync(context).ConfigureAwait(false);
+                    string body = await ReadBodyAsync(context);
                     MigrationPlan plan = ParsePlan(body);
                     if (!ArePathsAllowed(plan, options))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" });
                         return;
                     }
 
@@ -187,13 +187,13 @@ namespace AnointedAutomation.ETL.Cli
                         SourceChecksum = MigrationEngine.ComputeChecksum(plan.SourcePath),
                     };
                     engine.StoreJob(job);
-                    await WriteJsonAsync(context, StatusCodes.Status200OK, new { runId, digest = job.PlanDigest }).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                    await WriteJsonAsync(context, StatusCodes.Status200OK, new { runId, digest = job.PlanDigest });
+                });
         }
 
-        private static async Task GetStatusAsync(HttpContext context, MigrationEngine engine, string runId)
+        private static Task GetStatusAsync(HttpContext context, MigrationEngine engine, string runId)
         {
-            await GuardAsync(
+            return GuardAsync(
                 context,
                 "MigrationHost: status failed.",
                 "An error occurred while retrieving the job status.",
@@ -202,8 +202,8 @@ namespace AnointedAutomation.ETL.Cli
                 async () =>
                 {
                     MigrationJob job = engine.Status(runId);
-                    await WriteJsonAsync(context, StatusCodes.Status200OK, job).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                    await WriteJsonAsync(context, StatusCodes.Status200OK, job);
+                });
         }
 
         private static async Task GuardAsync(HttpContext context, string logMessage, string clientError, int errorStatus, string? runId, Func<Task> action)
@@ -293,7 +293,7 @@ namespace AnointedAutomation.ETL.Cli
                 && CryptographicOperations.FixedTimeEquals(secretBytes, expectedBytes);
         }
 
-        private static async Task LogAndFailAsync(HttpContext context, string logMessage, string clientError, int errorStatus, string? runId, Exception ex)
+        private static Task LogAndFailAsync(HttpContext context, string logMessage, string clientError, int errorStatus, string? runId, Exception ex)
         {
             if (runId == null)
             {
@@ -304,7 +304,7 @@ namespace AnointedAutomation.ETL.Cli
                 LogMessage.Error(logMessage, ex, ("runId", runId));
             }
 
-            await WriteJsonAsync(context, errorStatus, new { error = clientError }).ConfigureAwait(false);
+            return WriteJsonAsync(context, errorStatus, new { error = clientError });
         }
 
         private static (MigrationPlan Plan, string ApprovedDigest, string ApprovedTarget, string ApprovedMode) ParseApplyRequest(string body)
@@ -423,9 +423,9 @@ namespace AnointedAutomation.ETL.Cli
             }
         }
 
-        private static async Task ValidatePlanAsync(HttpContext context, MigrationHostOptions options)
+        private static Task ValidatePlanAsync(HttpContext context, MigrationHostOptions options)
         {
-            await GuardAsync(
+            return GuardAsync(
                 context,
                 "MigrationHost: plan/validate failed.",
                 "An error occurred while processing the plan.",
@@ -433,30 +433,30 @@ namespace AnointedAutomation.ETL.Cli
                 null,
                 async () =>
                 {
-                    string body = await ReadBodyAsync(context).ConfigureAwait(false);
+                    string body = await ReadBodyAsync(context);
                     MigrationPlan plan = ParsePlan(body);
                     if (!ArePathsAllowed(plan, options))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" });
                         return;
                     }
 
                     string digest = MigrationEngine.Plan(plan);
-                    await WriteJsonAsync(context, StatusCodes.Status200OK, new { digest }).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                    await WriteJsonAsync(context, StatusCodes.Status200OK, new { digest });
+                });
         }
 
-        private static async Task WriteErrorAsync(HttpContext context, int statusCode, string message)
+        private static Task WriteErrorAsync(HttpContext context, int statusCode, string message)
         {
             context.Response.StatusCode = statusCode;
-            await context.Response.WriteAsync(message, context.RequestAborted).ConfigureAwait(false);
+            return context.Response.WriteAsync(message, context.RequestAborted);
         }
 
-        private static async Task WriteJsonAsync(HttpContext context, int statusCode, object payload)
+        private static Task WriteJsonAsync(HttpContext context, int statusCode, object payload)
         {
             context.Response.StatusCode = statusCode;
             context.Response.ContentType = "application/json";
-            await context.Response.WriteAsync(JsonSerializer.Serialize(payload), context.RequestAborted).ConfigureAwait(false);
+            return context.Response.WriteAsync(JsonSerializer.Serialize(payload), context.RequestAborted);
         }
     }
 }

@@ -170,19 +170,19 @@ namespace AnointedAutomation.SEO.Tests
 
         /// <summary>Proves MaxPages 501 is refused, not clamped to the ceiling.</summary>
         [Fact]
-        public async Task MaxPages501_Throws()
+        public Task MaxPages501_Throws()
         {
             Handler handler = Site();
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
+            return Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 501 }));
         }
 
         /// <summary>Proves MaxPages 0 is refused, not clamped.</summary>
         [Fact]
-        public async Task MaxPagesZero_Throws()
+        public Task MaxPagesZero_Throws()
         {
             Handler handler = Site();
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
+            return Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 0 }));
         }
 
@@ -204,10 +204,10 @@ namespace AnointedAutomation.SEO.Tests
 
         /// <summary>Proves an unset Source is refused, because no hidden default chooses the mode.</summary>
         [Fact]
-        public async Task NullSource_Throws()
+        public Task NullSource_Throws()
         {
             Handler handler = Site();
-            await Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckPagesAsync(
+            return Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler), new PageAuditOptions { MaxPages = 25 }));
         }
 
@@ -512,7 +512,7 @@ namespace AnointedAutomation.SEO.Tests
 
         private sealed class Handler : HttpMessageHandler
         {
-            private readonly object _lock = new object();
+            private readonly System.Threading.Lock _lock = new System.Threading.Lock();
             private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _routes =
                 new Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>>(StringComparer.Ordinal);
             private int _inFlight;

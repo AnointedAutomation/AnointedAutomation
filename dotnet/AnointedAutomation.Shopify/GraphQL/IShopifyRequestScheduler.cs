@@ -17,21 +17,4 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>Run <paramref name="send"/> (one HTTP attempt for <paramref name="operation"/>) when allowed.</summary>
         Task<T> ScheduleAsync<T>(string operation, Func<CancellationToken, Task<T>> send, CancellationToken cancellationToken);
     }
-
-    /// <summary>Runs every send immediately.</summary>
-    public sealed class ImmediateShopifyRequestScheduler : IShopifyRequestScheduler
-    {
-        /// <summary>Shared instance.</summary>
-        public static readonly ImmediateShopifyRequestScheduler Instance = new ImmediateShopifyRequestScheduler();
-
-        /// <inheritdoc />
-        public Task<T> ScheduleAsync<T>(string operation, Func<CancellationToken, Task<T>> send, CancellationToken cancellationToken)
-        {
-            if (send == null)
-            {
-                throw new ArgumentNullException(nameof(send));
-            }
-            return send(cancellationToken);
-        }
-    }
 }

@@ -52,24 +52,4 @@ namespace AnointedAutomation.Search.Analysis
             return word.Substring(0, len - 1);
         }
     }
-
-    /// <summary>Applies <see cref="EnglishMinimalStemmer"/> to every token.</summary>
-    public sealed class EnglishMinimalStemFilter : ITokenFilter
-    {
-        /// <inheritdoc/>
-        public List<Token> Apply(List<Token> tokens)
-        {
-            if (tokens == null)
-            {
-                throw new ArgumentNullException(nameof(tokens));
-            }
-            List<Token> output = new List<Token>(tokens.Count);
-            foreach (Token token in tokens)
-            {
-                string stem = EnglishMinimalStemmer.Stem(token.Term);
-                output.Add(string.Equals(stem, token.Term, StringComparison.Ordinal) ? token : token.WithTerm(stem));
-            }
-            return output;
-        }
-    }
 }

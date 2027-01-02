@@ -23,7 +23,7 @@ namespace AnointedAutomation.Analyzers.Cli
     {
         internal const string CouldNotBeLoadedSuffix = "' could not be loaded.";
         private const string ProjectLogPrefix = "anointed-analyze: the project '";
-        private static readonly object LocatorLock = new object();
+        private static readonly System.Threading.Lock LocatorLock = new System.Threading.Lock();
         private static bool locatorRegistered;
         private readonly TimeSpan projectTimeout;
 

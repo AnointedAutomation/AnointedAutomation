@@ -81,9 +81,9 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         {
             Rig r = new Rig();
             r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
-            await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            return Assert.ThrowsAsync<HttpRequestException>(async () =>
             {
-                await foreach (JsonElement _ in r.Runner().ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 1, "https://f/r", null), CancellationToken.None))
+                return foreach (JsonElement _ in r.Runner().ReadResultsAsync(new ShopifyBulkOperation("id", "QUERY", "COMPLETED", null, 1, "https://f/r", null), CancellationToken.None))
                 {
                     Assert.Fail("A failed download cannot yield a result.");
                 }

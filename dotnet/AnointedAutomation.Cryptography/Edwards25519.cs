@@ -4,17 +4,6 @@ using System;
 
 namespace AnointedAutomation.Cryptography
 {
-    /// <summary>
-    /// A point on the twisted Edwards curve edwards25519 in extended coordinates (X : Y : Z : T), where x = X / Z,
-    /// y = Y / Z and x * y = T / Z.
-    /// </summary>
-    internal struct EdwardsPoint
-    {
-        internal FieldElement T;
-        internal FieldElement X;
-        internal FieldElement Y;
-        internal FieldElement Z;
-    }
 
     /// <summary>
     /// Point arithmetic on edwards25519 with the complete formulas for a = -1 from RFC 8032 section 5.1.4. Addition,

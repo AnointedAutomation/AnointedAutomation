@@ -18,11 +18,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
     {
 
         [Fact]
-        public async Task Ask_Cancelled_Throws()
+        public Task Ask_Cancelled_Throws()
         {
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            return Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), new CancellationToken(true)));
         }
 

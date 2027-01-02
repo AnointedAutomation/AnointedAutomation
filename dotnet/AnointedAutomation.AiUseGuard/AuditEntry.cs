@@ -10,21 +10,6 @@ using System.Text.Json;
 
 namespace AnointedAutomation.AiUseGuard
 {
-    /// <summary>
-    /// What one audit entry records: one value that was masked, or the summary of one call to the guard.
-    /// <see cref="Unknown"/> is the undetermined value (the enum convention for value 0); an entry never carries it.
-    /// </summary>
-    public enum AuditEntryKind
-    {
-        /// <summary>Not determined. A constructor rejects it.</summary>
-        Unknown = 0,
-
-        /// <summary>One value was masked: its category, detector, span and hash.</summary>
-        Detection = 1,
-
-        /// <summary>The end of one call: how many values of each category were masked, and whether the call was blocked.</summary>
-        Summary = 2
-    }
 
     /// <summary>
     /// One record of a redaction: when it happened, which call it belongs to, and a salted hash of the value, never

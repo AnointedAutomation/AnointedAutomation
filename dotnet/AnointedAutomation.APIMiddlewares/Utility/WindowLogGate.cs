@@ -14,7 +14,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
     internal sealed class WindowLogGate
     {
         private readonly TimeSpan _window;
-        private readonly object _gate = new object();
+        private readonly System.Threading.Lock _gate = new System.Threading.Lock();
         private int _suppressed;
         private DateTime _windowStart = DateTime.MinValue;
 

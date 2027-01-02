@@ -12,30 +12,6 @@ using AnointedAutomation.Search.Index;
 
 namespace AnointedAutomation.Search.Fuzzy
 {
-    /// <summary>One dictionary term within the edit budget of a fuzzy query.</summary>
-    public readonly struct FuzzyMatch
-    {
-        private readonly string _term;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="FuzzyMatch"/> class.
-        /// </summary>
-        /// <param name="term">The term.</param>
-        /// <param name="distance">The distance.</param>
-        public FuzzyMatch(string term, int distance)
-        {
-            _term = term;
-            Distance = distance;
-        }
-
-        /// <summary>The edit distance between the query term and the match.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int Distance { get; }
-
-        /// <summary>The matching dictionary term.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Term => _term;
-    }
 
     /// <summary>Enumerates the terms of a <see cref="TermDictionary"/> within an edit distance of a query.</summary>
     public static class FuzzyTermEnumerator

@@ -30,7 +30,7 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         /// <summary>Runs the fixed audit the snapshot was taken from: one page and a 404 for every other path.</summary>
-        internal static async Task<SeoAuditResult> RunAsync()
+        internal static Task<SeoAuditResult> RunAsync()
         {
             SeoAuditOptions options = new SeoAuditOptions
             {
@@ -39,7 +39,7 @@ namespace AnointedAutomation.SEO.Tests
                 Handler = new SnapshotHandler(),
                 ResolveHost = (_, _) => Task.FromResult<IReadOnlyList<IPAddress>>(new List<IPAddress> { IPAddress.Parse("93.184.216.34") }),
             };
-            return await SeoAudit.CheckAsync("https://example.com/", options);
+            return SeoAudit.CheckAsync("https://example.com/", options);
         }
 
         private sealed class SnapshotHandler : HttpMessageHandler

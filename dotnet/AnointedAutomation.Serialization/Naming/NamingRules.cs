@@ -14,15 +14,6 @@ using System.Text.Json;
 
 namespace AnointedAutomation.Serialization.Naming
 {
-    /// <summary>How the camelCase half of the hybrid rule lower-cases a name.</summary>
-    public enum CamelStyle
-    {
-        /// <summary>Lower-case the first character only ("URLValue" -> "uRLValue"). The Mongo convention uses this.</summary>
-        FirstChar = 0,
-
-        /// <summary>System.Text.Json's acronym-aware camel case ("URLValue" -> "urlValue"). The JSON wire uses this.</summary>
-        SystemTextJson = 1,
-    }
 
     /// <summary>
     /// Casing rules shared by every Anointed serializer.

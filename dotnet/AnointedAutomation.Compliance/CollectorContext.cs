@@ -47,7 +47,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Guards the two path sets.
         /// </summary>
-        private readonly object scopeGate = new object();
+        private readonly System.Threading.Lock scopeGate = new System.Threading.Lock();
 
         /// <summary>
         /// The bounded cache scanned file text is read through.

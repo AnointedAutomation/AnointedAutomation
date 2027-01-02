@@ -174,24 +174,4 @@ namespace AnointedAutomation.GrantKit.Templates
             writer.WriteEndObject();
         }
     }
-
-    /// <summary>Writes enum values as stable lower-case JSON names.</summary>
-    internal static class EnumName
-    {
-        /// <summary>Writes a field type as its lower-case name.</summary>
-        /// <param name="value">The value to write.</param>
-        /// <returns>The lower-case name.</returns>
-        internal static string Of(FieldType value)
-        {
-            return value.ToString().ToLowerInvariant();
-        }
-
-        /// <summary>Writes a limit unit as its lower-case name.</summary>
-        /// <param name="value">The value to write.</param>
-        /// <returns>The lower-case name.</returns>
-        internal static string Of(LimitUnit value)
-        {
-            return value.ToString().ToLowerInvariant();
-        }
-    }
 }

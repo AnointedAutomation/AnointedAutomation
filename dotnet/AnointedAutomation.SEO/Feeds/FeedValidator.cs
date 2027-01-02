@@ -6,18 +6,6 @@ using System.Globalization;
 
 namespace AnointedAutomation.SEO.Feeds
 {
-    /// <summary>Which feed target's required fields the validator checks.</summary>
-    public enum FeedTarget
-    {
-        /// <summary>OpenAI's flat product upload, which requires brand, seller and country fields.</summary>
-        OpenAi,
-
-        /// <summary>Google Merchant Center RSS 2.0, which uses the common offer fields only.</summary>
-        Merchant,
-
-        /// <summary>Both targets: the strict union, so one catalog can be published to either.</summary>
-        All
-    }
 
     /// <summary>
     /// Checks a neutral product catalog before it is rendered to either feed target. Findings are machine readable so

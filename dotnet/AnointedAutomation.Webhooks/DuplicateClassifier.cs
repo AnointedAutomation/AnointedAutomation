@@ -58,19 +58,4 @@ namespace AnointedAutomation.Webhooks
             return DeliveryFreshness.Duplicate;
         }
     }
-
-    /// <summary>
-    /// How a delivery relates to what the caller has already seen.
-    /// </summary>
-    public enum DeliveryFreshness
-    {
-        /// <summary>No receipt exists for this identity; the delivery is seen for the first time.</summary>
-        New,
-
-        /// <summary>The caller already recorded this identity; the delivery is a replay.</summary>
-        Duplicate,
-
-        /// <summary>The provider sent it longer ago than the replay window allows.</summary>
-        Expired,
-    }
 }

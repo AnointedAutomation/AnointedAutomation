@@ -29,7 +29,7 @@ namespace AnointedAutomation.Cryptography
 
         private const int MessageIdLength = 16;
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        private readonly object _lock = new object();
+        private readonly System.Threading.Lock _lock = new System.Threading.Lock();
         private readonly Queue<string> _order = new Queue<string>();
 
         /// <summary>

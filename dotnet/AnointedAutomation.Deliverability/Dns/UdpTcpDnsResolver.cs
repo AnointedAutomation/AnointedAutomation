@@ -28,7 +28,7 @@ namespace AnointedAutomation.Deliverability.Dns
 
         private static int _instanceCount;
         private readonly ConcurrentDictionary<string, Lazy<Task<DnsResult>>> _cache;
-        private readonly object _errorLock = new object();
+        private readonly System.Threading.Lock _errorLock = new System.Threading.Lock();
         private readonly SemaphoreSlim _gate;
         private readonly Func<ushort> _idSource;
         private readonly List<string> _lastErrors = new List<string>();

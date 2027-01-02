@@ -18,11 +18,11 @@ namespace AnointedAutomation.Deliverability.Tests
 
         /// <summary>Proves an empty address list fails fast, because an unchecked list is not a pass.</summary>
         [Fact]
-        public async Task EmptyList_Throws()
+        public Task EmptyList_Throws()
         {
             FakeDnsResolver resolver = new FakeDnsResolver();
 
-            await Assert.ThrowsAsync<ArgumentException>(
+            return Assert.ThrowsAsync<ArgumentException>(
                 () => PtrChecker.CheckAsync(Array.Empty<IPAddress>(), resolver));
         }
         /// <summary>Proves an address whose PTR name resolves back to it passes with no finding.</summary>

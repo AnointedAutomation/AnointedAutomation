@@ -302,27 +302,4 @@ namespace AnointedAutomation.AiUseGuard.Tests
             return path;
         }
     }
-
-    /// <summary>
-    /// A stand-in language model that records the prompt it received and echoes it back, so the decorator example can
-    /// show that the model saw a masked prompt and that the reply is restored before the caller gets it.
-    /// </summary>
-    internal sealed class DemoLanguageModel : ILanguageModel
-    {
-        /// <summary>The name the decorator suffixes with <c>+aiuseguard</c>.</summary>
-        public string Name { get { return "demo-model"; } }
-
-        /// <summary>The prompt the guard sent, which is the masked prompt.</summary>
-        internal string LastPrompt { get; private set; } = string.Empty;
-
-        /// <summary>Records the prompt and echoes it.</summary>
-        /// <param name="prompt">The masked prompt.</param>
-        /// <param name="ct">Cancels the call.</param>
-        /// <returns>The echo, which is the reply the caller restores.</returns>
-        public Task<string> Complete(string prompt, CancellationToken ct)
-        {
-            LastPrompt = prompt;
-            return Task.FromResult("The guard sent: " + prompt);
-        }
-    }
 }

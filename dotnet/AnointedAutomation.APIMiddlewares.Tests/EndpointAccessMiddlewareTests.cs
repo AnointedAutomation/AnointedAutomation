@@ -164,7 +164,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
-        public async Task Invoke_WhenNextThrows_PropagatesException()
+        public Task Invoke_WhenNextThrows_PropagatesException()
         {
             // Arrange
             RequestDelegate next = (context) => throw new InvalidOperationException("Test exception");
@@ -174,7 +174,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             context.Request.Path = "/api/exception-test";
 
             // Act & Assert
-            await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.Invoke(context));
+            return Assert.ThrowsAsync<InvalidOperationException>(() => middleware.Invoke(context));
         }
 
         [Fact]

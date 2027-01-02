@@ -334,7 +334,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         {
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, "");
-            await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
+            return Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
         }
 
         [Fact]

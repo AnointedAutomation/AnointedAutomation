@@ -20,7 +20,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         private readonly int _maxSigners;
         private readonly Func<DateTimeOffset> _clock;
 
-        private readonly object _gate = new object();
+        private readonly System.Threading.Lock _gate = new System.Threading.Lock();
         private readonly Dictionary<string, Partition> _partitions = new Dictionary<string, Partition>(StringComparer.Ordinal);
         private int _count;
 

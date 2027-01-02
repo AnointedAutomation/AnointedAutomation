@@ -361,13 +361,13 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
 
         /// <summary>Proves statistical findings with different alphas in one run are refused.</summary>
         [Fact]
-        public async Task RunAsync_StatisticalFindingsMixedAlpha_Throws()
+        public Task RunAsync_StatisticalFindingsMixedAlpha_Throws()
         {
             Finding other = new Finding(
                 "x", new string[0], "e", "w", "p", "r", new StatisticalTest("no effect", 0.01, 0.001));
             StubRefuter refuter = new StubRefuter(f => new RefutationResult(RefutationVerdict.Survived, "held", null));
 
-            await Assert.ThrowsAsync<ArgumentException>(() => FindThenRefute.RunAsync(
+            return Assert.ThrowsAsync<ArgumentException>(() => FindThenRefute.RunAsync(
                 new List<Finding> { Stat("a", 0.01), other }, refuter, 1, 0, NoErrorExpected, CancellationToken.None));
         }
 

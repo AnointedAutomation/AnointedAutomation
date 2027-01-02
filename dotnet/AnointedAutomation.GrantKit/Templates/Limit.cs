@@ -4,18 +4,6 @@ using System;
 
 namespace AnointedAutomation.GrantKit.Templates
 {
-    /// <summary>The unit of a template field limit.</summary>
-    public enum LimitUnit
-    {
-        /// <summary>Not determined; a <see cref="Limit"/> rejects it.</summary>
-        None = 0,
-
-        /// <summary>A word limit.</summary>
-        Words = 1,
-
-        /// <summary>A character limit.</summary>
-        Characters = 2,
-    }
 
     /// <summary>
     /// The most a funder form allows for one field, in words or in characters.
