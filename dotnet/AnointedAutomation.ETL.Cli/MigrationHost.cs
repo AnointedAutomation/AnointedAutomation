@@ -64,7 +64,7 @@ namespace AnointedAutomation.ETL.Cli
                 async () =>
                 {
                     string body = await ReadBodyAsync(context).ConfigureAwait(false);
-                    (MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode) = ParseApplyRequest(body);
+                    (AnointedAutomation.ETL.Recipes.MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode) = ParseApplyRequest(body);
                     if (!ArePathsAllowed(plan, options))
                     {
                         await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
@@ -95,7 +95,7 @@ namespace AnointedAutomation.ETL.Cli
                 }).ConfigureAwait(false);
         }
 
-        private static bool ArePathsAllowed(MigrationPlan plan, MigrationHostOptions options)
+        private static bool ArePathsAllowed(AnointedAutomation.ETL.Recipes.MigrationPlan plan, MigrationHostOptions options)
         {
             if (!PathSecurity.IsAllowed(plan.SourcePath, options.AllowedPaths)
                 || !PathSecurity.IsAllowed(plan.TargetPath, options.AllowedPaths))
@@ -169,7 +169,7 @@ namespace AnointedAutomation.ETL.Cli
                 async () =>
                 {
                     string body = await ReadBodyAsync(context).ConfigureAwait(false);
-                    MigrationPlan plan = ParsePlan(body);
+                    AnointedAutomation.ETL.Recipes.MigrationPlan plan = ParsePlan(body);
                     if (!ArePathsAllowed(plan, options))
                     {
                         await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
@@ -307,7 +307,7 @@ namespace AnointedAutomation.ETL.Cli
             await WriteJsonAsync(context, errorStatus, new { error = clientError }).ConfigureAwait(false);
         }
 
-        private static (MigrationPlan Plan, string ApprovedDigest, string ApprovedTarget, string ApprovedMode) ParseApplyRequest(string body)
+        private static (AnointedAutomation.ETL.Recipes.MigrationPlan Plan, string ApprovedDigest, string ApprovedTarget, string ApprovedMode) ParseApplyRequest(string body)
         {
             using (JsonDocument document = JsonDocument.Parse(body))
             {
@@ -325,14 +325,14 @@ namespace AnointedAutomation.ETL.Cli
                     throw new InvalidOperationException("plan is required.");
                 }
 
-                MigrationPlan plan = ParsePlan(planElement.GetRawText());
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = ParsePlan(planElement.GetRawText());
                 return (plan, approvedDigest, approvedTarget, approvedMode);
             }
         }
 
-        private static MigrationPlan ParsePlan(string body)
+        private static AnointedAutomation.ETL.Recipes.MigrationPlan ParsePlan(string body)
         {
-            MigrationPlan? planValue = JsonSerializer.Deserialize<MigrationPlan>(body);
+            AnointedAutomation.ETL.Recipes.MigrationPlan? planValue = JsonSerializer.Deserialize<AnointedAutomation.ETL.Recipes.MigrationPlan>(body);
             if (planValue == null)
             {
                 throw new InvalidOperationException("Invalid plan.");
@@ -434,7 +434,7 @@ namespace AnointedAutomation.ETL.Cli
                 async () =>
                 {
                     string body = await ReadBodyAsync(context).ConfigureAwait(false);
-                    MigrationPlan plan = ParsePlan(body);
+                    AnointedAutomation.ETL.Recipes.MigrationPlan plan = ParsePlan(body);
                     if (!ArePathsAllowed(plan, options))
                     {
                         await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);

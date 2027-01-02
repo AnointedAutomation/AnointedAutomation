@@ -85,7 +85,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <param name="approvedMode">The approved mode.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>The job.</returns>
-        public async Task<MigrationJob> ApplyAsync(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode, CancellationToken ct)
+        public async Task<MigrationJob> ApplyAsync(AnointedAutomation.ETL.Recipes.MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode, CancellationToken ct)
         {
             string runId = Guid.NewGuid().ToString("N");
             return await this.ApplyWithRunIdAsync(runId, plan, approvedDigest, approvedTarget, approvedMode, ct).ConfigureAwait(false);
@@ -99,7 +99,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <param name="approvedMode">The approved mode.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>The job.</returns>
-        public async Task<MigrationJob> ApplyWithRunIdAsync(string runId, MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode, CancellationToken ct)
+        public async Task<MigrationJob> ApplyWithRunIdAsync(string runId, AnointedAutomation.ETL.Recipes.MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode, CancellationToken ct)
         {
             RunId.Validate(runId);
             ValidateApplyRequest(plan, approvedDigest, approvedTarget, approvedMode);
@@ -211,7 +211,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <summary>Runs a dry-run with zero target writes.</summary>
         /// <param name="plan">The plan.</param>
         /// <returns>The counts.</returns>
-        public static MigrationCounts DryRun(MigrationPlan plan)
+        public static MigrationCounts DryRun(AnointedAutomation.ETL.Recipes.MigrationPlan plan)
         {
             if (plan == null)
             {
@@ -268,7 +268,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <summary>Validates a plan and returns its digest.</summary>
         /// <param name="plan">The plan.</param>
         /// <returns>The digest.</returns>
-        public static string Plan(MigrationPlan plan)
+        public static string Plan(AnointedAutomation.ETL.Recipes.MigrationPlan plan)
         {
             if (plan == null)
             {
@@ -282,7 +282,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <summary>Previews records without writing.</summary>
         /// <param name="plan">The plan.</param>
         /// <returns>The preview records.</returns>
-        public static List<JsonObject> Preview(MigrationPlan plan)
+        public static List<JsonObject> Preview(AnointedAutomation.ETL.Recipes.MigrationPlan plan)
         {
             if (plan == null)
             {
@@ -304,7 +304,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <summary>Reads all source records.</summary>
         /// <param name="plan">The plan.</param>
         /// <returns>The records.</returns>
-        public static List<JsonObject> ReadSource(MigrationPlan plan)
+        public static List<JsonObject> ReadSource(AnointedAutomation.ETL.Recipes.MigrationPlan plan)
         {
             if (plan == null)
             {
@@ -361,7 +361,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <param name="runId">The run id.</param>
         /// <param name="plan">The plan.</param>
         /// <returns>The reconciled job.</returns>
-        public MigrationJob Reconcile(string runId, MigrationPlan plan)
+        public MigrationJob Reconcile(string runId, AnointedAutomation.ETL.Recipes.MigrationPlan plan)
         {
             if (plan == null)
             {
@@ -413,7 +413,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <param name="approvedDigest">The approved plan digest.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>The job.</returns>
-        public async Task<MigrationJob> ResumeAsync(string runId, MigrationPlan plan, string approvedDigest, CancellationToken ct)
+        public async Task<MigrationJob> ResumeAsync(string runId, AnointedAutomation.ETL.Recipes.MigrationPlan plan, string approvedDigest, CancellationToken ct)
         {
             RunId.Validate(runId);
             if (plan == null)
@@ -494,7 +494,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <param name="approvedTarget">The approved target.</param>
         /// <param name="approvedMode">The approved mode.</param>
         /// <returns>The running job record.</returns>
-        public MigrationJob StartApply(string runId, MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
+        public MigrationJob StartApply(string runId, AnointedAutomation.ETL.Recipes.MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
         {
             RunId.Validate(runId);
             ValidateApplyRequest(plan, approvedDigest, approvedTarget, approvedMode);
@@ -587,7 +587,7 @@ namespace AnointedAutomation.ETL.Cli
         /// <summary>Verifies the target against the source by target key and value.</summary>
         /// <param name="plan">The plan.</param>
         /// <returns>True when every source record is present in the target with the same value.</returns>
-        public static bool Verify(MigrationPlan plan)
+        public static bool Verify(AnointedAutomation.ETL.Recipes.MigrationPlan plan)
         {
             if (plan == null)
             {
@@ -627,7 +627,7 @@ namespace AnointedAutomation.ETL.Cli
             return true;
         }
 
-        internal static void ApplyRecord(TargetFile target, MigrationPlan plan, MigrationJob job, JsonObject record, List<JsonObject> rejected)
+        internal static void ApplyRecord(TargetFile target, AnointedAutomation.ETL.Recipes.MigrationPlan plan, MigrationJob job, JsonObject record, List<JsonObject> rejected)
         {
             ApplyOutcome outcome = target.Apply(plan.Mode, record);
             if (outcome == ApplyOutcome.Written)
@@ -656,7 +656,7 @@ namespace AnointedAutomation.ETL.Cli
             return status == MigrationJobStatus.Pending;
         }
 
-        internal static void ValidateApplyRequest(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
+        internal static void ValidateApplyRequest(AnointedAutomation.ETL.Recipes.MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode)
         {
             if (plan == null)
             {
@@ -701,7 +701,7 @@ namespace AnointedAutomation.ETL.Cli
             }
         }
 
-        private MigrationJob CreateRunningJob(string runId, MigrationPlan plan, MigrationJob? existing)
+        private MigrationJob CreateRunningJob(string runId, AnointedAutomation.ETL.Recipes.MigrationPlan plan, MigrationJob? existing)
         {
             MigrationJob job;
             if (existing == null)
@@ -825,7 +825,7 @@ namespace AnointedAutomation.ETL.Cli
             }
         }
 
-        private async Task RunAndMarkAsync(MigrationJob job, MigrationPlan plan, int startIndex, CancellationToken ct)
+        private async Task RunAndMarkAsync(MigrationJob job, AnointedAutomation.ETL.Recipes.MigrationPlan plan, int startIndex, CancellationToken ct)
         {
             try
             {
@@ -845,7 +845,7 @@ namespace AnointedAutomation.ETL.Cli
             }
         }
 
-        private async Task RunBackgroundAsync(MigrationJob job, MigrationPlan plan, CancellationTokenSource cancellationTokenSource)
+        private async Task RunBackgroundAsync(MigrationJob job, AnointedAutomation.ETL.Recipes.MigrationPlan plan, CancellationTokenSource cancellationTokenSource)
         {
             bool gateAcquired = false;
             bool slotAcquired = false;
@@ -910,7 +910,7 @@ namespace AnointedAutomation.ETL.Cli
             }
         }
 
-        private async Task RunJobAsync(MigrationJob job, MigrationPlan plan, int startIndex, CancellationToken ct)
+        private async Task RunJobAsync(MigrationJob job, AnointedAutomation.ETL.Recipes.MigrationPlan plan, int startIndex, CancellationToken ct)
         {
             List<JsonObject> source = ReadSource(plan);
             TargetFile target = TargetFile.Load(plan.TargetPath, plan.TargetKey);

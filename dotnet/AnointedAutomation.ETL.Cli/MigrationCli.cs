@@ -147,7 +147,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException("--approve <digest> is required.");
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             IJobStore store = CreateStore(GetStorePath(args));
             MigrationEngine engine = new MigrationEngine(store);
             GetOption(args, RunIdOption, out string? runId);
@@ -211,7 +211,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException(PlanRequiredMessage);
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             plan.Validate();
             System.Collections.Generic.List<JsonObject> source = MigrationEngine.ReadSource(plan);
             stdout.WriteLine(JsonSerializer.Serialize(new { count = source.Count, digest = plan.ComputeDigest() }));
@@ -225,7 +225,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException(PlanRequiredMessage);
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             MigrationCounts counts = MigrationEngine.DryRun(plan);
             stdout.WriteLine(JsonSerializer.Serialize(counts));
             return ExitSuccess;
@@ -288,9 +288,9 @@ namespace AnointedAutomation.ETL.Cli
             return null;
         }
 
-        private static MigrationPlan LoadPlan(string path)
+        private static AnointedAutomation.ETL.Recipes.MigrationPlan LoadPlan(string path)
         {
-            return MigrationPlan.Load(path);
+            return AnointedAutomation.ETL.Recipes.MigrationPlan.Load(path);
         }
 
         private static int Preview(string[] args, TextWriter stdout)
@@ -300,7 +300,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException(PlanRequiredMessage);
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             System.Collections.Generic.List<JsonObject> preview = MigrationEngine.Preview(plan);
             stdout.WriteLine(JsonSerializer.Serialize(preview));
             return ExitSuccess;
@@ -384,7 +384,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException(PlanRequiredMessage);
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             IJobStore store = CreateStore(GetStorePath(args));
             MigrationEngine engine = new MigrationEngine(store);
             MigrationJob job = engine.Reconcile(runId, plan);
@@ -410,7 +410,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException("--approve <digest> is required.");
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             IJobStore store = CreateStore(GetStorePath(args));
             MigrationEngine engine = new MigrationEngine(store);
             MigrationJob job = await engine.ResumeAsync(runId, plan, approved, ct).ConfigureAwait(false);
@@ -550,7 +550,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException(PlanRequiredMessage);
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             string digest = MigrationEngine.Plan(plan);
             stdout.WriteLine(JsonSerializer.Serialize(new { valid = true, digest }));
             return ExitSuccess;
@@ -563,7 +563,7 @@ namespace AnointedAutomation.ETL.Cli
                 throw new ArgumentException(PlanRequiredMessage);
             }
 
-            MigrationPlan plan = LoadPlan(planPath);
+            AnointedAutomation.ETL.Recipes.MigrationPlan plan = LoadPlan(planPath);
             bool ok = MigrationEngine.Verify(plan);
             stdout.WriteLine(ok ? "verified" : "verification failed");
             return ok ? ExitSuccess : ExitFailure;

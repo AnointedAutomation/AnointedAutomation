@@ -24,7 +24,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
                     "{\"id\":\"1\",\"value\":\"a\"}",
                     "{\"value\":\"no-key\"}",
                 };
-                MigrationPlan plan = CreatePlanFromLines(dir, lines);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlanFromLines(dir, lines);
                 plan.RejectedRowsPath = Path.Combine(dir, "rejected.jsonl");
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationJob job = await engine.ApplyAsync(plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, default);
@@ -49,7 +49,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 2);
                 await File.WriteAllTextAsync(plan.TargetPath, "{\"legacy\":\"row without key\"}\n");
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationJob job = await engine.ApplyAsync(plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, default);
@@ -71,7 +71,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 3);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 3);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 Assert.Throws<InvalidOperationException>(() => engine.ApplyAsync(plan, "bad", plan.TargetPath, plan.Mode, default).GetAwaiter().GetResult());
                 Assert.False(File.Exists(plan.TargetPath));
@@ -89,7 +89,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 5);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 5);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 string digest = plan.ComputeDigest();
                 MigrationJob job = await engine.ApplyAsync(plan, digest, plan.TargetPath, plan.Mode, default);
@@ -111,7 +111,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 string runId = "completed-run";
                 await engine.ApplyWithRunIdAsync(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, CancellationToken.None);
@@ -141,8 +141,8 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 string dirQueued = Path.Combine(dir, "queued");
                 Directory.CreateDirectory(dirBlocker);
                 Directory.CreateDirectory(dirQueued);
-                MigrationPlan blockerPlan = CreatePlan(dirBlocker, 4);
-                MigrationPlan queuedPlan = CreatePlan(dirQueued, 3);
+                AnointedAutomation.ETL.Recipes.MigrationPlan blockerPlan = CreatePlan(dirBlocker, 4);
+                AnointedAutomation.ETL.Recipes.MigrationPlan queuedPlan = CreatePlan(dirQueued, 3);
                 using ManualResetEventSlim started = new ManualResetEventSlim(false);
                 using ManualResetEventSlim release = new ManualResetEventSlim(false);
                 BlockingStore store = new BlockingStore(new FileJobStore(Path.Combine(dir, "jobs")), "blocker-run", started, release);
@@ -171,7 +171,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 8);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 8);
                 FileJobStore fileStore = new FileJobStore(Path.Combine(dir, "jobs"));
                 CancelOnCheckpointStore store = new CancelOnCheckpointStore(fileStore);
                 MigrationEngine engine = new MigrationEngine(store);
@@ -213,7 +213,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
                     "{\"value\":\"no-key\"}",
                     "{\"id\":null,\"value\":\"null-key\"}",
                 };
-                MigrationPlan plan = CreatePlanFromLines(dir, lines);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlanFromLines(dir, lines);
                 MigrationCounts dryRun = MigrationEngine.DryRun(plan);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationJob applied = await engine.ApplyAsync(plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, default);
@@ -238,7 +238,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 5);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 5);
                 string target = plan.TargetPath;
                 MigrationCounts counts = MigrationEngine.DryRun(plan);
                 Assert.Equal(5, counts.SourceRows);
@@ -321,7 +321,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 5);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 5);
                 string target = plan.TargetPath;
                 System.Collections.Generic.List<JsonObject> preview = MigrationEngine.Preview(plan);
                 Assert.Equal(2, preview.Count);
@@ -340,7 +340,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 3);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 3);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 MigrationJob pending = new MigrationJob
                 {
@@ -365,7 +365,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 3);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 3);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 string runId = "reused-run";
                 MigrationJob first = await engine.ApplyWithRunIdAsync(runId, plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, CancellationToken.None);
@@ -390,7 +390,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string runId = "active-run-id";
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 4);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 4);
                 BlockingStore store = new BlockingStore(new FileJobStore(Path.Combine(dir, "jobs")), runId, started, release);
                 MigrationEngine engine = new MigrationEngine(store);
 
@@ -420,8 +420,8 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 string dirB = Path.Combine(dir, "b");
                 Directory.CreateDirectory(dirA);
                 Directory.CreateDirectory(dirB);
-                MigrationPlan planA = CreatePlan(dirA, 4);
-                MigrationPlan planB = CreatePlan(dirB, 4);
+                AnointedAutomation.ETL.Recipes.MigrationPlan planA = CreatePlan(dirA, 4);
+                AnointedAutomation.ETL.Recipes.MigrationPlan planB = CreatePlan(dirB, 4);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")), 1);
 
                 engine.StartApply("one-run", planA, planA.ComputeDigest(), planA.TargetPath, planA.Mode);
@@ -449,8 +449,8 @@ namespace AnointedAutomation.ETL.Cli.Tests
                 string dirB = Path.Combine(dir, "b");
                 Directory.CreateDirectory(dirA);
                 Directory.CreateDirectory(dirB);
-                MigrationPlan planA = CreatePlan(dirA, 6);
-                MigrationPlan planB = CreatePlan(dirB, 6);
+                AnointedAutomation.ETL.Recipes.MigrationPlan planA = CreatePlan(dirA, 6);
+                AnointedAutomation.ETL.Recipes.MigrationPlan planB = CreatePlan(dirB, 6);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
 
                 engine.StartApply("run-a", planA, planA.ComputeDigest(), planA.TargetPath, planA.Mode);
@@ -494,7 +494,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 2);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 2);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 await engine.ApplyAsync(plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, default);
                 MigrationJob unknown = new MigrationJob
@@ -523,7 +523,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             string dir = TestFiles.TempDir();
             try
             {
-                MigrationPlan plan = CreatePlan(dir, 4);
+                AnointedAutomation.ETL.Recipes.MigrationPlan plan = CreatePlan(dir, 4);
                 MigrationEngine engine = new MigrationEngine(new FileJobStore(Path.Combine(dir, "jobs")));
                 await engine.ApplyAsync(plan, plan.ComputeDigest(), plan.TargetPath, plan.Mode, default);
                 Assert.True(MigrationEngine.Verify(plan));
@@ -541,9 +541,9 @@ namespace AnointedAutomation.ETL.Cli.Tests
             }
         }
 
-        private static MigrationPlan BuildPlan(string dir, string source)
+        private static AnointedAutomation.ETL.Recipes.MigrationPlan BuildPlan(string dir, string source)
         {
-            return new MigrationPlan
+            return new AnointedAutomation.ETL.Recipes.MigrationPlan
             {
                 SourcePath = source,
                 SourceFormat = "jsonl",
@@ -556,7 +556,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             };
         }
 
-        private static MigrationPlan CreatePlan(string dir, int count)
+        private static AnointedAutomation.ETL.Recipes.MigrationPlan CreatePlan(string dir, int count)
         {
             string source = Path.Combine(dir, "source.jsonl");
             using (StreamWriter writer = new StreamWriter(source))
@@ -570,7 +570,7 @@ namespace AnointedAutomation.ETL.Cli.Tests
             return BuildPlan(dir, source);
         }
 
-        private static MigrationPlan CreatePlanFromLines(string dir, string[] lines)
+        private static AnointedAutomation.ETL.Recipes.MigrationPlan CreatePlanFromLines(string dir, string[] lines)
         {
             string source = Path.Combine(dir, "source.jsonl");
             File.WriteAllLines(source, lines);

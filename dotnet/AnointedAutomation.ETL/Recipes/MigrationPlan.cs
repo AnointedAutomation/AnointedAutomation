@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace AnointedAutomation.ETL.Cli
+namespace AnointedAutomation.ETL.Recipes
 {
     /// <summary>
     /// The declarative, serializable migration plan shared by the CLI and the graphical client. A plan
