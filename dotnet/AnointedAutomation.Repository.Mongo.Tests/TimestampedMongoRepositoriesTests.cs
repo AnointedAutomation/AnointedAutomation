@@ -18,20 +18,8 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.Mongo.Tests
 {
-    public class StampCreatedDoc : CreatedMongoDocument
-    {
-        public string? Name { get; set; }
-    }
 
-    public class StampTimestampedDoc : TimestampedMongoDocument
-    {
-        public string? Name { get; set; }
-    }
 
-    public class StampHistoriedDoc : HistoriedMongoDocument
-    {
-        public string? Name { get; set; }
-    }
 
     public class TimestampedMongoRepositoriesTests
     {

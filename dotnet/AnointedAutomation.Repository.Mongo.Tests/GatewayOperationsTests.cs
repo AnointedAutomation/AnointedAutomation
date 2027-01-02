@@ -699,23 +699,4 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
     }
 
-    /// <summary>Builds index errors and reads index names for gateway tests.</summary>
-    internal static class GatewayIndexFixtures
-    {
-        internal static MongoCommandException IndexConflict()
-        {
-            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
-            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
-                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
-        }
-
-        internal static async Task<List<string>> IndexNamesAsync(IMongoDatabase database, string collection)
-        {
-            using (IAsyncCursor<BsonDocument> cursor = await database.GetCollection<BsonDocument>(collection).Indexes.ListAsync())
-            {
-                List<BsonDocument> indexes = await cursor.ToListAsync();
-                return indexes.Select(i => i["name"].AsString).ToList();
-            }
-        }
-    }
 }

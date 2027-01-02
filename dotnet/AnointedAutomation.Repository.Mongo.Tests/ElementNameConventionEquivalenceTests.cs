@@ -9,18 +9,7 @@ using Xunit;
 
 namespace ConventionProbe
 {
-    public class Sample
-    {
-        public int? Address1 { get; set; }
-        public int IDNumber { get; set; }
-        public string? LineItems { get; set; }
-        public string? URLValue { get; set; }
-    }
 
-    public struct SampleStruct
-    {
-        public string Label { get; set; }
-    }
 
     public class ElementNameConventionEquivalenceTests
     {

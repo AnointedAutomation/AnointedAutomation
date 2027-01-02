@@ -14,34 +14,6 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using Xunit;
 
-namespace HybridCasingProbe.Models
-{
-    public class Account
-    {
-        public string? AccountId { get; set; }
-        public string? DisplayName { get; set; }
-        public Nested? Inner { get; set; }
-        public int LoginCount { get; set; }
-    }
-
-    public class Nested
-    {
-        public bool IsOn { get; set; }
-        public string? Label { get; set; }
-    }
-
-    public class RawBlob
-    {
-        public int VendorCount { get; set; }
-        public string? VendorField { get; set; }
-    }
-
-    public abstract class AbstractThing
-    {
-        public string? X { get; set; }
-    }
-}
-
 namespace HybridCasingProbe
 {
     public class HybridCasingTests

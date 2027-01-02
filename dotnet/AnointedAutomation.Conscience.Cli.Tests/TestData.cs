@@ -10,6 +10,7 @@ using AnointedAutomation.Concepts;
 using AnointedAutomation.Concepts.Conscience;
 using AnointedAutomation.Concepts.Reasoning.Language;
 
+
 namespace AnointedAutomation.Conscience.Cli.Tests
 {
     /// <summary>
@@ -49,96 +50,6 @@ namespace AnointedAutomation.Conscience.Cli.Tests
                 (new List<SinId>().AsReadOnly(), new List<ScriptureReference>().AsReadOnly()),
                 new List<Neighbor>().AsReadOnly(),
                 (reason, null));
-        }
-    }
-
-    /// <summary>
-    /// A temporary directory holding a conscience config file and its JSON Lines judgment store.
-    /// </summary>
-    internal sealed class TestEnvironment : IDisposable
-    {
-        public TestEnvironment()
-        {
-            DirectoryPath = Path.Combine(Path.GetTempPath(), "conscience-cli-tests-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(DirectoryPath);
-            StorePath = Path.Combine(DirectoryPath, "judgments.jsonl");
-            ConfigPath = Path.Combine(DirectoryPath, "conscience.json");
-            string configJson = "{\n  \"Conscience\": {\n    \"Owner\": \"owner:test\",\n    \"Provider\": \"Anthropic\",\n    \"StorePath\": "
-                + JsonSerializer.Serialize(StorePath)
-                + ",\n    \"HookTools\": [\"Bash\", \"Write\"]\n  }\n}";
-            File.WriteAllText(ConfigPath, configJson);
-        }
-
-        public string ConfigPath { get; }
-        public string DirectoryPath { get; }
-        public string StorePath { get; }
-
-        public ConscienceConfig Config()
-        {
-            return new ConscienceConfig(
-                "owner:test",
-                "Anthropic",
-                StorePath,
-                new List<string> { "Bash", "Write" }.AsReadOnly());
-        }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(DirectoryPath))
-            {
-                Directory.Delete(DirectoryPath, true);
-            }
-        }
-    }
-
-    /// <summary>
-    /// A fake structured language model that returns the configured reply and counts its calls.
-    /// </summary>
-    internal sealed class FakeStructuredModel : IStructuredLanguageModel
-    {
-        private int calls;
-
-        public FakeStructuredModel(string reply)
-        {
-            Reply = reply;
-        }
-
-        public int Calls => calls;
-        public string Name => "fake-judge";
-        public string Reply { get; }
-
-        public Task<string> Complete(string prompt, CancellationToken ct)
-        {
-            Interlocked.Increment(ref calls);
-            return Task.FromResult(Reply);
-        }
-
-        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
-        {
-            Interlocked.Increment(ref calls);
-            return Task.FromResult(Reply);
-        }
-    }
-
-    internal sealed class ThrowingStructuredModel : IStructuredLanguageModel
-    {
-        private readonly Exception failure;
-
-        public ThrowingStructuredModel(Exception failure)
-        {
-            this.failure = failure;
-        }
-
-        public string Name => "throwing-judge";
-
-        public Task<string> Complete(string prompt, CancellationToken ct)
-        {
-            return Task.FromException<string>(failure);
-        }
-
-        public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
-        {
-            return Task.FromException<string>(failure);
         }
     }
 }

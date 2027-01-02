@@ -15,6 +15,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
+
 namespace AnointedAutomation.SSO.Owin.Tests
 {
     /// <summary>An HTTP handler that answers from a callback and counts calls per path.</summary>

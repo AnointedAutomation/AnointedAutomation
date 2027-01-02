@@ -57,7 +57,7 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            if (!Helpers.IsAsync(node) || Helpers.HasEventArgsParameter(node, context.SemanticModel) || Helpers.HasObjectStateParameter(node) || Helpers.IsTestMethod(node))
+            if (!Helpers.IsAsync(node) || Helpers.HasEventArgsParameter(node, context.SemanticModel) || Helpers.HasObjectStateParameter(node) || Helpers.IsTestMethod(node, context.SemanticModel))
             {
                 return;
             }
@@ -73,7 +73,7 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            if (!node.Modifiers.Any(m => m.IsKind(SyntaxKind.AsyncKeyword)))
+            if (!node.Modifiers.Any(m => m.IsKind(SyntaxKind.AsyncKeyword)) || Helpers.IsTestMethod(node, context.SemanticModel))
             {
                 return;
             }
@@ -493,17 +493,49 @@ namespace AnointedAutomation.Analyzers
                 return false;
             }
 
-            // A method returning Task<T?> cannot be made synchronous by removing await when the
-            // awaited expression is Task<T>: returning it directly would be Task<T>, which does
-            // not match Task<T?> (CS8619). Only treat the await as removable when the types agree
-            // including nullability.
-            if (!SymbolEqualityComparer.IncludeNullability.Equals(fixedType, desiredType))
+            if (!IsNullabilityCompatible(fixedType, desiredType))
             {
                 return false;
             }
 
             Conversion conversion = context.SemanticModel.Compilation.ClassifyConversion(fixedType, desiredType);
             return conversion.Exists && conversion.IsImplicit;
+        }
+
+        private static bool IsNullabilityCompatible(ITypeSymbol fixedType, ITypeSymbol desiredType)
+        {
+            if (SymbolEqualityComparer.IncludeNullability.Equals(fixedType, desiredType))
+            {
+                return true;
+            }
+
+            if (fixedType is not INamedTypeSymbol fixedNamed || desiredType is not INamedTypeSymbol desiredNamed)
+            {
+                return false;
+            }
+
+            INamedTypeSymbol? fixedDefinition = fixedNamed.OriginalDefinition;
+            INamedTypeSymbol? desiredDefinition = desiredNamed.OriginalDefinition;
+            if (fixedDefinition == null || desiredDefinition == null || !SymbolEqualityComparer.Default.Equals(fixedDefinition, desiredDefinition))
+            {
+                // Task<T> to Task and ValueTask<T> to ValueTask are implicit base conversions.
+                return true;
+            }
+
+            if (fixedNamed.TypeArguments.Length != desiredNamed.TypeArguments.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < fixedNamed.TypeArguments.Length; i++)
+            {
+                if (!SymbolEqualityComparer.IncludeNullability.Equals(fixedNamed.TypeArguments[i], desiredNamed.TypeArguments[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static class Helpers
@@ -513,9 +545,56 @@ namespace AnointedAutomation.Analyzers
                 return method.Modifiers.ToString().Contains("async");
             }
 
-            public static bool IsTestMethod(MethodDeclarationSyntax method)
+            public static bool IsTestMethod(SyntaxNode function, SemanticModel semanticModel)
             {
-                return method.AttributeLists.Any(a => a.Attributes.ToString().Contains("TestMethod"));
+                IEnumerable<AttributeListSyntax> attributeLists = function switch
+                {
+                    MethodDeclarationSyntax method => method.AttributeLists,
+                    LocalFunctionStatementSyntax localFunction => localFunction.AttributeLists,
+                    _ => Enumerable.Empty<AttributeListSyntax>()
+                };
+
+                return attributeLists.Any(attributeList => attributeList.Attributes.Any(attribute => IsTestAttribute(attribute, semanticModel)));
+            }
+
+            private static readonly HashSet<string> TestAttributeNames = new(StringComparer.Ordinal)
+            {
+                "Fact",
+                "Theory",
+                "Test",
+                "TestMethod",
+                "Benchmark"
+            };
+
+            private static bool IsTestAttribute(AttributeSyntax attribute, SemanticModel semanticModel)
+            {
+                string shortName = attribute.Name.ToString();
+                int lastDot = shortName.LastIndexOf('.');
+                if (lastDot >= 0)
+                {
+                    shortName = shortName.Substring(lastDot + 1);
+                }
+
+                if (shortName.EndsWith("Attribute", StringComparison.Ordinal))
+                {
+                    shortName = shortName.Substring(0, shortName.Length - "Attribute".Length);
+                }
+
+                return TestAttributeNames.Contains(shortName) || IsFrameworkAttribute(attribute, semanticModel);
+            }
+
+            private static bool IsFrameworkAttribute(AttributeSyntax attribute, SemanticModel semanticModel)
+            {
+                if (semanticModel.GetSymbolInfo(attribute, CancellationToken.None).Symbol is not IMethodSymbol constructor ||
+                    constructor.ContainingType is not INamedTypeSymbol attributeType)
+                {
+                    return false;
+                }
+
+                string fullName = attributeType.ToDisplayString();
+                return fullName.Contains("Xunit", StringComparison.Ordinal) ||
+                       fullName.Contains("Microsoft.VisualStudio.TestTools", StringComparison.Ordinal) ||
+                       fullName.Contains("NUnit", StringComparison.Ordinal);
             }
 
             public static bool HasEventArgsParameter(MethodDeclarationSyntax method, SemanticModel semanticModel)
