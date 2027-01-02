@@ -73,8 +73,9 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.WebCrawling](https://www.nuget.org/packages/AnointedAutomation.WebCrawling/) (Crawler identities and guarded outbound HTTP connections for SEO and middleware.)
 - [AnointedAutomation.Concepts.Providers](https://www.nuget.org/packages/AnointedAutomation.Concepts.Providers/) (Language model options, schema conversion and retry handling for AI providers.)
 - [AnointedAutomation.SolutionChecks](https://www.nuget.org/packages/AnointedAutomation.SolutionChecks/) (standalone `aa-solution` dotnet tool that checks C# duplicates within and across projects once per solution build; publish after the analyzers it reports against)
-- [AnointedAutomation.Ownership](https://www.nuget.org/packages/AnointedAutomation.Ownership/) (ownership attributes, the freestanding OwnershipCell state machine and the hosted Owner<T> with move and exactly-once release)
 - [AnointedAutomation.NativeMemory](https://www.nuget.org/packages/AnointedAutomation.NativeMemory/) (checked native memory buffers with aligned allocation, a span lease and exactly-once release)
+- [AnointedAutomation.Ownership](https://www.nuget.org/packages/AnointedAutomation.Ownership/) (ownership attributes, the freestanding OwnershipCell state machine and the hosted Owner<T> with move and exactly-once release)
+- [AnointedAutomation.Ownership.Analyzers](https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers/) (Roslyn analyzers for explicit ownership contracts: reports leases across await or yield (AA1009); a development dependency that ships in `analyzers/dotnet/cs`, so it has no `lib/` folder and no dependencies)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.
