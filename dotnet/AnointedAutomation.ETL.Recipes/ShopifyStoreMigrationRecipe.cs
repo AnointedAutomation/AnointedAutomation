@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.ETL;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Reconciliation;
 using AnointedAutomation.Reporting;
 
@@ -54,24 +55,16 @@ namespace AnointedAutomation.ETL.Recipes
             OutcomeCounts redirects = new OutcomeCounts();
             OutcomeCounts customers = new OutcomeCounts();
             OutcomeCounts orders = new OutcomeCounts();
-            await ProcessStageAsync<ShopifyProduct>((plan.Products, planHash, "product", product => product.SourceId, request.Target.UpsertProductAsync, completed, request.CheckpointStore, products, cancellationToken)).ConfigureAwait(false);
-            await ProcessStageAsync<ShopifyCollection>((plan.Collections, planHash, "collection", collection => collection.SourceId, request.Target.UpsertCollectionAsync, completed, request.CheckpointStore, collections, cancellationToken)).ConfigureAwait(false);
-            await ProcessStageAsync<ShopifyRedirect>((plan.Redirects, planHash, "redirect", redirect => redirect.OldPath, request.Target.UpsertRedirectAsync, completed, request.CheckpointStore, redirects, cancellationToken)).ConfigureAwait(false);
-            await ProcessStageAsync<ShopifyCustomer>((plan.Customers, planHash, "customer", customer => customer.SourceId, request.Target.UpsertCustomerAsync, completed, request.CheckpointStore, customers, cancellationToken)).ConfigureAwait(false);
-            await ProcessStageAsync<ShopifyImportedOrder>((plan.Orders, planHash, "order", order => order.SourceOrderId, request.Target.ImportOrderHistoryAsync, completed, request.CheckpointStore, orders, cancellationToken)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyProduct>((plan.Products, planHash, "product", product => product.SourceId, request.Target.UpsertProductAsync, completed, request.CheckpointStore, products, cancellationToken, request.Target.TargetId, null, null)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyCollection>((plan.Collections, planHash, "collection", collection => collection.SourceId, request.Target.UpsertCollectionAsync, completed, request.CheckpointStore, collections, cancellationToken, request.Target.TargetId, null, null)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyRedirect>((plan.Redirects, planHash, "redirect", redirect => redirect.OldPath, request.Target.UpsertRedirectAsync, completed, request.CheckpointStore, redirects, cancellationToken, request.Target.TargetId, null, null)).ConfigureAwait(false);
+            await ProcessStageAsync<ShopifyCustomer>((plan.Customers, planHash, "customer", customer => customer.SourceId, request.Target.UpsertCustomerAsync, completed, request.CheckpointStore, customers, cancellationToken, request.Target.TargetId, null, null)).ConfigureAwait(false);
 
-            ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, true);
+            OutcomeCounts orderItems = await ApplyOrdersAsync(plan, planHash, completed, request.CheckpointStore, request.Target, orders, cancellationToken).ConfigureAwait(false);
+
+            ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, orderItems);
             string summaryCsv = BuildSummaryCsv(summary);
-            ShopifyStoreRunReport report = new ShopifyStoreRunReport(
-                ShopifyStoreRecipeMode.Apply,
-                planHash,
-                plan.Inputs.RecipeHash,
-                summary,
-                plan.Redirects,
-                plan.Rejections,
-                plan.DuplicateCandidates,
-                plan.Reconciliation,
-                summaryCsv);
+            ShopifyStoreRunReport report = CreateApplyReport(plan, summary, summaryCsv);
             ShopifyStoreArtifacts artifacts = await WriteArtifactsAsync(plan, report, request.ArtifactDirectory, cancellationToken).ConfigureAwait(false);
             return new ShopifyStoreApplyResult(report, artifacts);
         }
@@ -113,6 +106,7 @@ namespace AnointedAutomation.ETL.Recipes
             OutcomeCounts redirects = new OutcomeCounts();
             OutcomeCounts customers = new OutcomeCounts();
             OutcomeCounts orders = new OutcomeCounts();
+            OutcomeCounts orderItems = new OutcomeCounts();
             for (int index = 0; index < plan.Products.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -145,17 +139,11 @@ namespace AnointedAutomation.ETL.Recipes
                 Classify(customers, existing, customer);
             }
 
-            for (int index = 0; index < plan.Orders.Count; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                ShopifyImportedOrder order = plan.Orders[index];
-                ShopifyImportedOrder? existing = await target.FindImportedOrderAsync(order.SourceOrderId, cancellationToken).ConfigureAwait(false);
-                Classify(orders, existing, order);
-            }
+            await ClassifyOrderItemsAsync(plan, target, orders, orderItems, cancellationToken).ConfigureAwait(false);
 
-            ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, true);
+            ShopifyStoreRunSummary summary = BuildSummary(plan, products, collections, redirects, customers, orders, orderItems);
             string summaryCsv = BuildSummaryCsv(summary);
-            return new ShopifyStoreRunReport(
+            ShopifyStoreRunReport report = new ShopifyStoreRunReport(
                 ShopifyStoreRecipeMode.DryRun,
                 plan.Inputs.PlanHash,
                 plan.Inputs.RecipeHash,
@@ -165,6 +153,8 @@ namespace AnointedAutomation.ETL.Recipes
                 plan.DuplicateCandidates,
                 plan.Reconciliation,
                 summaryCsv);
+            report.SkippedDuplicateBuckets = plan.SkippedDuplicateBuckets;
+            return report;
         }
         /// <summary>Reads and profiles the recipe inputs without mapping or writing anything.</summary>
         /// <param name="recipe">The validated recipe.</param>
@@ -188,6 +178,20 @@ namespace AnointedAutomation.ETL.Recipes
             row.Add("unchanged", summary.Unchanged);
             row.Add("resumed", summary.Resumed);
             rows.Add(row);
+        }
+
+        private static async Task<OutcomeCounts> ApplyOrdersAsync(
+            ShopifyStorePlan plan,
+            string planHash,
+            IReadOnlySet<string> completed,
+            IShopifyStoreCheckpointStore checkpointStore,
+            IShopifyStoreTarget target,
+            OutcomeCounts orders,
+            CancellationToken cancellationToken)
+        {
+            OutcomeCounts orderItems = new OutcomeCounts();
+            await ProcessStageAsync<ShopifyImportedOrder>((plan.Orders, planHash, "order", order => order.SourceOrderId, target.ImportOrderHistoryAsync, completed, checkpointStore, orders, cancellationToken, target.TargetId, (order, outcome) => CountOrderItemOutcome(orderItems, order, outcome), order => CountOrderItemResumed(orderItems, order))).ConfigureAwait(false);
+            return orderItems;
         }
 
         private static List<CsvRecord> BuildDuplicateRecords(ShopifyStorePlan plan)
@@ -343,7 +347,7 @@ namespace AnointedAutomation.ETL.Recipes
             OutcomeCounts redirects,
             OutcomeCounts customers,
             OutcomeCounts orders,
-            bool includeOrderItemOutcomes)
+            OutcomeCounts orderItems)
         {
             int productRejected = CountRejections(plan.Rejections, "product");
             int collectionRejected = CountRejections(plan.Rejections, "collection");
@@ -388,20 +392,14 @@ namespace AnointedAutomation.ETL.Recipes
                 orders.Updated,
                 orders.Unchanged,
                 orders.Resumed);
-            int itemCreated = 0;
-            if (includeOrderItemOutcomes)
-            {
-                itemCreated = plan.AcceptedOrderItemRows;
-            }
-
             ShopifyStoreEntitySummary itemSummary = new ShopifyStoreEntitySummary(
                 plan.OrderItemRows,
                 plan.AcceptedOrderItemRows,
                 itemRejected,
-                itemCreated,
-                0,
-                0,
-                0);
+                orderItems.Created,
+                orderItems.Updated,
+                orderItems.Unchanged,
+                orderItems.Resumed);
             ShopifyStoreEntitySummary redirectSummary = new ShopifyStoreEntitySummary(
                 plan.Redirects.Count,
                 plan.Redirects.Count,
@@ -454,10 +452,46 @@ namespace AnointedAutomation.ETL.Recipes
         private static void Classify<T>(OutcomeCounts counts, T? existing, T incoming)
             where T : class
         {
+            ClassifyOutcome(counts, existing, incoming);
+        }
+
+        private static async Task ClassifyOrderItemsAsync(
+            ShopifyStorePlan plan,
+            IShopifyStoreTarget target,
+            OutcomeCounts orders,
+            OutcomeCounts orderItems,
+            CancellationToken cancellationToken)
+        {
+            for (int index = 0; index < plan.Orders.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ShopifyImportedOrder order = plan.Orders[index];
+                ShopifyImportedOrder? existing = await target.FindImportedOrderAsync(order.SourceOrderId, cancellationToken).ConfigureAwait(false);
+                ShopifyStoreWriteOutcome outcome = ClassifyOutcome(orders, existing, order);
+                switch (outcome)
+                {
+                    case ShopifyStoreWriteOutcome.Created:
+                        orderItems.Created += order.LineItems.Count;
+                        break;
+                    case ShopifyStoreWriteOutcome.Updated:
+                        orderItems.Updated += order.LineItems.Count;
+                        break;
+                    case ShopifyStoreWriteOutcome.Unchanged:
+                        orderItems.Unchanged += order.LineItems.Count;
+                        break;
+                    default:
+                        throw new ShopifyStoreRecipeException("The target returned Unknown for the order '" + order.SourceOrderId + "'.");
+                }
+            }
+        }
+
+        private static ShopifyStoreWriteOutcome ClassifyOutcome<T>(OutcomeCounts counts, T? existing, T incoming)
+            where T : class
+        {
             if (existing == null)
             {
                 counts.Created++;
-                return;
+                return ShopifyStoreWriteOutcome.Created;
             }
 
             string existingJson = JsonSerializer.Serialize(existing);
@@ -465,10 +499,35 @@ namespace AnointedAutomation.ETL.Recipes
             if (string.Equals(existingJson, incomingJson, StringComparison.Ordinal))
             {
                 counts.Unchanged++;
-                return;
+                return ShopifyStoreWriteOutcome.Unchanged;
             }
 
             counts.Updated++;
+            return ShopifyStoreWriteOutcome.Updated;
+        }
+
+        private static Task CountOrderItemOutcome(OutcomeCounts counts, ShopifyImportedOrder order, ShopifyStoreWriteOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case ShopifyStoreWriteOutcome.Created:
+                    counts.Created += order.LineItems.Count;
+                    return Task.CompletedTask;
+                case ShopifyStoreWriteOutcome.Updated:
+                    counts.Updated += order.LineItems.Count;
+                    return Task.CompletedTask;
+                case ShopifyStoreWriteOutcome.Unchanged:
+                    counts.Unchanged += order.LineItems.Count;
+                    return Task.CompletedTask;
+                default:
+                    throw new ShopifyStoreRecipeException("The target returned Unknown for the order '" + order.SourceOrderId + "'.");
+            }
+        }
+
+        private static Task CountOrderItemResumed(OutcomeCounts counts, ShopifyImportedOrder order)
+        {
+            counts.Resumed += order.LineItems.Count;
+            return Task.CompletedTask;
         }
 
         private static void CountOutcome(OutcomeCounts counts, ShopifyStoreWriteOutcome outcome, string key)
@@ -503,11 +562,28 @@ namespace AnointedAutomation.ETL.Recipes
             return count;
         }
 
-        private static string CsvText(List<CsvRecord> records)
+        private static ShopifyStoreRunReport CreateApplyReport(ShopifyStorePlan plan, ShopifyStoreRunSummary summary, string summaryCsv)
         {
+            ShopifyStoreRunReport report = new ShopifyStoreRunReport(
+                ShopifyStoreRecipeMode.Apply,
+                plan.Inputs.PlanHash,
+                plan.Inputs.RecipeHash,
+                summary,
+                plan.Redirects,
+                plan.Rejections,
+                plan.DuplicateCandidates,
+                plan.Reconciliation,
+                summaryCsv);
+            report.SkippedDuplicateBuckets = plan.SkippedDuplicateBuckets;
+            return report;
+        }
+
+        private static string CsvText(List<CsvRecord> records, bool spreadsheetSafe = false)
+        {
+            CsvOptions options = new CsvOptions { SpreadsheetSafe = spreadsheetSafe };
             using (StringWriter writer = new StringWriter(CultureInfo.InvariantCulture))
             {
-                CsvRecordWriter.Write(writer, records);
+                CsvRecordWriter.Write(writer, records, options);
                 return writer.ToString();
             }
         }
@@ -526,7 +602,10 @@ namespace AnointedAutomation.ETL.Recipes
             IReadOnlySet<string> Completed,
             IShopifyStoreCheckpointStore CheckpointStore,
             OutcomeCounts Counts,
-            CancellationToken CancellationToken) parameters)
+            CancellationToken CancellationToken,
+            string TargetId,
+            Func<T, ShopifyStoreWriteOutcome, Task>? OnOutcome,
+            Func<T, Task>? OnResumed) parameters)
         {
             return ProcessStageAsync(
                 parameters.Items,
@@ -537,7 +616,10 @@ namespace AnointedAutomation.ETL.Recipes
                 parameters.Completed,
                 parameters.CheckpointStore,
                 parameters.Counts,
-                parameters.CancellationToken);
+                parameters.CancellationToken,
+                parameters.TargetId,
+                parameters.OnOutcome,
+                parameters.OnResumed);
         }
 
         private static async Task ProcessStageAsync<T>(
@@ -549,21 +631,34 @@ namespace AnointedAutomation.ETL.Recipes
             IReadOnlySet<string> completed,
             IShopifyStoreCheckpointStore checkpointStore,
             OutcomeCounts counts,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string targetId,
+            Func<T, ShopifyStoreWriteOutcome, Task>? onOutcome,
+            Func<T, Task>? onResumed)
         {
             for (int index = 0; index < items.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 T item = items[index];
-                string key = keyPrefix + ":" + keySelector(item);
+                string key = targetId + ":" + keyPrefix + ":" + keySelector(item);
                 if (completed.Contains(key))
                 {
                     counts.Resumed++;
+                    if (onResumed != null)
+                    {
+                        await onResumed(item).ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
                 ShopifyStoreWriteOutcome outcome = await write(item, cancellationToken).ConfigureAwait(false);
                 CountOutcome(counts, outcome, key);
+                if (onOutcome != null)
+                {
+                    await onOutcome(item, outcome).ConfigureAwait(false);
+                }
+
                 await checkpointStore.AppendCompletedKeyAsync(planHash, key, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -599,12 +694,12 @@ namespace AnointedAutomation.ETL.Recipes
             string reconciliationPath = Path.Combine(directory, "reconciliation.csv");
             string duplicatesPath = Path.Combine(directory, "duplicate-review.csv");
             await WriteTextAtomicAsync(summaryPath, report.SummaryCsv, cancellationToken).ConfigureAwait(false);
-            await WriteTextAtomicAsync(rejectionsPath, CsvText(BuildRejectionRecords(plan)), cancellationToken).ConfigureAwait(false);
+            await WriteTextAtomicAsync(rejectionsPath, CsvText(BuildRejectionRecords(plan), spreadsheetSafe: true), cancellationToken).ConfigureAwait(false);
             await WriteTextAtomicAsync(redirectsPath, CsvText(BuildRedirectRecords(plan)), cancellationToken).ConfigureAwait(false);
             await WriteTextAtomicAsync(ordersPath, CsvText(BuildOrderRecords(plan)), cancellationToken).ConfigureAwait(false);
             await WriteTextAtomicAsync(itemsPath, CsvText(BuildOrderItemRecords(plan)), cancellationToken).ConfigureAwait(false);
             await WriteTextAtomicAsync(reconciliationPath, CsvText(BuildReconciliationRecords(plan)), cancellationToken).ConfigureAwait(false);
-            await WriteTextAtomicAsync(duplicatesPath, CsvText(BuildDuplicateRecords(plan)), cancellationToken).ConfigureAwait(false);
+            await WriteTextAtomicAsync(duplicatesPath, CsvText(BuildDuplicateRecords(plan), spreadsheetSafe: true), cancellationToken).ConfigureAwait(false);
             return new ShopifyStoreArtifacts(
                 summaryPath,
                 rejectionsPath,
@@ -633,7 +728,18 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 if (File.Exists(tempPath))
                 {
-                    File.Delete(tempPath);
+                    try
+                    {
+                        File.Delete(tempPath);
+                    }
+                    catch (IOException ex)
+                    {
+                        LogMessage.Error("The temporary artifact file '" + tempPath + "' could not be deleted.", ex, ("path", tempPath));
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        LogMessage.Error("The temporary artifact file '" + tempPath + "' could not be deleted.", ex, ("path", tempPath));
+                    }
                 }
             }
         }

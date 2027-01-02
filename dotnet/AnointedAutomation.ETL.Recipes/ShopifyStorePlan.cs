@@ -27,7 +27,8 @@ namespace AnointedAutomation.ETL.Recipes
             int OrderRows,
             int OrderItemRows,
             int CollectionRows,
-            int AcceptedOrderItemRows) parameters)
+            int AcceptedOrderItemRows,
+            IReadOnlyList<ShopifyStoreSkippedBucket> SkippedDuplicateBuckets) parameters)
             : this(
                 parameters.Inputs,
                 parameters.Products,
@@ -43,7 +44,8 @@ namespace AnointedAutomation.ETL.Recipes
                 parameters.OrderRows,
                 parameters.OrderItemRows,
                 parameters.CollectionRows,
-                parameters.AcceptedOrderItemRows)
+                parameters.AcceptedOrderItemRows,
+                parameters.SkippedDuplicateBuckets)
         {
         }
 
@@ -62,7 +64,8 @@ namespace AnointedAutomation.ETL.Recipes
             int orderRows,
             int orderItemRows,
             int collectionRows,
-            int acceptedOrderItemRows)
+            int acceptedOrderItemRows,
+            IReadOnlyList<ShopifyStoreSkippedBucket> skippedDuplicateBuckets)
         {
             Inputs = inputs;
             Products = products;
@@ -79,6 +82,7 @@ namespace AnointedAutomation.ETL.Recipes
             OrderItemRows = orderItemRows;
             CollectionRows = collectionRows;
             AcceptedOrderItemRows = acceptedOrderItemRows;
+            SkippedDuplicateBuckets = skippedDuplicateBuckets;
         }
 
         public int AcceptedOrderItemRows { get; }
@@ -110,6 +114,8 @@ namespace AnointedAutomation.ETL.Recipes
         public IReadOnlyList<ShopifyRedirect> Redirects { get; }
 
         public IReadOnlyList<ShopifyStoreRejection> Rejections { get; }
+
+        public IReadOnlyList<ShopifyStoreSkippedBucket> SkippedDuplicateBuckets { get; }
     }
 
     internal static class ShopifyStorePlanBuilder
@@ -127,7 +133,7 @@ namespace AnointedAutomation.ETL.Recipes
         private const string RequiredFieldSuffix = " field was not mapped.";
         private const string TitleField = "title";
         private static readonly string[] CollectionInputFields = { "collectionId", TitleField, "oldPath" };
-        private static readonly string[] CustomerInputFields = { CustomerIdField, "email", "marketingConsent" };
+        private static readonly string[] CustomerInputFields = { CustomerIdField, "email" };
         private static readonly string[] CustomerValueFields = { CustomerIdField, "email" };
         private static readonly string[] OrderInputFields = { OrderIdField, "orderNumber", CustomerIdField, "currency", "orderDate", "total" };
         private static readonly string[] OrderItemInputFields = { OrderIdField, "sku", "quantity", "unitPrice" };
@@ -155,7 +161,8 @@ namespace AnointedAutomation.ETL.Recipes
             int collectionRows = inputs.Files["collections"].Records.Count;
 
             List<ShopifyRedirect> redirects = BuildRedirects(products, collections);
-            List<ShopifyStoreDuplicateCandidate> candidates = BuildDuplicateCandidates(recipe, products, customers);
+            List<ShopifyStoreSkippedBucket> skippedBuckets = new List<ShopifyStoreSkippedBucket>();
+            List<ShopifyStoreDuplicateCandidate> candidates = BuildDuplicateCandidates(recipe, products, customers, skippedBuckets);
             ReconciliationResult reconciliation = BuildReconciliation(recipe, orders, sourceTotals);
             return new ShopifyStorePlan(
                 inputs,
@@ -172,7 +179,8 @@ namespace AnointedAutomation.ETL.Recipes
                 orderRows,
                 orderItemRows,
                 collectionRows,
-                itemAcceptedRows);
+                itemAcceptedRows,
+                skippedBuckets.AsReadOnly());
         }
 
         private static void AddProductImage(ProductState state, string imageUrl, string? imageAlt)
@@ -255,7 +263,7 @@ namespace AnointedAutomation.ETL.Recipes
             for (int index = 0; index < customers.Count; index++)
             {
                 ShopifyCustomer customer = customers[index];
-                string blocker = CustomerBlocker(customer.Email);
+                string blocker = CustomerBlocker(customer);
                 if (blocker.Length == 0)
                 {
                     continue;
@@ -302,7 +310,11 @@ namespace AnointedAutomation.ETL.Recipes
             return customers;
         }
 
-        private static List<ShopifyStoreDuplicateCandidate> BuildDuplicateCandidates(ShopifyStoreRecipeSpec recipe, IReadOnlyList<ShopifyProduct> products, IReadOnlyList<ShopifyCustomer> customers)
+        private static List<ShopifyStoreDuplicateCandidate> BuildDuplicateCandidates(
+            ShopifyStoreRecipeSpec recipe,
+            IReadOnlyList<ShopifyProduct> products,
+            IReadOnlyList<ShopifyCustomer> customers,
+            List<ShopifyStoreSkippedBucket> skippedBuckets)
         {
             List<ShopifyStoreDuplicateCandidate> candidates = new List<ShopifyStoreDuplicateCandidate>();
             List<MatchField<ShopifyProduct>> productFields = new List<MatchField<ShopifyProduct>>
@@ -317,11 +329,16 @@ namespace AnointedAutomation.ETL.Recipes
                 recipe.Matching.Threshold,
                 recipe.Matching.AmbiguityMargin,
                 ignoreCase: true);
-            foreach (List<ShopifyProduct> bucket in BuildProductBuckets(products).Values)
+            Dictionary<string, List<ShopifyProduct>> productBuckets = BuildProductBuckets(products);
+            foreach (KeyValuePair<string, List<ShopifyProduct>> pair in productBuckets)
             {
-                if (bucket.Count <= recipe.Matching.MaxBucketSize)
+                if (pair.Value.Count <= recipe.Matching.MaxBucketSize)
                 {
-                    ScoreProductBucket(productScorer, recipe.Matching.Threshold, bucket, candidates);
+                    ScoreProductBucket(productScorer, recipe.Matching.Threshold, pair.Value, candidates);
+                }
+                else
+                {
+                    skippedBuckets.Add(new ShopifyStoreSkippedBucket("product", pair.Key, pair.Value.Count));
                 }
             }
 
@@ -337,11 +354,16 @@ namespace AnointedAutomation.ETL.Recipes
                 recipe.Matching.Threshold,
                 recipe.Matching.AmbiguityMargin,
                 ignoreCase: true);
-            foreach (List<ShopifyCustomer> bucket in BuildCustomerBuckets(customers).Values)
+            Dictionary<string, List<ShopifyCustomer>> customerBuckets = BuildCustomerBuckets(customers);
+            foreach (KeyValuePair<string, List<ShopifyCustomer>> pair in customerBuckets)
             {
-                if (bucket.Count <= recipe.Matching.MaxBucketSize)
+                if (pair.Value.Count <= recipe.Matching.MaxBucketSize)
                 {
-                    ScoreCustomerBucket(customerScorer, recipe.Matching.Threshold, bucket, candidates);
+                    ScoreCustomerBucket(customerScorer, recipe.Matching.Threshold, pair.Value, candidates);
+                }
+                else
+                {
+                    skippedBuckets.Add(new ShopifyStoreSkippedBucket("customer", pair.Key, pair.Value.Count));
                 }
             }
 
@@ -417,7 +439,7 @@ namespace AnointedAutomation.ETL.Recipes
                     continue;
                 }
 
-                decimal total = SumLines(state.Lines);
+                decimal total = state.SourceTotal;
                 ShopifyImportedOrder order = new ShopifyImportedOrder(
                     state.SourceId,
                     state.OrderNumber,
@@ -548,7 +570,7 @@ namespace AnointedAutomation.ETL.Recipes
                 Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
                 keys.Add("orderId", order.SourceOrderId);
                 left.Add(new ReconRecord(order.SourceOrderId, keys, order.Currency, sourceTotals[order.SourceOrderId]));
-                right.Add(new ReconRecord(order.SourceOrderId, keys, order.Currency, order.Total));
+                right.Add(new ReconRecord(order.SourceOrderId, keys, order.Currency, order.LineItemsTotal));
             }
 
             List<string> keyFields = new List<string> { "orderId" };
@@ -562,13 +584,21 @@ namespace AnointedAutomation.ETL.Recipes
             for (int index = 0; index < products.Count; index++)
             {
                 ShopifyProduct product = products[index];
-                redirects.Add(new ShopifyRedirect(product.OldPath, "/products/" + product.Handle));
+                string newPath = "/products/" + product.Handle;
+                if (!string.Equals(product.OldPath, newPath, StringComparison.Ordinal))
+                {
+                    redirects.Add(new ShopifyRedirect(product.OldPath, newPath));
+                }
             }
 
             for (int index = 0; index < collections.Count; index++)
             {
                 ShopifyCollection collection = collections[index];
-                redirects.Add(new ShopifyRedirect(collection.OldPath, "/collections/" + collection.Handle));
+                string newPath = "/collections/" + collection.Handle;
+                if (!string.Equals(collection.OldPath, newPath, StringComparison.Ordinal))
+                {
+                    redirects.Add(new ShopifyRedirect(collection.OldPath, newPath));
+                }
             }
 
             return redirects;
@@ -623,12 +653,23 @@ namespace AnointedAutomation.ETL.Recipes
             return second.Score.CompareTo(first.Score);
         }
 
-        private static string CustomerBlocker(string email)
+        private static string CustomerBlocker(ShopifyCustomer customer)
+        {
+            string domain = CustomerBlockerDomain(customer.Email);
+            if (string.IsNullOrWhiteSpace(customer.LastName))
+            {
+                return domain;
+            }
+
+            return customer.LastName.Trim().ToUpperInvariant() + "|" + domain;
+        }
+
+        private static string CustomerBlockerDomain(string email)
         {
             int at = email.IndexOf('@');
             if (at >= 0 && at + 1 < email.Length)
             {
-                return email.Substring(at + 1);
+                return email.Substring(at + 1).ToUpperInvariant();
             }
 
             return string.Empty;
@@ -760,15 +801,21 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static string ProductBlocker(string title)
         {
+            StringBuilder builder = new StringBuilder();
             for (int index = 0; index < title.Length; index++)
             {
-                if (char.IsLetterOrDigit(title[index]))
+                char character = title[index];
+                if (char.IsLetterOrDigit(character))
                 {
-                    return char.ToUpperInvariant(title[index]).ToString();
+                    builder.Append(char.ToUpperInvariant(character));
+                }
+                else if (builder.Length > 0)
+                {
+                    break;
                 }
             }
 
-            return string.Empty;
+            return builder.ToString();
         }
 
         private static void RollbackNewProduct(ProductState state, bool isNew, Dictionary<string, ProductState> states, List<ProductState> stateOrder)
@@ -886,17 +933,6 @@ namespace AnointedAutomation.ETL.Recipes
             return builder.ToString();
         }
 
-        private static decimal SumLines(IReadOnlyList<ShopifyImportedOrderLine> lines)
-        {
-            decimal total = 0m;
-            for (int index = 0; index < lines.Count; index++)
-            {
-                total += lines[index].Quantity * lines[index].UnitPrice;
-            }
-
-            return total;
-        }
-
         private static bool TryAddProductVariant(
             (ShopifyStoreRecipeSpec Recipe,
             ProductRow Row,
@@ -949,6 +985,29 @@ namespace AnointedAutomation.ETL.Recipes
                 variantOptions.Add(new ShopifyVariantOption(row.Options[optionIndex].Key, row.Options[optionIndex].Value));
             }
 
+            StringBuilder combinationBuilder = new StringBuilder();
+            for (int optionIndex = 0; optionIndex < variantOptions.Count; optionIndex++)
+            {
+                if (optionIndex > 0)
+                {
+                    combinationBuilder.Append('\u001F');
+                }
+
+                combinationBuilder.Append(variantOptions[optionIndex].Name);
+                combinationBuilder.Append('\u001F');
+                combinationBuilder.Append(variantOptions[optionIndex].Value);
+            }
+
+            string combinationKey = combinationBuilder.ToString();
+            if (state.VariantCombinations.Contains(combinationKey))
+            {
+                RollbackNewProduct(state, isNew, states, stateOrder);
+                reason = ShopifyStoreRejectionReasons.DuplicateVariantCombination;
+                detail = "The option combination [" + combinationKey + "] is already used by another variant.";
+                return false;
+            }
+
+            state.VariantCombinations.Add(combinationKey);
             state.Variants.Add(new ShopifyProductVariant(
                 row.Sku,
                 row.Price,
@@ -1033,7 +1092,7 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static bool TryParseNonNegativeDecimal(string text, out decimal value)
         {
-            if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value))
+            if (!decimal.TryParse(text, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value))
             {
                 return false;
             }
@@ -1232,11 +1291,18 @@ namespace AnointedAutomation.ETL.Recipes
                 return false;
             }
 
+            if (!mapped.Fields.ContainsKey("marketingConsent"))
+            {
+                reason = ShopifyStoreRejectionReasons.MappingFailed;
+                detail = "A required customer field was not mapped.";
+                return false;
+            }
+
             string customerId = values[0]!;
             string email = values[1]!;
             bool consent;
             string consentReason;
-            if (!TryParseConsent(recipe, values[2], out consent, out consentReason))
+            if (!TryParseConsent(recipe, mapped.Fields["marketingConsent"], out consent, out consentReason))
             {
                 reason = ShopifyStoreRejectionReasons.InvalidConsent;
                 detail = consentReason;
@@ -1695,6 +1761,7 @@ namespace AnointedAutomation.ETL.Recipes
                 HandleBase = title;
                 OptionNames = new List<string>();
                 OptionValues = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                VariantCombinations = new HashSet<string>(StringComparer.Ordinal);
                 for (int index = 0; index < rowOptions.Count; index++)
                 {
                     string name = rowOptions[index].Key;
@@ -1724,6 +1791,8 @@ namespace AnointedAutomation.ETL.Recipes
             public string SourceId { get; }
 
             public string Title { get; }
+
+            public HashSet<string> VariantCombinations { get; }
 
             public List<ShopifyProductVariant> Variants { get; }
 

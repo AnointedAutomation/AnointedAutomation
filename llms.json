@@ -1765,7 +1765,7 @@
       "nugetDependencies": [],
       "anointedAutomationDependencies": ["AnointedAutomation.ETL","AnointedAutomation.DataMapper","AnointedAutomation.DataQuality","AnointedAutomation.Matching","AnointedAutomation.Reporting","AnointedAutomation.Reconciliation","AnointedAutomation.Logging"],
       "namespaces": ["AnointedAutomation.ETL.Recipes"],
-      "keyTypes": ["ShopifyStoreMigrationRecipe","ShopifyStoreRecipeSpec","ShopifyStoreSourceFiles","ShopifyStoreRunReport","ShopifyStoreApplyResult","ShopifyStoreDryRunResult","IShopifyStoreTarget","IShopifyStoreCheckpointStore","FileShopifyStoreCheckpointStore","InMemoryShopifyStoreCheckpointStore","ShopifyStorePlanHash","ShopifyStoreRecipeException"],
+      "keyTypes": ["ShopifyStoreMigrationRecipe","ShopifyStoreRecipeSpec","ShopifyStoreSourceFiles","ShopifyStoreRunReport","ShopifyStoreApplyResult","IShopifyStoreTarget","IShopifyStoreCheckpointStore","FileShopifyStoreCheckpointStore","InMemoryShopifyStoreCheckpointStore","ShopifyStoreRecipeException"],
       "description": "Editable, versioned ETL recipes that compose ETL, DataMapper, DataQuality, Matching, Reporting and Reconciliation. Ships a Shopify store migration recipe with editable source column maps, read-only preview and dry-run, exact approved-plan apply, checkpointed resume, URL redirects, imported historical order records, per-row rejection reasons, duplicate review and reconciliation. No live orders, passwords or payment data.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Recipes",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Recipes/README.md"

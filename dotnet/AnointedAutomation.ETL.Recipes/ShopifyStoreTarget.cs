@@ -11,6 +11,9 @@ namespace AnointedAutomation.ETL.Recipes
     /// <summary>The Shopify write surface a store recipe needs. It never exposes a live order API.</summary>
     public interface IShopifyStoreTarget
     {
+        /// <summary>Gets the stable identity of this target, used to bind checkpoint keys.</summary>
+        string TargetId { get; }
+
         /// <summary>Finds a collection by its source id.</summary>
         Task<ShopifyCollection?> FindCollectionAsync(string sourceId, CancellationToken cancellationToken = default);
 
@@ -56,8 +59,27 @@ namespace AnointedAutomation.ETL.Recipes
         private readonly Dictionary<string, ShopifyImportedOrder> importedOrders = new Dictionary<string, ShopifyImportedOrder>(StringComparer.Ordinal);
         private readonly Dictionary<string, ShopifyProduct> products = new Dictionary<string, ShopifyProduct>(StringComparer.Ordinal);
         private readonly Dictionary<string, ShopifyRedirect> redirects = new Dictionary<string, ShopifyRedirect>(StringComparer.Ordinal);
+        private readonly string targetId;
 
-        /// <summary>Gets a sorted snapshot of the stored collections.</summary>
+        /// <summary>Creates an in-memory target with the default stable identity.</summary>
+        public InMemoryShopifyStoreTarget()
+            : this("in-memory")
+        {
+        }
+
+        /// <summary>Creates an in-memory target with the given stable identity.</summary>
+        /// <param name="targetId">The stable target identity used to bind checkpoint keys.</param>
+        public InMemoryShopifyStoreTarget(string targetId)
+        {
+            if (string.IsNullOrWhiteSpace(targetId))
+            {
+                throw new ArgumentException("A target id must not be blank.", nameof(targetId));
+            }
+
+            this.targetId = targetId;
+        }
+
+        /// <summary>Gets the sorted snapshot of the stored collections.</summary>
         public IReadOnlyList<ShopifyCollection> Collections
         {
             get
@@ -126,6 +148,9 @@ namespace AnointedAutomation.ETL.Recipes
                 }
             }
         }
+
+        /// <summary>Gets the stable identity of this target, used to bind checkpoint keys.</summary>
+        public string TargetId => targetId;
 
         /// <summary>Finds a collection by its source id.</summary>
         public Task<ShopifyCollection?> FindCollectionAsync(string sourceId, CancellationToken cancellationToken = default)

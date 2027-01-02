@@ -24,6 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\AnointedAutomation.ETL.Recipes\Recipes\shopify-store-migration\*" Link="shopify-store-migration\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.ETL.Recipes\AnointedAutomation.ETL.Recipes.csproj" />
   </ItemGroup>
 

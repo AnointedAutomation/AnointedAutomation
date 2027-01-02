@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Editable, versioned ETL recipes that compose `AnointedAutomation.ETL`, `DataMapper`, `DataQuality`, `Matching`, `Reporting` and `Reconciliation`. Ships a Shopify store migration recipe that moves a store from another platform's exports into a real Shopify target through preview, dry-run and explicit-approval apply.
+Editable, versioned ETL recipes that compose `AnointedAutomation.ETL`, `DataMapper`, `DataQuality`, `Matching`, `Reporting` and `Reconciliation`. Ships a Shopify store migration recipe that moves a store from another platform's exports into a Shopify target through preview, dry-run and explicit-approval apply. The package ships the `IShopifyStoreTarget` interface and an in-memory target for tests; a production adapter implements that interface.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.ETL.Recipes.svg)](https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.ETL.Recipes.svg)](https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes)
 
@@ -28,19 +28,21 @@ dotnet add package AnointedAutomation.ETL.Recipes
 
 Required logical fields (mapped by column name in the recipe):
 
-- Products: `productId, title, oldPath, sku, price, inventoryQuantity` (optional: `compareAtPrice, barcode, option1Name/Value..option3Name/Value, imageUrl, imageAlt, seoTitle, seoDescription`)
-- Customers: `customerId, email, marketingConsent` (optional: name/phone/address fields)
-- Orders: `orderId, orderNumber, orderDate, customerId, currency, total` (optional: `status`)
+- Products: `productId, title, oldPath, sku, price, inventoryQuantity` (optional: `handle`, `vendor`, `productType`, `compareAtPrice`, `barcode`, `imageUrl`, `imageAlt`, `option1Name/Value` through `option4Name/Value`)
+- Customers: `customerId, email, marketingConsent` (optional: `firstName`, `lastName`, `phone`, `address1`, `address2`, `city`, `province`, `postalCode`, `country`; an address is only valid when all of address1, city, country and postalCode are present together)
+- Orders: `orderId, orderNumber, orderDate, customerId, currency, total` (the source total is imported; line sums are reconciled separately, so tax, shipping and discounts are not dropped)
 - Order items: `orderId, sku, quantity, unitPrice` (optional: `title`)
-- Collections: `collectionId, title, oldPath` (optional: `seoTitle, seoDescription`)
+- Collections: `collectionId, title, oldPath` (optional: `handle`)
 
 Limits (recipe `limits`, enforced per product):
 
 - Max options per product: 1-3 (`maxOptionsPerProduct`, Shopify limit 3)
 - Max values per option: 1-100 (`maxValuesPerOption`)
-- Max variants per product: 1-100 (`maxVariantsPerProduct`, Shopify limit 100)
+- Max variants per product: 1-2048 (`maxVariantsPerProduct`, Shopify limit 2048)
 
-Other rules: old paths must start with `/`; image URLs must be absolute http/https image URLs; currencies are ISO 4217; marketing consent is carried only from explicit configured values; order/customer/product identity collisions and bad rows are rejected with a stable reason.
+Other rules: old paths must start with `/`; image URLs must be absolute http/https image URLs; prices and totals must use a dot decimal separator (a comma decimal such as `12,50` is rejected as `invalid-price`); currencies are ISO 4217; marketing consent is carried only from explicit configured values and a blank consent cell means no consent; variant option combinations must be unique per product; order/customer/product identity collisions and bad rows are rejected with a stable reason and detail. A product with no options is allowed, but repeated option combinations (including two optionless variants) are not.
+
+Out of scope: gift card balances and any live order creation. Imported order history is written only through `IShopifyStoreTarget.ImportOrderHistoryAsync` and is explicitly marked as imported.
 
 ## Sample recipe
 

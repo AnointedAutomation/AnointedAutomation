@@ -143,37 +143,17 @@ namespace AnointedAutomation.ETL.Recipes
                     return keys;
                 }
 
-                string[] lines = await File.ReadAllLinesAsync(path, cancellationToken).ConfigureAwait(false);
-                for (int index = 0; index < lines.Length; index++)
+                string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+                if (text.Length > 0 && text[text.Length - 1] != '\n')
                 {
-                    string line = lines[index];
-                    if (string.IsNullOrWhiteSpace(line))
-                    {
-                        continue;
-                    }
-
-                    CheckpointLine? parsed;
-                    try
-                    {
-                        parsed = JsonSerializer.Deserialize<CheckpointLine>(line);
-                    }
-                    catch (JsonException ex)
-                    {
-                        LogMessage.Error(ex.Message, ex, ("path", path), ("line", index + 1));
-                        throw new ShopifyStoreRecipeInputException("Checkpoint line " + (index + 1) + " is not valid JSON.", ex);
-                    }
-
-                    if (parsed == null || string.IsNullOrWhiteSpace(parsed.PlanHash) || string.IsNullOrWhiteSpace(parsed.Key))
-                    {
-                        throw new ShopifyStoreRecipeInputException("Checkpoint line " + (index + 1) + " is missing its plan hash or key.");
-                    }
-
-                    if (string.Equals(parsed.PlanHash, planHash, StringComparison.Ordinal))
-                    {
-                        keys.Add(parsed.Key);
-                    }
+                    int lastNewline = text.LastIndexOf('\n');
+                    string content = lastNewline >= 0 ? text.Substring(0, lastNewline + 1) : string.Empty;
+                    LogMessage.Warning("The final checkpoint line of '" + path + "' is not terminated; it is truncated so an interrupted append can resume.");
+                    await File.WriteAllTextAsync(path, content, cancellationToken).ConfigureAwait(false);
+                    text = content;
                 }
 
+                LoadKeysFromText(text, planHash, path, keys);
                 return keys;
             }
             finally
@@ -182,6 +162,44 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static void LoadKeysFromText(string text, string planHash, string path, HashSet<string> keys)
+        {
+            string[] lines = text.Split('\n');
+            for (int index = 0; index < lines.Length; index++)
+            {
+                string line = lines[index];
+                if (line.Length > 0 && line[line.Length - 1] == '\r')
+                {
+                    line = line.Substring(0, line.Length - 1);
+                }
+
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                CheckpointLine? parsed;
+                try
+                {
+                    parsed = JsonSerializer.Deserialize<CheckpointLine>(line);
+                }
+                catch (JsonException ex)
+                {
+                    LogMessage.Error(ex.Message, ex, ("path", path), ("line", index + 1));
+                    throw new ShopifyStoreRecipeInputException("Checkpoint line " + (index + 1) + " is not valid JSON.", ex);
+                }
+
+                if (parsed == null || string.IsNullOrWhiteSpace(parsed.PlanHash) || string.IsNullOrWhiteSpace(parsed.Key))
+                {
+                    throw new ShopifyStoreRecipeInputException("Checkpoint line " + (index + 1) + " is missing its plan hash or key.");
+                }
+
+                if (string.Equals(parsed.PlanHash, planHash, StringComparison.Ordinal))
+                {
+                    keys.Add(parsed.Key);
+                }
+            }
+        }
         private sealed class CheckpointLine
         {
             public CheckpointLine()

@@ -21,7 +21,7 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets or sets the maximum number of distinct values one option may have (1 to 100).</summary>
         public int MaxValuesPerOption { get; set; }
 
-        /// <summary>Gets or sets the maximum number of variants a product may have (1 to 100, the Shopify limit).</summary>
+        /// <summary>Gets or sets the maximum number of variants a product may have (1 to 2048, the Shopify limit).</summary>
         public int MaxVariantsPerProduct { get; set; }
     }
 
@@ -180,7 +180,22 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ShopifyStoreRecipeInputException("The recipe file '" + path + "' does not exist.");
             }
 
-            string json = File.ReadAllText(path);
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Error(ex.Message, ex, ("path", path));
+                throw new ShopifyStoreRecipeInputException("The recipe file '" + path + "' cannot be read.", ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Error(ex.Message, ex, ("path", path));
+                throw new ShopifyStoreRecipeInputException("The recipe file '" + path + "' cannot be read.", ex);
+            }
+
             return Parse(json);
         }
 
@@ -473,9 +488,9 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ShopifyStoreRecipeException("MaxOptionsPerProduct must be from 1 to 3.");
             }
 
-            if (limits.MaxVariantsPerProduct < 1 || limits.MaxVariantsPerProduct > 100)
+            if (limits.MaxVariantsPerProduct < 1 || limits.MaxVariantsPerProduct > 2048)
             {
-                throw new ShopifyStoreRecipeException("MaxVariantsPerProduct must be from 1 to 100.");
+                throw new ShopifyStoreRecipeException("MaxVariantsPerProduct must be from 1 to 2048.");
             }
 
             if (limits.MaxValuesPerOption < 1 || limits.MaxValuesPerOption > 100)

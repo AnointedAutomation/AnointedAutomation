@@ -5,7 +5,7 @@
   "storeCurrency": "USD",
   "limits": {
     "maxOptionsPerProduct": 3,
-    "maxVariantsPerProduct": 100,
+    "maxVariantsPerProduct": 2048,
     "maxValuesPerOption": 100
   },
   "matching": {
@@ -45,10 +45,10 @@
       "option2Value": "option2Value",
       "option3Name": "option3Name",
       "option3Value": "option3Value",
+      "option4Name": "option4Name",
+      "option4Value": "option4Value",
       "imageUrl": "imageUrl",
-      "imageAlt": "imageAlt",
-      "seoTitle": "seoTitle",
-      "seoDescription": "seoDescription"
+      "imageAlt": "imageAlt"
     },
     "customers": {
       "customerId": "customerId",
@@ -70,8 +70,7 @@
       "orderDate": "orderDate",
       "customerId": "customerId",
       "currency": "currency",
-      "total": "total",
-      "status": "status"
+      "total": "total"
     },
     "orderItems": {
       "orderId": "orderId",
@@ -84,8 +83,7 @@
       "collectionId": "collectionId",
       "title": "title",
       "oldPath": "oldPath",
-      "seoTitle": "seoTitle",
-      "seoDescription": "seoDescription"
+      "handle": "handle"
     }
   }
 }

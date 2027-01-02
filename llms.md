@@ -983,7 +983,7 @@ Editable, versioned ETL recipes that compose ETL, DataMapper, DataQuality, Match
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.Reporting, AnointedAutomation.Reconciliation, AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.ETL.Recipes`
 - Key types: `ShopifyStoreMigrationRecipe`, `ShopifyStoreRecipeSpec`, `ShopifyStoreSourceFiles`, `ShopifyStoreRunReport`, `IShopifyStoreTarget`, `IShopifyStoreCheckpointStore`, `FileShopifyStoreCheckpointStore`, `InMemoryShopifyStoreCheckpointStore`
-- Notes: `ComputePlanHash` binds the recipe and input file content. `PreviewAsync` reads headers only; `DryRunAsync` maps/validates without writes; `ApplyAsync` requires the exact approved plan hash and is idempotent via checkpoint keys. Synthetic sample under `Recipes/shopify-store-migration/`.
+- Notes: `ComputePlanHash` binds the recipe and input file content. `Preview` profiles inputs without mapping; `DryRunAsync` maps/validates without writes; `ApplyAsync` requires the exact approved plan hash and is idempotent via checkpoint keys. Synthetic sample under `Recipes/shopify-store-migration/`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Recipes (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Recipes/README.md)
 
 ```bash

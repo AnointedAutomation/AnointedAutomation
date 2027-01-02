@@ -874,7 +874,7 @@ Generic directed graph algorithms for .NET: insertion-ordered vertices and edges
 
 Editable, versioned ETL recipes that compose ETL, DataMapper, DataQuality, Matching, Reporting and Reconciliation. Ships a Shopify store migration recipe with editable source column maps, read-only preview and dry-run, exact approved-plan apply, checkpointed resume, URL redirects, imported historical order records, per-row rejection reasons, duplicate review and reconciliation. No live orders, passwords or payment data.
 
-- Tests: `AnointedAutomation.ETL.Recipes.Tests` (add when present).
+- Tests: `AnointedAutomation.ETL.Recipes.Tests`.
 - README.md: usage and reference.
 
 ### 42. AnointedAutomation.ETL v1.0.0 (`dotnet/AnointedAutomation.ETL/`)

@@ -1,4 +1,4 @@
-productId,title,oldPath,sku,price,compareAtPrice,barcode,inventoryQuantity,option1Name,option1Value,option2Name,option2Value,option3Name,option3Value,imageUrl,imageAlt,seoTitle,seoDescription
-p-1001,Classic Tee,/products/classic-tee,TEE-RED-S,19.99,24.99,BC1001,10,Color,Red,Size,S,,,https://example.com/images/tee-red.jpg,Red tee,Classic Tee,Soft cotton tee
-p-1001,Classic Tee,/products/classic-tee,TEE-RED-M,19.99,24.99,BC1002,15,Color,Red,Size,M,,,https://example.com/images/tee-red.jpg,Red tee,Classic Tee,Soft cotton tee
-p-1002,Stone Mug,/products/stone-mug,MUG-STONE,12.50,,BC2001,25,,,,,,,https://example.com/images/mug.jpg,Stone mug,Stone Mug,Handmade mug
+productId,title,oldPath,sku,price,compareAtPrice,barcode,inventoryQuantity,option1Name,option1Value,option2Name,option2Value,option3Name,option3Value,imageUrl,imageAlt
+p-1001,Classic Tee,/products/classic-tee,TEE-RED-S,19.99,24.99,BC1001,10,Color,Red,Size,S,,,https://example.com/images/tee-red.jpg,Red tee
+p-1001,Classic Tee,/products/classic-tee,TEE-RED-M,19.99,24.99,BC1002,15,Color,Red,Size,M,,,https://example.com/images/tee-red.jpg,Red tee
+p-1002,Stone Mug,/products/stone-mug,MUG-STONE,12.50,,BC2001,25,,,,,,,https://example.com/images/mug.jpg,Stone mug

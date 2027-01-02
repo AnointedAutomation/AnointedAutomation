@@ -55,6 +55,9 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>A SKU repeats; the later row is rejected.</summary>
         public const string DuplicateSku = "duplicate-sku";
 
+        /// <summary>Two variants of one product share the same option name/value combination.</summary>
+        public const string DuplicateVariantCombination = "duplicate-variant-combination";
+
         /// <summary>A variant's option names differ from the product's earlier rows.</summary>
         public const string InconsistentOptions = "inconsistent-options";
 
@@ -745,7 +748,13 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("The order lines contain a null entry.", nameof(lines));
                 }
 
-                copied.Add(line);
+            copied.Add(line);
+            }
+
+            decimal lineItemsTotal = 0m;
+            for (int index = 0; index < copied.Count; index++)
+            {
+                lineItemsTotal += copied[index].Quantity * copied[index].UnitPrice;
             }
 
             SourceOrderId = sourceOrderId;
@@ -755,6 +764,7 @@ namespace AnointedAutomation.ETL.Recipes
             OrderDateUtc = orderDateUtc;
             Total = total;
             LineItems = copied.AsReadOnly();
+            LineItemsTotal = lineItemsTotal;
             IsImported = true;
             Status = "imported";
         }
@@ -771,6 +781,9 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the line items.</summary>
         public IReadOnlyList<ShopifyImportedOrderLine> LineItems { get; }
 
+        /// <summary>Gets the sum of line quantities times unit prices.</summary>
+        public decimal LineItemsTotal { get; }
+
         /// <summary>Gets the UTC order date in ISO 8601 text.</summary>
         public string OrderDateUtc { get; }
 
@@ -783,7 +796,7 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the import status; always <c>imported</c>.</summary>
         public string Status { get; }
 
-        /// <summary>Gets the sum of line quantities times unit prices.</summary>
+        /// <summary>Gets the source order total.</summary>
         public decimal Total { get; }
     }
 
@@ -844,6 +857,45 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets the 1-based logical CSV row.</summary>
         public int SourceRow { get; }
+    }
+
+    /// <summary>A duplicate-review blocking bucket that was too large to score and was skipped.</summary>
+    public sealed class ShopifyStoreSkippedBucket
+    {
+        /// <summary>Creates a skipped bucket record.</summary>
+        /// <param name="entity">The input entity: product or customer.</param>
+        /// <param name="key">The blocking key that produced the bucket.</param>
+        /// <param name="size">The number of records in the bucket.</param>
+        public ShopifyStoreSkippedBucket(string entity, string key, int size)
+        {
+            if (string.IsNullOrWhiteSpace(entity))
+            {
+                throw new ArgumentException("A skipped bucket entity must not be blank.", nameof(entity));
+            }
+
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                throw new ArgumentException("A skipped bucket key must not be blank.", nameof(key));
+            }
+
+            if (size < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(size), "A skipped bucket size must be at least 1.");
+            }
+
+            Entity = entity;
+            Key = key;
+            Size = size;
+        }
+
+        /// <summary>Gets the input entity.</summary>
+        public string Entity { get; }
+
+        /// <summary>Gets the blocking key.</summary>
+        public string Key { get; }
+
+        /// <summary>Gets the number of records in the bucket.</summary>
+        public int Size { get; }
     }
 
     /// <summary>One possible duplicate found by the matching review; nothing is merged or rejected.</summary>
@@ -1214,6 +1266,9 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets every rejected row with its reason.</summary>
         public IReadOnlyList<ShopifyStoreRejection> Rejections { get; }
+
+        /// <summary>Gets the duplicate-review buckets too large to score.</summary>
+        public IReadOnlyList<ShopifyStoreSkippedBucket> SkippedDuplicateBuckets { get; internal set; } = new List<ShopifyStoreSkippedBucket>().AsReadOnly();
 
         /// <summary>Gets the entity counts.</summary>
         public ShopifyStoreRunSummary Summary { get; }
