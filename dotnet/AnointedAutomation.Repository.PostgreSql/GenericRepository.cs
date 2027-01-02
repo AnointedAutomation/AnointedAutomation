@@ -183,13 +183,30 @@ namespace AnointedAutomation.Repository.PostgreSql
         public async Task<int> AddRangeAsync(IEnumerable<T> entities, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entities);
+            List<T> items;
+            if (entities is List<T> list)
+            {
+                items = list;
+            }
+            else
+            {
+                items = entities.ToList();
+            }
+
+            object?[] originalKeys = new object?[items.Count];
+            for (int i = 0; i < items.Count; i++)
+            {
+                originalKeys[i] = _keyProperty.GetValue(items[i]);
+            }
+
             IPostgreSqlTransaction transaction = await _helper.BeginTransactionAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
             await using (transaction)
             {
-                int total = 0;
+                bool success = false;
                 try
                 {
-                    foreach (T entity in entities)
+                    int total = 0;
+                    foreach (T entity in items)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         (string columnSql, string valueSql, PgParameter[] parameters) = InsertSql(entity);
@@ -210,13 +227,28 @@ namespace AnointedAutomation.Repository.PostgreSql
                     }
 
                     await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    success = true;
                     return total;
                 }
-                catch (Exception ex)
+                finally
                 {
-                    AddLog(LogMessage.Error($"AddRangeAsync failed for table '{_rawTableName}'.", ex));
-                    await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                    throw;
+                    if (!success)
+                    {
+                        AddLog(LogMessage.Error($"AddRangeAsync failed for table '{_rawTableName}'."));
+                        for (int i = 0; i < items.Count; i++)
+                        {
+                            _keyProperty.SetValue(items[i], originalKeys[i]);
+                        }
+
+                        try
+                        {
+                            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (Exception rollbackEx) when (rollbackEx is NpgsqlException || rollbackEx is InvalidOperationException || rollbackEx is ObjectDisposedException)
+                        {
+                            AddLog(LogMessage.Warning($"AddRangeAsync rollback failed for table '{_rawTableName}'.", rollbackEx));
+                        }
+                    }
                 }
             }
         }
@@ -311,7 +343,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                 throw new ArgumentOutOfRangeException(nameof(limit), "The page limit must be greater than zero.");
             }
 
-            bool desc = descending.HasValue && descending.Value;
+            bool desc = descending == true;
             string op = desc ? "<" : ">";
             string where = after == null ? string.Empty : $" WHERE {_quotedKeyColumn} {op} @p0";
             PgParameter[] parameters = after == null ? Array.Empty<PgParameter>() : new[] { new PgParameter("p0", DbType(after.GetType()), after) };
@@ -417,9 +449,8 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object ConvertDateTimeOffset(object value)
         {
-            if (value != null && value.GetType() == typeof(DateTime))
+            if (value is DateTime dateTime)
             {
-                DateTime dateTime = (DateTime)value;
                 if (dateTime.Kind == DateTimeKind.Unspecified)
                 {
                     dateTime = DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
@@ -428,9 +459,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return new DateTimeOffset(dateTime);
             }
 
-            if (value != null && value.GetType() == typeof(string))
+            if (value is string text)
             {
-                return DateTimeOffset.Parse(value as string, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
             }
 
             return (DateTimeOffset)Convert.ChangeType(value, typeof(DateTimeOffset), CultureInfo.InvariantCulture);
@@ -438,50 +469,29 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object ConvertEnum(object value, Type underlying)
         {
-            if (value != null && value.GetType() == typeof(string))
+            if (value is string text)
             {
-                return Enum.Parse(underlying, value as string, true);
+                return Enum.Parse(underlying, text, true);
             }
 
             return Enum.ToObject(underlying, value);
         }
 
-        private static object ConvertValue(object value, Type targetType)
+        private static object? ConvertSpecialValue(object value, Type underlying)
         {
-            Type? nullableUnderlying = Nullable.GetUnderlyingType(targetType);
-            Type underlying;
-            if (nullableUnderlying == null)
-            {
-                underlying = targetType;
-            }
-            else
-            {
-                underlying = nullableUnderlying;
-            }
-
-            if (value == null || value == DBNull.Value)
-            {
-                if (nullableUnderlying != null)
-                {
-                    return null;
-                }
-
-                throw new InvalidOperationException($"Column value is NULL but property '{targetType.Name}' is non-nullable.");
-            }
-
-            if (underlying.IsInstanceOfType(value))
-            {
-                return value;
-            }
-
             if (underlying.IsEnum)
             {
                 return ConvertEnum(value, underlying);
             }
 
-            if (underlying == typeof(Guid) && value != null && value.GetType() == typeof(string))
+            if (underlying == typeof(Guid) && value is string guidText)
             {
-                return Guid.Parse(value as string);
+                return Guid.Parse(guidText);
+            }
+
+            if (underlying == typeof(DateOnly))
+            {
+                return ConvertToDateOnly(value);
             }
 
             if (underlying == typeof(DateTimeOffset))
@@ -489,9 +499,62 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return ConvertDateTimeOffset(value);
             }
 
-            if (underlying == typeof(DateTime) && value != null && value.GetType() == typeof(DateTimeOffset))
+            if (underlying == typeof(DateTime) && value is DateTimeOffset dateTimeOffset)
             {
-                return ConvertDateTimeOffset(value);
+                return dateTimeOffset.UtcDateTime;
+            }
+
+            return null;
+        }
+
+        private static DateOnly ConvertToDateOnly(object value)
+        {
+            if (value is DateOnly dateOnly)
+            {
+                return dateOnly;
+            }
+
+            if (value is DateTime dateTime)
+            {
+                return DateOnly.FromDateTime(dateTime);
+            }
+
+            if (value is string text)
+            {
+                return DateOnly.Parse(text, CultureInfo.InvariantCulture);
+            }
+
+            return (DateOnly)Convert.ChangeType(value, typeof(DateOnly), CultureInfo.InvariantCulture);
+        }
+
+        private static object? ConvertValue(object value, Type targetType)
+        {
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(targetType);
+            Type underlying = targetType;
+            if (nullableUnderlying != null)
+            {
+                underlying = nullableUnderlying;
+            }
+
+            if (value is DBNull)
+            {
+                if (nullableUnderlying != null || !targetType.IsValueType)
+                {
+                    return null;
+                }
+
+                throw new InvalidOperationException($"Column value is NULL but property type '{targetType.Name}' is non-nullable.");
+            }
+
+            if (underlying.IsInstanceOfType(value))
+            {
+                return value;
+            }
+
+            object? converted = ConvertSpecialValue(value, underlying);
+            if (converted != null)
+            {
+                return converted;
             }
 
             return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
@@ -500,31 +563,46 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static NpgsqlDbType DbType(Type type)
         {
-            Type? nullableUnderlying = Nullable.GetUnderlyingType(type);
-            Type underlying;
-            if (nullableUnderlying == null)
+            Type? nullable = Nullable.GetUnderlyingType(type);
+            Type underlying = type;
+            if (nullable != null)
             {
-                underlying = type;
-            }
-            else
-            {
-                underlying = nullableUnderlying;
+                underlying = nullable;
             }
 
-            NpgsqlDbType dbType;
-            if (underlying.IsEnum && TypeMap.TryGetValue(Enum.GetUnderlyingType(underlying), out dbType))
+            if (underlying.IsEnum)
+            {
+                Type enumUnderlying = Enum.GetUnderlyingType(underlying);
+                if (TypeMap.TryGetValue(enumUnderlying, out NpgsqlDbType mappedEnumType))
+                {
+                    return mappedEnumType;
+                }
+
+                throw new NotSupportedException($"No PostgreSQL type mapping exists for enum underlying type '{enumUnderlying.FullName}'.");
+            }
+
+            if (TypeMap.TryGetValue(underlying, out NpgsqlDbType dbType))
             {
                 return dbType;
             }
 
-            if (TypeMap.TryGetValue(underlying, out dbType))
+            if (underlying == typeof(string[]))
             {
-                return dbType;
+                return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)NpgsqlDbType.Text);
             }
 
-            return NpgsqlDbType.Text;
+            if (underlying == typeof(int[]))
+            {
+                return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)NpgsqlDbType.Integer);
+            }
+
+            if (underlying == typeof(long[]))
+            {
+                return (NpgsqlDbType)((int)NpgsqlDbType.Array + (int)NpgsqlDbType.Bigint);
+            }
+
+            throw new NotSupportedException($"No PostgreSQL type mapping exists for CLR type '{underlying.FullName}'.");
         }
-
 
         private static PropertyInfo GetVersionProperty()
         {
@@ -677,7 +755,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return;
             }
 
-            object converted = ConvertValue(key, _keyProperty.PropertyType);
+            object? converted = ConvertValue(key, _keyProperty.PropertyType);
             _keyProperty.SetValue(entity, converted);
         }
 

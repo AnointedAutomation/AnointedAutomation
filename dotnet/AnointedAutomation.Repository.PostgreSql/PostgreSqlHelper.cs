@@ -397,17 +397,51 @@ namespace AnointedAutomation.Repository.PostgreSql
             return input;
         }
 
-        /// <summary>
-        /// Reports whether an exception is fatal and must propagate instead of being caught and logged.
-        /// </summary>
-        /// <param name="ex">The exception to classify.</param>
-        /// <returns>True for process-corrupting exceptions.</returns>
         private static bool IsFatal(Exception ex)
         {
             return ex.GetType() == typeof(OutOfMemoryException)
                 || ex.GetType() == typeof(StackOverflowException);
         }
 
+        private static object? NormalizeDateTime(DateTime value, NpgsqlDbType dbType)
+        {
+            if (dbType == NpgsqlDbType.TimestampTz)
+            {
+                return NormalizeDateTimeForTimestampTz(value);
+            }
+
+            if (dbType == NpgsqlDbType.Timestamp)
+            {
+                return NormalizeDateTimeForTimestamp(value);
+            }
+
+            return null;
+        }
+
+        private static DateTime NormalizeDateTimeForTimestamp(DateTime value)
+        {
+            if (value.Kind == DateTimeKind.Unspecified)
+            {
+                return value;
+            }
+
+            return DateTime.SpecifyKind(value, DateTimeKind.Unspecified);
+        }
+
+        private static DateTime NormalizeDateTimeForTimestampTz(DateTime value)
+        {
+            if (value.Kind == DateTimeKind.Unspecified)
+            {
+                return DateTime.SpecifyKind(value, DateTimeKind.Utc);
+            }
+
+            if (value.Kind == DateTimeKind.Local)
+            {
+                return value.ToUniversalTime();
+            }
+
+            return value;
+        }
 
         private static string NormalizeParameterName(string name)
         {
@@ -433,9 +467,15 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return normalized;
             }
 
-            if (value != null && value.GetType().IsEnum)
+            if (value.GetType().IsEnum)
             {
-                return Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
+                object? converted = Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
+                if (converted == null)
+                {
+                    return DBNull.Value;
+                }
+
+                return converted;
             }
 
             return value;
@@ -443,24 +483,14 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object? NormalizeTemporalValue(object value, NpgsqlDbType dbType)
         {
-            if (value != null && value.GetType() == typeof(DateTime) && dbType == NpgsqlDbType.TimestampTz)
+            if (value is DateTime dateTime)
             {
-                DateTime dateTime = (DateTime)value;
-                if (dateTime.Kind == DateTimeKind.Unspecified || dateTime.Kind == DateTimeKind.Local)
-                {
-                    return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
-                }
-                return dateTime;
+                return NormalizeDateTime(dateTime, dbType);
             }
 
-            if (value != null && value.GetType() == typeof(DateTime) && dbType == NpgsqlDbType.Timestamp && ((DateTime)value).Kind != DateTimeKind.Unspecified)
+            if (value is DateTimeOffset dateTimeOffset && dbType == NpgsqlDbType.TimestampTz)
             {
-                return DateTime.SpecifyKind((DateTime)value, DateTimeKind.Unspecified);
-            }
-
-            if (value != null && value.GetType() == typeof(DateTimeOffset) && dbType == NpgsqlDbType.TimestampTz)
-            {
-                return ((DateTimeOffset)value).ToUniversalTime();
+                return dateTimeOffset.ToUniversalTime();
             }
 
             return null;
@@ -593,7 +623,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             {
                 if (_completed)
                 {
-                    return;
+                    throw new InvalidOperationException("The transaction has already been completed.");
                 }
 
                 try
@@ -603,7 +633,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                 }
                 catch
                 {
-                    _completed = false;
+                    _completed = true;
                     throw;
                 }
                 finally
