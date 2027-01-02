@@ -256,7 +256,7 @@ class Test
 {
     void M()
     {
-        using (Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { }))
+        {|AA1014:using (Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { })|}
         {
             ReadLease<Foo> lease = owner.BorrowRead();
             _ = lease.Get();
@@ -265,9 +265,7 @@ class Test
 }
 ";
 
-            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(
-                source,
-                expected: new DiagnosticResult(OwnershipDiagnosticIds.Rule15, DiagnosticSeverity.Warning));
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
         }
 
         /// <summary>
