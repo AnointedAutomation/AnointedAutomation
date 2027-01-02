@@ -3,8 +3,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using AnointedAutomation.Compliance;
 using AnointedAutomation.Logging;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using AnointedAutomation.Utility.CommandLine;
 using static AnointedAutomation.Utility.CommandLine.ExitCodes;
 
@@ -20,6 +23,11 @@ namespace AnointedAutomation.Compliance.Cli
         /// The version the tool reports in every run.
         /// </summary>
         public const string ComplianceToolVersion = AuditRunner.ToolVersion;
+
+        /// <summary>
+        /// The message reported when a run produced no output artifacts.
+        /// </summary>
+        private const string NoRunMessage = "The audit produced no run.";
 
         /// <summary>
         /// Runs the command.
@@ -57,32 +65,59 @@ namespace AnointedAutomation.Compliance.Cli
         }
 
         /// <summary>
-        /// Runs the framework's auditor.
+        /// Requires that a run exists before outputs are written.
         /// </summary>
-        /// <param name="command">The parsed command.</param>
-        /// <returns>The run.</returns>
-        /// <exception cref="InvalidOperationException">The framework is not supported.</exception>
-        private static ComplianceRun Audit(ComplianceCommand command)
+        /// <param name="run">The run produced by the audit.</param>
+        /// <exception cref="InvalidOperationException">No run was produced.</exception>
+        internal static void RequireRun(ComplianceRun? run)
         {
-            ScanOptions options = new ScanOptions(command.ExcludePatterns, command.MaxFiles, ScanOptions.DefaultTextCacheBytes);
-            return AuditRunner.AuditFramework(command.Framework, new CollectorContext(command.Path, options));
+            if (run == null)
+            {
+                throw new InvalidOperationException(NoRunMessage);
+            }
         }
 
         /// <summary>
-        /// Logs and reports an audit that did not complete, and returns the usage exit code.
+        /// Writes the audit contract: the result plus one finding page per slice.
         /// </summary>
-        private static int AuditFailed(ComplianceCommand command, TextWriter error, Exception ex)
+        /// <param name="result">The audit result to serialize.</param>
+        /// <param name="path">Where the contract file is written.</param>
+        internal static void WriteContract(AuditResult result, string path)
         {
-            LogMessage.Error(
-                "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
-                ex);
-            error.WriteLine("The audit did not complete: " + ex.Message);
-            return UsageError;
+            List<AuditFindingPage> pages = new List<AuditFindingPage>();
+            string? cursor = null;
+            do
+            {
+                AuditFindingPage page = result.Page(cursor, AuditContract.MaxPageSize);
+                pages.Add(page);
+                cursor = page.NextCursor;
+            }
+            while (cursor != null);
+
+            JObject contract = new JObject();
+            contract["Result"] = JToken.Parse(AuditContract.Serialize(result));
+            JArray pageArray = new JArray();
+            foreach (AuditFindingPage page in pages)
+            {
+                pageArray.Add(JToken.Parse(AuditContract.Serialize(page)));
+            }
+            contract["FindingPages"] = pageArray;
+            OutputFile.Write(path, contract.ToString(Formatting.Indented));
         }
 
         /// <summary>
         /// Logs and reports a baseline that could not be read, and returns the usage exit code.
         /// </summary>
+        private static List<string>? BaselineControls(ComplianceCommand command, ComplianceBaseline baseline)
+        {
+            if (command.BaselinePath == null || command.UpdateBaseline)
+            {
+                return null;
+            }
+
+            return baseline.FailingControls;
+        }
+
         private static int BaselineUnreadable(ComplianceCommand command, TextWriter error, Exception ex)
         {
             LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
@@ -97,38 +132,48 @@ namespace AnointedAutomation.Compliance.Cli
             {
                 return readStatus;
             }
-            ComplianceRun run;
-            try
+
+            bool needArtifacts = NeedArtifacts(command);
+            AuditRequest request = new AuditRequest
             {
-                run = Audit(command);
-            }
-            catch (IOException ex)
+                Profile = command.Profile,
+                RootPath = command.Path,
+                ExcludePatterns = new List<string>(command.ExcludePatterns),
+                maxFiles = command.MaxFiles,
+                includeArtifacts = needArtifacts,
+                BaselineFailingControls = BaselineControls(command, baseline)
+            };
+
+            AuditResult result = AuditRunner.Run(request, CancellationToken.None);
+            if (HasFailedOutcome(result.outcome))
             {
-                return AuditFailed(command, error, ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return AuditFailed(command, error, ex);
+                error.WriteLine(result.Error);
+                return UsageError;
             }
 
-            return Report(command, run, baseline, output, error);
+            ComplianceRun? run = null;
+            if (needArtifacts && result.Artifacts.TryGetValue("json", out string? runJson) && runJson != null)
+            {
+                run = ComplianceJson.Deserialize(runJson);
+            }
+
+            if (needArtifacts && run == null)
+            {
+                error.WriteLine(NoRunMessage);
+                return UsageError;
+            }
+
+            return Report(command, result, run, baseline, output, error);
         }
 
-        private static string Location(Finding? first)
+        private static bool HasFailedOutcome(AuditOutcome outcome)
         {
-            if (first == null)
-            {
-                return string.Empty;
-            }
-            return " [" + (first.FilePath.Length == 0 ? "repository" : first.FilePath + ":" + first.line) + "]";
+            return outcome == AuditOutcome.InvalidRequest || outcome == AuditOutcome.Canceled || outcome == AuditOutcome.Incomplete;
+        }
+
+        private static bool NeedArtifacts(ComplianceCommand command)
+        {
+            return command.JsonPath != null || command.SarifPath != null || command.SoaPath != null || command.UpdateBaseline;
         }
 
         private static int ReadBaseline(ComplianceCommand command, TextWriter error, out ComplianceBaseline baseline)
@@ -169,11 +214,15 @@ namespace AnointedAutomation.Compliance.Cli
             return 0;
         }
 
-        private static int Report(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline, TextWriter output, TextWriter error)
+        private static int Report(ComplianceCommand command, AuditResult result, ComplianceRun? run, ComplianceBaseline baseline, TextWriter output, TextWriter error)
         {
+            if (baseline.FailingControls == null)
+            {
+                throw new InvalidOperationException("The baseline has no FailingControls.");
+            }
             try
             {
-                baseline = WriteOutputs(command, run, baseline);
+                baseline = WriteOutputs(command, result, run, baseline);
             }
             catch (IOException ex)
             {
@@ -192,22 +241,21 @@ namespace AnointedAutomation.Compliance.Cli
                 return WriteFailed(command, error, ex);
             }
 
-            List<ControlResult> failures = command.FailOn == FailOn.New
-                ? baseline.NewFailures(run)
-                : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
+            List<AuditControlSummary> failures = new List<AuditControlSummary>(result.Controls.FindAll(control => control.status == ControlStatus.Fail));
+            if (command.FailOn == FailOn.New)
+            {
+                HashSet<string> known = new HashSet<string>(baseline.FailingControls!, StringComparer.Ordinal);
+                failures = failures.FindAll(control => !known.Contains(control.ControlId));
+            }
 
-            WriteSummary(output, run, failures, command.FailOn);
+            WriteSummary(output, result, failures, command.FailOn);
             return command.FailOn == FailOn.None || failures.Count == 0 ? Passed : Failed;
         }
 
-        /// <summary>
-        /// The usage text.
-        /// </summary>
-        /// <returns>The help text.</returns>
         private static string Usage()
         {
-            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
-                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
+            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr|appstore-apple|appstore-google> --path <directory> "
+                + "[--json <file>] [--sarif <file>] [--soa <file>] [--contract <file>] [--baseline <file>] [--update-baseline] "
                 + "[--fail-on <new|any|none>] [--exclude <glob>]... [--max-files <n>]"
                 + Environment.NewLine
                 + "--exclude may repeat and adds to the default excludes (generated and vendored folders such as node_modules, bin, obj, vendor). "
@@ -218,40 +266,46 @@ namespace AnointedAutomation.Compliance.Cli
                 + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }
 
-        /// <summary>
-        /// Logs and reports a report or baseline file that could not be written, and returns the usage exit code.
-        /// </summary>
         private static int WriteFailed(ComplianceCommand command, TextWriter error, Exception ex)
         {
             LogMessage.Error(
                 "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
-                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', baseline '"
+                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', contract '" + command.ContractPath + "', baseline '"
                     + command.BaselinePath + "').",
                 ex);
             error.WriteLine("A report or baseline file could not be written: " + ex.Message);
             return UsageError;
         }
 
-        private static ComplianceBaseline WriteOutputs(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline)
+        private static ComplianceBaseline WriteOutputs(ComplianceCommand command, AuditResult result, ComplianceRun? run, ComplianceBaseline baseline)
         {
             if (command.JsonPath != null)
             {
-                OutputFile.Write(command.JsonPath, ComplianceJson.Serialize(run));
+                RequireRun(run);
+                OutputFile.Write(command.JsonPath, ComplianceJson.Serialize(run!));
             }
 
             if (command.SarifPath != null)
             {
-                OutputFile.Write(command.SarifPath, SarifExport.ToSarif(run));
+                RequireRun(run);
+                OutputFile.Write(command.SarifPath, SarifExport.ToSarif(run!));
             }
 
             if (command.SoaPath != null)
             {
-                OutputFile.Write(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+                RequireRun(run);
+                OutputFile.Write(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run!).ToMarkdown());
+            }
+
+            if (command.ContractPath != null)
+            {
+                WriteContract(result, command.ContractPath);
             }
 
             if (command.UpdateBaseline && command.BaselinePath != null)
             {
-                baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+                RequireRun(run);
+                baseline = ComplianceBaseline.Write(command.BaselinePath, run!);
             }
             return baseline;
         }
@@ -260,35 +314,40 @@ namespace AnointedAutomation.Compliance.Cli
         /// Writes the human summary.
         /// </summary>
         /// <param name="output">Where the summary goes.</param>
-        /// <param name="run">The run.</param>
+        /// <param name="result">The result.</param>
         /// <param name="failures">The failures that decide the exit code.</param>
         /// <param name="failOn">The failure rule.</param>
-        private static void WriteSummary(TextWriter output, ComplianceRun run, List<ControlResult> failures, FailOn failOn)
+        private static void WriteSummary(TextWriter output, AuditResult result, List<AuditControlSummary> failures, FailOn failOn)
         {
-            output.WriteLine("Anointed compliance readiness audit: " + run.framework + " (" + run.Id + ")");
-            output.WriteLine("Root: " + run.RootPath);
-            if (run.Scope != null)
+            output.WriteLine("Anointed compliance readiness audit: " + result.framework + " (" + result.RunId + ")");
+            if (result.Scope != null)
             {
                 output.WriteLine(
-                    "Scope: " + run.Scope.ExcludedPaths.Count + " excluded path(s), " + run.Scope.OversizedFiles.Count
-                        + " oversized file(s) not read, " + run.Scope.UnreadableFiles.Count
-                        + " unreadable file(s), file limit " + run.Scope.maxScannedFiles
+                    "Scope: " + result.Scope.ExcludedPaths.Count + " excluded path(s), " + result.Scope.OversizedFiles.Count
+                        + " oversized file(s) not read, " + result.Scope.UnreadableFiles.Count
+                        + " unreadable file(s), file limit " + result.Scope.maxScannedFiles
                         + ". The JSON and SARIF reports list every one.");
             }
-            output.WriteLine(
-                "Controls: " + run.Controls.Count
-                    + " total, " + run.CountWithStatus(ControlStatus.Pass) + " pass, "
-                    + run.CountWithStatus(ControlStatus.Partial) + " partial, "
-                    + run.CountWithStatus(ControlStatus.Fail) + " fail, "
-                    + run.CountWithStatus(ControlStatus.NeedsHumanEvidence) + " need human evidence, "
-                    + run.CountWithStatus(ControlStatus.NotApplicable) + " not applicable.");
+            output.WriteLine("Controls: " + result.Controls.Count);
 
             string scope = failOn == FailOn.New ? "New failing controls" : "Failing controls";
             output.WriteLine(scope + ": " + failures.Count);
-            foreach (ControlResult failure in failures)
+            foreach (AuditControlSummary failure in failures)
             {
-                Finding? first = failure.Findings.Count > 0 ? failure.Findings[0] : null;
-                string location = Location(first);
+                AuditFinding? first = result.Findings.Find(finding => string.Equals(finding.ControlId, failure.ControlId, StringComparison.Ordinal));
+                string location;
+                if (first == null)
+                {
+                    location = string.Empty;
+                }
+                else if (first.FilePath.Length == 0)
+                {
+                    location = " [repository]";
+                }
+                else
+                {
+                    location = " [" + first.FilePath + ":" + first.line + "]";
+                }
                 output.WriteLine("- " + failure.ControlId + ": " + failure.Title + location);
                 if (first != null)
                 {

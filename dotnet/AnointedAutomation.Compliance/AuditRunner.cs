@@ -132,6 +132,19 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// The error text for an incomplete audit: a scan-limit exception carries its own guidance, while any other
+        /// failure keeps the safe description that never carries rooted paths.
+        /// </summary>
+        /// <param name="ex">The exception that stopped the audit.</param>
+        /// <returns>The error text for the result.</returns>
+        internal static string DescribeIncomplete(Exception ex)
+        {
+            return ex.Data.Contains(ScanLimit.LimitMarker)
+                ? "The audit did not complete. " + ex.Message
+                : "The audit did not complete. " + DescribeFailure(ex);
+        }
+
+        /// <summary>
         /// The project relative path a failure is about, or empty when it is not known.
         /// </summary>
         /// <param name="ex">The exception.</param>
@@ -267,24 +280,13 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            if (run.CountWithStatus(ControlStatus.Fail) > 0)
-            {
-                result.outcome = AuditOutcome.ControlsFailed;
-            }
-            else if (run.CountWithStatus(ControlStatus.NeedsHumanEvidence) > 0)
-            {
-                result.outcome = AuditOutcome.NeedsHumanEvidence;
-            }
-            else
-            {
-                result.outcome = AuditOutcome.Passed;
-            }
+            result.outcome = AuditResult.OutcomeFromControls(result.Controls);
         }
 
         private static AuditResult Incomplete(AuditResult result, AuditProfileInfo profile, Exception ex)
         {
             LogMessage.Error("AuditRunner.Run: audit " + result.RunId + " (" + profile.Id + ") did not complete.", ex);
-            return Refuse(result, AuditOutcome.Incomplete, "The audit did not complete. " + DescribeFailure(ex));
+            return Refuse(result, AuditOutcome.Incomplete, DescribeIncomplete(ex));
         }
 
         private static List<string>? NewFailures(ComplianceRun run, List<string>? baseline)

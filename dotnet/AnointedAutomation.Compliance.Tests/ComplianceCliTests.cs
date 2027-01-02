@@ -4,8 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using AnointedAutomation.Compliance;
 using AnointedAutomation.Compliance.Cli;
 using AnointedAutomation.Logging;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -301,6 +303,69 @@ namespace AnointedAutomation.Compliance.Tests
                 new StringWriter());
 
             Assert.Equal(0, next);
+        }
+
+        /// <summary>
+        /// The <c>--contract</c> option writes a versioned audit contract with exactly the result and the finding
+        /// pages, pages every finding once in order, and no source text or secret from the checkout.
+        /// </summary>
+        [Fact]
+        public void Run_WithContract_WritesTheVersionedContract()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string marker = "EVIDENCE_MARKER_" + Guid.NewGuid().ToString("N");
+            string secret = "sk" + "_live_" + "51HxQyZ8kTq3vR7mN2pL9wB4c";
+            Directory.CreateDirectory(Path.Combine(temp.Path, "src"));
+            File.WriteAllText(Path.Combine(temp.Path, "src", "Payments.cs"),
+                "// " + marker + "\npublic class Payments { private const string ApiKey = \"" + secret + "\"; }");
+            File.WriteAllText(Path.Combine(temp.Path, "appsettings.json"), "{ \"Stripe\": { \"SecretKey\": \"" + secret + "\" } }");
+            string contract = Path.Combine(temp.Path, "contract.json");
+
+            int exitCode = ComplianceCli.Run(
+                new[] { "run", "--framework", "soc2", "--path", temp.Path, "--contract", contract, "--fail-on", "none" },
+                new StringWriter(),
+                new StringWriter());
+
+            Assert.Equal(0, exitCode);
+            string text = File.ReadAllText(contract);
+            Assert.DoesNotContain(marker, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
+
+            JObject document = JObject.Parse(text);
+            Assert.Equal(2, document.Count);
+            Assert.True(document.ContainsKey("Result"));
+            Assert.True(document.ContainsKey("FindingPages"));
+
+            AuditResult result = AuditContract.DeserializeResult(document["Result"]!.ToString());
+            Assert.Equal(AuditContract.Version, result.ContractVersion);
+            Assert.Equal(ComplianceFramework.Soc2, result.framework);
+
+            JArray pages = Assert.IsType<JArray>(document["FindingPages"]);
+            Assert.NotEmpty(pages);
+
+            List<string> keys = new List<string>();
+            int total = -1;
+            int offset = 0;
+            foreach (JToken pageToken in pages)
+            {
+                AuditFindingPage page = AuditContract.DeserializePage(pageToken.ToString());
+                if (total < 0)
+                {
+                    total = page.total;
+                }
+
+                Assert.Equal(total, page.total);
+                Assert.Equal(offset, page.offset);
+                foreach (AuditFinding finding in page.Items)
+                {
+                    keys.Add(finding.ControlId + "|" + finding.RuleId + "|" + finding.FilePath + "|" + finding.line + "|" + finding.Message);
+                }
+                offset += page.Items.Count;
+            }
+
+            Assert.NotEmpty(keys);
+            Assert.Equal(total, keys.Count);
+            Assert.Equal(keys.Count, new HashSet<string>(keys, StringComparer.Ordinal).Count);
         }
         /// <summary>
         /// A complete run command parses into every option, so the action can pass a framework, a root, both reports, a
