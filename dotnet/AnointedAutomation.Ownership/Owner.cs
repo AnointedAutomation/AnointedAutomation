@@ -78,8 +78,10 @@ namespace AnointedAutomation.Ownership
         /// <exception cref="ArgumentNullException"><paramref name="existing"/> or <paramref name="release"/> is null.</exception>
         public static Owner<T> Adopt(T existing, Action<T> release)
         {
-            ArgumentNullException.ThrowIfNull(existing);
-            ArgumentNullException.ThrowIfNull(release);
+            if (existing == null)
+                throw new ArgumentNullException(nameof(existing));
+            if (release == null)
+                throw new ArgumentNullException(nameof(release));
             return new Owner<T>(OwnershipCell.CreateLive(), existing, release, true);
         }
 
@@ -93,8 +95,10 @@ namespace AnointedAutomation.Ownership
         /// <exception cref="ArgumentException"><paramref name="factory"/> returned null.</exception>
         public static Owner<T> Create(Func<T> factory, Action<T> release)
         {
-            ArgumentNullException.ThrowIfNull(factory);
-            ArgumentNullException.ThrowIfNull(release);
+            if (factory == null)
+                throw new ArgumentNullException(nameof(factory));
+            if (release == null)
+                throw new ArgumentNullException(nameof(release));
             T created = factory();
             if (created == null)
             {

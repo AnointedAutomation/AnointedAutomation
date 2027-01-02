@@ -1,0 +1,7 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Shipped by the AnointedAutomation.Ownership.Analyzers package and added as a
+# global analyzer config. AA100x rules configuration.
+#
+is_global = true
+global_level = 1000
