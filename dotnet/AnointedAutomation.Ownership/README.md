@@ -12,7 +12,7 @@ Explicit ownership contracts for .NET: the ownership attributes, the allocation-
 dotnet add package AnointedAutomation.Ownership
 ```
 
-- Target framework: `netstandard2.0`
+- Target framework: `net10.0`
 - Dependencies: none
 
 ## Owners
