@@ -3219,6 +3219,24 @@
       "registry": "Packagist",
       "version": "0.1.7",
       "install": "composer require anointedautomation/sso"
+    },
+    {
+      "id": "AnointedAutomation.Adapter.PostgreSql",
+      "version": "1.0.0",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Adapter.PostgreSql",
+      "targetFrameworks": ["net10.0"],
+      "nugetDependencies": ["Npgsql"],
+      "anointedAutomationDependencies": ["AnointedAutomation.ETL","AnointedAutomation.Logging"],
+      "description": "PostgreSQL source and target adapter for AnointedAutomation.ETL."
+    },
+    {
+      "id": "AnointedAutomation.Adapter.SqlServer",
+      "version": "1.0.0",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Adapter.SqlServer",
+      "targetFrameworks": ["net10.0"],
+      "nugetDependencies": ["Microsoft.Data.SqlClient"],
+      "anointedAutomationDependencies": ["AnointedAutomation.ETL","AnointedAutomation.Logging"],
+      "description": "SQL Server source and target adapter for AnointedAutomation.ETL."
     }
   ]
 }
