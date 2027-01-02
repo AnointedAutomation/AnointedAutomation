@@ -1,3 +1,5 @@
+#pragma warning disable CA1506
+#pragma warning disable CA1502
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
@@ -21,6 +23,40 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// </summary>
     internal static class OwnershipFlowAnalysis
     {
+
+        /// <summary>
+        /// Runs the flow analysis for one method body.
+        /// </summary>
+        /// <param name="cfg">The control-flow graph of the method body.</param>
+        /// <param name="method">The method being analyzed.</param>
+        /// <param name="symbols">The resolved ownership symbols.</param>
+        /// <param name="strict">True when strict mode is enabled.</param>
+        /// <param name="cancellationToken">The cancellation token for the analysis.</param>
+        /// <returns>The flow result, including the escape sites recorded while flowing.</returns>
+        public static OwnershipFlowResult Run(
+            ControlFlowGraph cfg,
+            IMethodSymbol method,
+            OwnershipSymbols symbols,
+            bool strict,
+            CancellationToken cancellationToken)
+        {
+            if (cfg == null)
+            {
+                throw new ArgumentNullException(nameof(cfg));
+            }
+            if (method == null)
+            {
+                throw new ArgumentNullException(nameof(method));
+            }
+            if (symbols == null)
+            {
+                throw new ArgumentNullException(nameof(symbols));
+            }
+
+            AnalysisContext analysisContext = new AnalysisContext(symbols, strict);            AnalyzeGraph(cfg, method, analysisContext, cancellationToken);
+            return analysisContext.CreateResult();
+        }
+
         /// <summary>
         /// Finds the operation block that contains the method body, skipping parameter initializers
         /// and other operation blocks that belong to the same symbol.
@@ -1488,6 +1524,24 @@ namespace AnointedAutomation.Ownership.Analyzers
                     currentMethod);
                 return -1;
             }
+            if (operation is IFlowAnonymousFunctionOperation flowAnonymousFunction)
+            {
+                if (recordEscapes && !collectUses && cfg != null)
+                {
+                    ControlFlowGraph? anonymousCfg = cfg.GetAnonymousFunctionControlFlowGraph(flowAnonymousFunction, cancellationToken);
+                    AnalyzeNestedFunction(
+                        flowAnonymousFunction.Symbol,
+                        state.ToState(),
+                        anonymousCfg,
+                        null,
+                        flowAnonymousFunction.Symbol.IsStatic,
+                        analysisContext,
+                        cancellationToken,
+                        recordEscapes,
+                        collectUses);
+                }
+                return -1;
+            }
             if (TryProcessNestedFunction(
                     operation,
                     state,
@@ -1846,7 +1900,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 state.SetBinding(declarator.Symbol, analysisContext.NoneResourceId);
             }
-            return -1;
         }
 
         private static void RecordEscape(
@@ -1965,39 +2018,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// Runs the flow analysis for one method body.
-        /// </summary>
-        /// <param name="cfg">The control-flow graph of the method body.</param>
-        /// <param name="method">The method being analyzed.</param>
-        /// <param name="symbols">The resolved ownership symbols.</param>
-        /// <param name="strict">True when strict mode is enabled.</param>
-        /// <param name="cancellationToken">The cancellation token for the analysis.</param>
-        /// <returns>The flow result, including the escape sites recorded while flowing.</returns>
-        public static OwnershipFlowResult Run(
-            ControlFlowGraph cfg,
-            IMethodSymbol method,
-            OwnershipSymbols symbols,
-            bool strict,
-            CancellationToken cancellationToken)
-        {
-            if (cfg == null)
-            {
-                throw new ArgumentNullException(nameof(cfg));
-            }
-            if (method == null)
-            {
-                throw new ArgumentNullException(nameof(method));
-            }
-            if (symbols == null)
-            {
-                throw new ArgumentNullException(nameof(symbols));
-            }
-
-            AnalysisContext analysisContext = new AnalysisContext(symbols, strict);            AnalyzeGraph(cfg, method, analysisContext, cancellationToken);
-            return analysisContext.CreateResult();
         }
 
         private static bool StateEquals(OwnershipState first, OwnershipState second)
