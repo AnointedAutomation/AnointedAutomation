@@ -55,10 +55,10 @@ namespace AnointedAutomation.Analyzers
         public const string Rule19 = "AA0019";
 
         /// <summary>Logic-bearing public type should have a paired test type.</summary>
-        public const string Rule21 = "AA0021";
+        public const string Rule35 = "AA0035";
 
         /// <summary>Test method should declare a foundation reference.</summary>
-        public const string Rule22 = "AA0022";
+        public const string Rule36 = "AA0036";
 
         /// <summary>
         /// The id reserved for the second rule.

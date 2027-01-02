@@ -5,9 +5,7 @@ using Xunit;
 
 namespace AnointedAutomation.Analyzers.Tests
 {
-    /// <summary>
-    /// Proves AA0022 reports test methods missing a foundation reference when enforcement is enabled.
-    /// </summary>
+    /// <summary>Proves AA0036 reports test methods missing a foundation reference when enforcement is enabled.</summary>
     public class FoundationTagAnalyzerTests
     {
         private static readonly string Settings = "anointed_automation.test_sufficiency = true\n";
@@ -28,7 +26,7 @@ public sealed class FoundationAttribute : System.Attribute { public FoundationAt
             string source = Stubs + @"
 public class WorkerTests {
     [Xunit.Fact]
-    public void {|AA0022:Works|}() { }
+    public void {|AA0036:Works|}() { }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<FoundationTagAnalyzer>(source, Settings, "Sample.Tests");
         }

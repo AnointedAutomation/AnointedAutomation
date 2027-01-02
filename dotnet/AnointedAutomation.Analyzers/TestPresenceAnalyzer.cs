@@ -9,17 +9,17 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace AnointedAutomation.Analyzers
 {
     /// <summary>
-    /// AA0020: report a logic-bearing public type that has no paired <c>*Tests</c> source file in a sibling test
+    /// AA0035: report a logic-bearing public type that has no paired <c>*Tests</c> source file in a sibling test
     /// project folder. This is a mechanical presence check; it is opt-in via <c>EnforceTestSufficiency</c> /
     /// <c>anointed_automation.test_sufficiency</c> so it can be scoped to our own projects.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class TestPresenceAnalyzer : DiagnosticAnalyzer
     {
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0021.md";
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0035.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
-            id: DiagnosticIds.Rule21,
+            id: DiagnosticIds.Rule35,
             title: "Logic-bearing type should have a paired test type",
             messageFormat: "Type '{0}' has logic-bearing public members but no paired test file '{1}' was found",
             category: DiagnosticIds.Category,
@@ -28,8 +28,12 @@ namespace AnointedAutomation.Analyzers
             description: "A logic-bearing public type should have a paired *Tests type in the matching test project. Records, generated code and plain data types are exempt. Enable with build_property.EnforceTestSufficiency=true or anointed_automation.test_sufficiency=true.",
             helpLinkUri: HelpLink);
 
-        /// <inheritdoc />
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        /// <summary>
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an enforcement
+        /// option it cannot read.
+        /// </summary>
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <inheritdoc />
         public override void Initialize(AnalysisContext context)
@@ -38,7 +42,20 @@ namespace AnointedAutomation.Analyzers
             context.EnableConcurrentExecution();
             context.RegisterCompilationStartAction(startContext =>
             {
-                if (!TestSufficiency.IsEnforced(startContext.Options, startContext.Compilation))
+                bool enforced = TestSufficiency.IsEnforced(
+                    startContext.Options,
+                    startContext.Compilation,
+                    out ImmutableArray<Diagnostic> diagnostics);
+
+                startContext.RegisterCompilationEndAction(endContext =>
+                {
+                    foreach (Diagnostic diagnostic in diagnostics)
+                    {
+                        endContext.ReportDiagnostic(diagnostic);
+                    }
+                });
+
+                if (!enforced)
                 {
                     return;
                 }

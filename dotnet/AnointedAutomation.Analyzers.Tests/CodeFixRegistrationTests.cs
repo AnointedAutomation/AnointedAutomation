@@ -42,8 +42,8 @@ namespace AnointedAutomation.Analyzers.Tests
         [InlineData("AA0004")]
         [InlineData("AA0005")]
         [InlineData("AA0006")]
-        [InlineData("AA0021")]
-        [InlineData("AA0022")]
+        [InlineData("AA0035")]
+        [InlineData("AA0036")]
         public void RuleWithoutAFix_HasNoProvider(string id)
         {
             Assert.False(CodeFixProviders.HasProvider(id), "Expected no code-fix provider for " + id);

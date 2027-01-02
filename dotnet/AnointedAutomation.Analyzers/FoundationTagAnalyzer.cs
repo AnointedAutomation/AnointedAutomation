@@ -9,17 +9,17 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace AnointedAutomation.Analyzers
 {
     /// <summary>
-    /// AA0021: report a test method that has no foundation reference. A foundation is an attribute whose name is
+    /// AA0036: report a test method that has no foundation reference. A foundation is an attribute whose name is
     /// <c>Foundation</c>/<c>FoundationAttribute</c> or an XML doc comment containing a <c>&lt;foundation&gt;</c> tag.
     /// Opt-in via <c>EnforceTestSufficiency</c> / <c>anointed_automation.test_sufficiency</c>.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class FoundationTagAnalyzer : DiagnosticAnalyzer
     {
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0022.md";
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0036.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
-            id: DiagnosticIds.Rule22,
+            id: DiagnosticIds.Rule36,
             title: "Test method should declare a foundation",
             messageFormat: "Test method '{0}' has no foundation reference (add [Foundation(\"...\")] or a <foundation> doc tag)",
             category: DiagnosticIds.Category,
@@ -28,8 +28,12 @@ namespace AnointedAutomation.Analyzers
             description: "A test method should name the spec, law, issue or file:line that its expected value comes from. Enable with build_property.EnforceTestSufficiency=true or anointed_automation.test_sufficiency=true.",
             helpLinkUri: HelpLink);
 
-        /// <inheritdoc />
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        /// <summary>
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an enforcement
+        /// option it cannot read.
+        /// </summary>
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <inheritdoc />
         public override void Initialize(AnalysisContext context)
@@ -38,7 +42,20 @@ namespace AnointedAutomation.Analyzers
             context.EnableConcurrentExecution();
             context.RegisterCompilationStartAction(startContext =>
             {
-                if (!TestSufficiency.IsEnforced(startContext.Options, startContext.Compilation))
+                bool enforced = TestSufficiency.IsEnforced(
+                    startContext.Options,
+                    startContext.Compilation,
+                    out ImmutableArray<Diagnostic> diagnostics);
+
+                startContext.RegisterCompilationEndAction(endContext =>
+                {
+                    foreach (Diagnostic diagnostic in diagnostics)
+                    {
+                        endContext.ReportDiagnostic(diagnostic);
+                    }
+                });
+
+                if (!enforced)
                 {
                     return;
                 }

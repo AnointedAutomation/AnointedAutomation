@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -23,13 +24,17 @@ namespace AnointedAutomation.Analyzers
         public const string EnforceOptionKey = "anointed_automation.test_sufficiency";
 
         /// <summary>
-        /// Decides whether test-sufficiency rules are enabled for the compilation.
+        /// Decides whether test-sufficiency rules are enabled for the compilation and collects the option errors.
         /// </summary>
         /// <param name="options">The analyzer options.</param>
         /// <param name="compilation">The compilation.</param>
+        /// <param name="diagnostics">
+        /// The AA9000 errors for an enforcement key that is set but not a boolean, one per key. Empty when both
+        /// keys are unset or valid.
+        /// </param>
         /// <returns>True when the enforcement property or option is set to true.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public static bool IsEnforced(AnalyzerOptions options, Compilation compilation)
+        public static bool IsEnforced(AnalyzerOptions options, Compilation compilation, out ImmutableArray<Diagnostic> diagnostics)
         {
             if (options == null)
             {
@@ -41,58 +46,18 @@ namespace AnointedAutomation.Analyzers
                 throw new ArgumentNullException(nameof(compilation));
             }
 
-            if (IsEnforcedByProperty(options))
-            {
-                return true;
-            }
+            AnalyzerOptionsReader reader = new AnalyzerOptionsReader(options);
+
+            bool enforced = reader.GetGlobalBool(EnforcePropertyKey, defaultValue: false);
 
             SyntaxTree? tree = compilation.SyntaxTrees.FirstOrDefault();
-            if (tree == null)
+            if (tree != null)
             {
-                return false;
+                enforced = reader.GetBool(tree, EnforceOptionKey, defaultValue: false) || enforced;
             }
 
-            return IsEnforcedByOption(options, tree);
-        }
-
-        private static bool IsEnforcedByProperty(AnalyzerOptions options)
-        {
-            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(EnforcePropertyKey, out string? configured))
-            {
-                return false;
-            }
-
-            if (configured == null)
-            {
-                return false;
-            }
-
-            if (!bool.TryParse(configured, out bool enabled))
-            {
-                return false;
-            }
-
-            return enabled;
-        }
-
-        private static bool IsEnforcedByOption(AnalyzerOptions options, SyntaxTree tree)
-        {
-            if (!options.AnalyzerConfigOptionsProvider.GetOptions(tree).TryGetValue(EnforceOptionKey, out string? option))
-            {
-                return false;
-            }
-
-            if (option == null)
-            {
-                return false;
-            }
-
-            if (!bool.TryParse(option, out bool optionEnabled))
-            {
-                return false;
-            }
-
-            return optionEnabled;
+            diagnostics = reader.Diagnostics.ToImmutableArray();
+            return enforced;
         }
 
         /// <summary>

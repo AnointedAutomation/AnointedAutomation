@@ -37,16 +37,22 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the rule ids are the contiguous run excluding XML documentation reservations (#1212), from AA0001 to the highest one, so a range can describe them.
+        /// Proves the rule ids are the run from AA0001 to the highest one, skipping the XML documentation
+        /// reservations (#1212, AA0008-AA0010) and the third-party replacement reservations (#1748,
+        /// AA0020-AA0034), so a range can describe them.
         /// </summary>
         [Fact]
-        public void DefinedRuleIds_OnlySkipReservedDocumentationIds()
+        public void DefinedRuleIds_SkipTheDocumentedAndThirdPartyReservations()
         {
             List<string> ids = DefinedRuleIds();
 
             Assert.NotEmpty(ids);
             Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = Enumerable.Range(1, ids.Count + 4).Where(n => (n < 8 || n > 10) && n != 20).Select(n => "AA" + n.ToString("D4")).ToList();
+            int highest = int.Parse(ids[ids.Count - 1].AsSpan(2));
+            List<string> expected = Enumerable.Range(1, highest)
+                .Where(n => (n < 8 || n > 10) && (n < 20 || n > 34))
+                .Select(n => "AA" + n.ToString("D4"))
+                .ToList();
             Assert.Equal(expected, ids);
         }
 
