@@ -208,7 +208,20 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return;
             }
 
-            state.Transition(state.GetBinding(checkedSymbol), OwnerStates.Released);
+            ResourceFacts? facts = state.GetFacts(state.GetBinding(checkedSymbol));
+            if (facts == null)
+            {
+                return;
+            }
+
+            int binding = state.GetBinding(checkedSymbol);
+            state.SetResource(binding, new ResourceFacts
+            {
+                Flags = facts.Flags & ~OwnerStates.Live,
+                Owned = facts.Owned,
+                LiveLeases = facts.LiveLeases,
+                Location = facts.Location
+            });
         }
         private static bool BlockContainsDisposeOn(BasicBlock block, ISymbol symbol)
         {
