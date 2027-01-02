@@ -7,11 +7,8 @@
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"
-                      PrivateAssets="all" />
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/Compiler.globalconfig" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/CodeMetricsConfig.txt" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/SonarLint.xml" />
   </ItemGroup>
   <!-- Bootstrap the three analyzer projects from the last published analyzer (1.0.0), not from source and not from the version they are about to publish. PackageDownload avoids a PackageReference to self. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.CodeFixes' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.Tests'">
