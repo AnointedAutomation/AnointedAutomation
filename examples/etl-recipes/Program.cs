@@ -53,7 +53,7 @@ namespace EtlRecipesExample
         {
             if (args.Length != 2)
             {
-                Console.Error.WriteLine("Usage: EtlRecipesExample <fixtures-directory> <output-directory>");
+                await Console.Error.WriteLineAsync("Usage: EtlRecipesExample <fixtures-directory> <output-directory>");
                 return 2;
             }
 
@@ -82,7 +82,7 @@ namespace EtlRecipesExample
                     throw new InvalidOperationException("The repeat preview for '" + recipeId + "' produced a different plan or manifest.");
                 }
 
-                Console.WriteLine(recipeId + ": " + applied.Result.Spec.Outputs.Count + " output(s) match expected; manifest " + applied.Manifest.ManifestHash);
+                await Console.Out.WriteLineAsync(recipeId + ": " + applied.Result.Spec.Outputs.Count + " output(s) match expected; manifest " + applied.Manifest.ManifestHash);
             }
 
             return 0;

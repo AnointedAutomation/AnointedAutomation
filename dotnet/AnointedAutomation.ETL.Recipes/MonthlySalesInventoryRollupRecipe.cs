@@ -15,7 +15,8 @@ namespace AnointedAutomation.ETL.Recipes
     public sealed class MonthlySalesInventoryRollupRecipe : IRecipe
     {
         private const string CurrencyColumn = "currency";
-        private const string InventorySource = "inventory";
+        private const string InventoryInputId = "inventoryInput";
+        private const string InventoryOutputId = "inventory";
         private const string SalesSource = "sales";
 
         private readonly RecipeSpec spec;
@@ -54,12 +55,12 @@ namespace AnointedAutomation.ETL.Recipes
 
             cancellationToken.ThrowIfCancellationRequested();
             Table sales = RecipeSupport.RequireInput(context, SalesSource);
-            Table inventory = RecipeSupport.RequireInput(context, InventorySource);
+            Table inventory = RecipeSupport.RequireInput(context, InventoryInputId);
             RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", "sku", CurrencyColumn, "quantity", "unitPrice");
-            RecipeSupport.RequireColumns(inventory, InventorySource, "sku", "onHand");
+            RecipeSupport.RequireColumns(inventory, InventoryInputId, "sku", "onHand");
             RollupState state = new RollupState(
                 RecipeSupport.RequireOutput(context, "salesBySku"),
-                RecipeSupport.RequireOutput(context, InventorySource),
+                RecipeSupport.RequireOutput(context, InventoryOutputId),
                 RecipeSupport.RequireOutput(context, "currencyTotals"),
                 RecipeSupport.RequireOutput(context, "quarantine"),
                 context.Parameters.GetInt("lowStockThreshold"))
@@ -232,7 +233,7 @@ namespace AnointedAutomation.ETL.Recipes
                 if (!TryReadInventoryRow(row, state, out InventoryEntry? entry, out string reason, out string value))
                 {
                     state.InvalidInventory++;
-                    state.QuarantineRows.Add(QuarantineRow(state.QuarantineOutput, index + 1, InventorySource, reason, value));
+                    state.QuarantineRows.Add(QuarantineRow(state.QuarantineOutput, index + 1, InventoryInputId, reason, value));
                     continue;
                 }
 

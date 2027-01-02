@@ -60,7 +60,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                     {
                         string expectedPath = Path.Combine(FixturesDirectory(), "expected", recipeId, output.Id + "." + output.Kind);
                         string writtenPath = Path.Combine(outputDirectory, output.Id + "." + output.Kind);
-                        Assert.Equal(File.ReadAllText(expectedPath), File.ReadAllText(writtenPath));
+                        Assert.Equal(await File.ReadAllTextAsync(expectedPath), await File.ReadAllTextAsync(writtenPath));
                     }
                 }
             }

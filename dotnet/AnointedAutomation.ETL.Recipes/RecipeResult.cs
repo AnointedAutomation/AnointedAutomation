@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -257,7 +258,16 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 if (overrides.TryGetValue(parameter.Id, out string? overrideValue))
                 {
-                    RecipeParameter.ValidateValue(parameter.Id, parameter.Type, overrideValue, parameter.Min, parameter.Max);
+                    try
+                    {
+                        RecipeParameter.ValidateValue(parameter.Id, parameter.Type, overrideValue, parameter.Min, parameter.Max);
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        LogMessage.Warning("ETL.Recipes.RecipeParameters: the parameter value is invalid.", exception, ("recipe", spec.Id), ("parameter", parameter.Id), ("exceptionType", exception.GetType().Name));
+                        throw new RecipeInputException("The parameter '" + parameter.Id + "' value '" + overrideValue + "' is invalid: " + exception.Message, exception);
+                    }
+
                     resolved[parameter.Id] = overrideValue;
                 }
                 else if (parameter.Default != null)

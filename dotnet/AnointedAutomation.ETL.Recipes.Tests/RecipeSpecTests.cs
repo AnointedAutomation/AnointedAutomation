@@ -15,62 +15,6 @@ namespace AnointedAutomation.ETL.Recipes.Tests
     public sealed class RecipeSpecTests
     {
         /// <summary>
-        /// Proves that parsing a valid spec, rendering it and parsing it again keeps the same content hash.
-        /// </summary>
-        [Fact]
-        public void RecipeSpec_Parse_RoundTripKeepsHash()
-        {
-            RecipeSpec spec = RecipeSpec.LoadFromFile(Path.Combine(TestPaths.RecipesDirectory(), "supplier-price-cleanup.json"));
-            RecipeSpec reparsed = RecipeSpec.Parse(spec.ToJson());
-            Assert.Equal(spec.Id, reparsed.Id);
-            Assert.Equal(spec.Version, reparsed.Version);
-            Assert.Equal(spec.ComputeHash(), reparsed.ComputeHash());
-            Assert.Equal(spec.Inputs.Count, reparsed.Inputs.Count);
-            Assert.Equal(spec.Outputs.Count, reparsed.Outputs.Count);
-            Assert.Equal(spec.Parameters.Count, reparsed.Parameters.Count);
-        }
-
-        /// <summary>
-        /// Proves that a spec version below the minimum 1.0.0 is rejected with an ArgumentException.
-        /// </summary>
-        [Fact]
-        public void RecipeSpec_Parse_VersionBelowMinimum_Throws()
-        {
-            string json = BuildSpecJson("0.9.0", "{\"id\":\"p\",\"type\":\"decimal\",\"default\":\"1\"}");
-            Assert.Throws<ArgumentException>(() => RecipeSpec.Parse(json));
-        }
-
-        /// <summary>
-        /// Proves that an unknown parameter type is rejected with an ArgumentException.
-        /// </summary>
-        [Fact]
-        public void RecipeSpec_Parse_UnknownParameterType_Throws()
-        {
-            string json = BuildSpecJson("1.0.0", "{\"id\":\"p\",\"type\":\"date\",\"default\":\"2026-01-01\"}");
-            Assert.Throws<ArgumentException>(() => RecipeSpec.Parse(json));
-        }
-
-        /// <summary>
-        /// Proves that a parameter value outside its inclusive bounds is rejected with an ArgumentException.
-        /// </summary>
-        [Fact]
-        public void RecipeSpec_Parse_DefaultOutsideBounds_Throws()
-        {
-            string json = BuildSpecJson("1.0.0", "{\"id\":\"p\",\"type\":\"decimal\",\"default\":\"101\",\"min\":\"0\",\"max\":\"100\"}");
-            Assert.Throws<ArgumentException>(() => RecipeSpec.Parse(json));
-        }
-
-        /// <summary>
-        /// Proves that loading a missing recipe file wraps the IO failure in an ArgumentException.
-        /// </summary>
-        [Fact]
-        public void RecipeSpec_LoadFromFile_MissingFile_Throws()
-        {
-            string path = Path.Combine(TestPaths.CreateTempDirectory(), "missing.json");
-            Assert.Throws<ArgumentException>(() => RecipeSpec.LoadFromFile(path));
-        }
-
-        /// <summary>
         /// Proves that loading a missing recipe directory fails with a RecipeInputException.
         /// </summary>
         [Fact]
@@ -125,19 +69,6 @@ namespace AnointedAutomation.ETL.Recipes.Tests
         }
 
         /// <summary>
-        /// Proves that a parameter override outside its declared bounds fails with a RecipeInputException.
-        /// </summary>
-        [Fact]
-        public async Task RecipeRunner_InvalidParameter_Throws()
-        {
-            RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
-            RecipeRunRequest request = new RecipeRunRequest(
-                "supplier-price-cleanup",
-                parameters: new Dictionary<string, string>(StringComparer.Ordinal) { ["priceTolerancePercent"] = "200" });
-            await Assert.ThrowsAsync<RecipeInputException>(() => runner.PreviewAsync(request, CancellationToken.None));
-        }
-
-        /// <summary>
         /// Proves that a catalog reference price that is not a decimal fails with a RecipeDataException.
         /// </summary>
         [Fact]
@@ -147,7 +78,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             try
             {
                 string catalogPath = Path.Combine(root, "catalog.csv");
-                File.WriteAllText(catalogPath, "sku,referencePrice\nSKU-001,not-a-price\n");
+                await File.WriteAllTextAsync(catalogPath, "sku,referencePrice\nSKU-001,not-a-price\n");
                 RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
                 RecipeRunRequest request = new RecipeRunRequest(
                     "supplier-price-cleanup",
@@ -158,6 +89,19 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             {
                 Directory.Delete(root, true);
             }
+        }
+
+        /// <summary>
+        /// Proves that a parameter override outside its declared bounds fails with a RecipeInputException.
+        /// </summary>
+        [Fact]
+        public async Task RecipeRunner_InvalidParameter_Throws()
+        {
+            RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
+            RecipeRunRequest request = new RecipeRunRequest(
+                "supplier-price-cleanup",
+                parameters: new Dictionary<string, string>(StringComparer.Ordinal) { ["priceTolerancePercent"] = "200" });
+            await Assert.ThrowsAsync<RecipeInputException>(() => runner.PreviewAsync(request, CancellationToken.None));
         }
 
         /// <summary>
@@ -181,6 +125,62 @@ namespace AnointedAutomation.ETL.Recipes.Tests
         {
             RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
             await Assert.ThrowsAsync<RecipeInputException>(() => runner.PreviewAsync(new RecipeRunRequest("no-such-recipe"), CancellationToken.None));
+        }
+
+        /// <summary>
+        /// Proves that loading a missing recipe file wraps the IO failure in an ArgumentException.
+        /// </summary>
+        [Fact]
+        public void RecipeSpec_LoadFromFile_MissingFile_Throws()
+        {
+            string path = Path.Combine(TestPaths.CreateTempDirectory(), "missing.json");
+            Assert.Throws<ArgumentException>(() => RecipeSpec.LoadFromFile(path));
+        }
+
+        /// <summary>
+        /// Proves that a parameter value outside its inclusive bounds is rejected with an ArgumentException.
+        /// </summary>
+        [Fact]
+        public void RecipeSpec_Parse_DefaultOutsideBounds_Throws()
+        {
+            string json = BuildSpecJson("1.0.0", "{\"id\":\"p\",\"type\":\"decimal\",\"default\":\"101\",\"min\":\"0\",\"max\":\"100\"}");
+            Assert.Throws<ArgumentException>(() => RecipeSpec.Parse(json));
+        }
+
+        /// <summary>
+        /// Proves that parsing a valid spec, rendering it and parsing it again keeps the same content hash.
+        /// </summary>
+        [Fact]
+        public void RecipeSpec_Parse_RoundTripKeepsHash()
+        {
+            RecipeSpec spec = RecipeSpec.LoadFromFile(Path.Combine(TestPaths.RecipesDirectory(), "supplier-price-cleanup.json"));
+            RecipeSpec reparsed = RecipeSpec.Parse(spec.ToJson());
+            Assert.Equal(spec.Id, reparsed.Id);
+            Assert.Equal(spec.Version, reparsed.Version);
+            Assert.Equal(spec.ComputeHash(), reparsed.ComputeHash());
+            Assert.Equal(spec.Inputs.Count, reparsed.Inputs.Count);
+            Assert.Equal(spec.Outputs.Count, reparsed.Outputs.Count);
+            Assert.Equal(spec.Parameters.Count, reparsed.Parameters.Count);
+        }
+
+        /// <summary>
+        /// Proves that an unknown parameter type is rejected with an ArgumentException.
+        /// </summary>
+        [Fact]
+        public void RecipeSpec_Parse_UnknownParameterType_Throws()
+        {
+            string json = BuildSpecJson("1.0.0", "{\"id\":\"p\",\"type\":\"date\",\"default\":\"2026-01-01\"}");
+            Assert.Throws<ArgumentException>(() => RecipeSpec.Parse(json));
+        }
+
+        /// <summary>
+        /// Proves that a spec version below the minimum 1.0.0 is rejected with an ArgumentException.
+        /// </summary>
+        [Fact]
+        public void RecipeSpec_Parse_VersionBelowMinimum_Throws()
+        {
+            string json = BuildSpecJson("0.9.0", "{\"id\":\"p\",\"type\":\"decimal\",\"default\":\"1\"}");
+            Assert.Throws<ArgumentException>(() => RecipeSpec.Parse(json));
         }
 
         /// <summary>
