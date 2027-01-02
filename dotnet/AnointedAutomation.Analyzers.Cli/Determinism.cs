@@ -12,14 +12,14 @@ namespace AnointedAutomation.Analyzers.Cli
     internal static class Determinism
     {
         /// <summary>
-        /// The smallest number of runs the gate accepts.
-        /// </summary>
-        public const int MinRunCount = 3;
-
-        /// <summary>
         /// The largest number of runs the gate accepts.
         /// </summary>
         public const int MaxRunCount = 10;
+
+        /// <summary>
+        /// The smallest number of runs the gate accepts.
+        /// </summary>
+        public const int MinRunCount = 3;
 
         /// <summary>
         /// Proves a run count is inside the 3 to 10 window.
@@ -53,10 +53,13 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             List<T> copy = new List<T>(items);
-            Random random = new Random(seed);
+            ulong state = (ulong)seed + 0x9E3779B97F4A7C15UL;
             for (int index = copy.Count - 1; index > 0; index--)
             {
-                int swap = random.Next(index + 1);
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                int swap = (int)(state % (ulong)(index + 1));
                 T temp = copy[index];
                 copy[index] = copy[swap];
                 copy[swap] = temp;

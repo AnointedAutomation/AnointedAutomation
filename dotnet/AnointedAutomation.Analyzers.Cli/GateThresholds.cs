@@ -39,6 +39,22 @@ namespace AnointedAutomation.Analyzers.Cli
         }
 
         /// <summary>
+        /// Proves a mutation score meets the floor, so a score below 80% fails the gate.
+        /// </summary>
+        /// <param name="mutationScore">The mutation score, a number in [0, 1].</param>
+        /// <returns>True when the score is at or above the floor.</returns>
+        /// <exception cref="ArgumentException">The score is not a number in [0, 1].</exception>
+        public static bool MeetsMutationScoreFloor(double mutationScore)
+        {
+            if (double.IsNaN(mutationScore) || mutationScore < 0 || mutationScore > 1)
+            {
+                throw new ArgumentException("The mutation score must be a number in [0, 1].", nameof(mutationScore));
+            }
+
+            return mutationScore >= MutationScoreFloor;
+        }
+
+        /// <summary>
         /// Computes the mutation score: the share of the diff's mutants that were killed or justified
         /// equivalent.
         /// </summary>
@@ -61,22 +77,6 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             return (double)killed / (double)total;
-        }
-
-        /// <summary>
-        /// Proves a mutation score meets the floor, so a score below 80% fails the gate.
-        /// </summary>
-        /// <param name="mutationScore">The mutation score, a number in [0, 1].</param>
-        /// <returns>True when the score is at or above the floor.</returns>
-        /// <exception cref="ArgumentException">The score is not a number in [0, 1].</exception>
-        public static bool MeetsMutationScoreFloor(double mutationScore)
-        {
-            if (double.IsNaN(mutationScore) || mutationScore < 0 || mutationScore > 1)
-            {
-                throw new ArgumentException("The mutation score must be a number in [0, 1].", nameof(mutationScore));
-            }
-
-            return mutationScore >= MutationScoreFloor;
         }
     }
 }

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Cli.Tests
@@ -12,15 +13,6 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
     /// </summary>
     public class DeterminismTests
     {
-        /// <summary>
-        /// Proves a run count of 2 fails the window, so the gate needs at least 3 runs.
-        /// </summary>
-        [Fact]
-        public void IsValidRunCount_BelowTheMinimum_Fails()
-        {
-            Assert.False(Determinism.IsValidRunCount(2));
-        }
-
         /// <summary>
         /// Proves a run count of 11 fails the window, so the gate needs at most 10 runs.
         /// </summary>
@@ -42,6 +34,15 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
+        /// Proves a run count of 2 fails the window, so the gate needs at least 3 runs.
+        /// </summary>
+        [Fact]
+        public void IsValidRunCount_BelowTheMinimum_Fails()
+        {
+            Assert.False(Determinism.IsValidRunCount(2));
+        }
+
+        /// <summary>
         /// Proves a shuffle keeps every item, so no test is lost or duplicated.
         /// </summary>
         [Fact]
@@ -50,7 +51,25 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
             List<string> items = new List<string> { "a", "b", "c", "d", "e" };
             string[] shuffled = Determinism.Shuffle(items, 7);
 
-            CollectionAssert.SetEqual(new string[] { "a", "b", "c", "d", "e" }, shuffled);
+            Assert.Equal(new[] { "a", "b", "c", "d", "e" }.OrderBy(x => x), shuffled.OrderBy(x => x));
+        }
+
+        /// <summary>
+        /// Proves a negative seed fails with a clear error.
+        /// </summary>
+        [Fact]
+        public void Shuffle_NegativeSeed_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Determinism.Shuffle<string>(new string[] { "a" }, -1));
+        }
+
+        /// <summary>
+        /// Proves a null item list fails with a clear error instead of a sweep of the whole repository.
+        /// </summary>
+        [Fact]
+        public void Shuffle_NullItems_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => Determinism.Shuffle<string>(null!, 1));
         }
 
         /// <summary>
@@ -67,24 +86,6 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
             {
                 Assert.Equal(first[index], second[index]);
             }
-        }
-
-        /// <summary>
-        /// Proves a null item list fails with a clear error instead of a sweep of the whole repository.
-        /// </summary>
-        [Fact]
-        public void Shuffle_NullItems_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => Determinism.Shuffle<string>(null, 1));
-        }
-
-        /// <summary>
-        /// Proves a negative seed fails with a clear error.
-        /// </summary>
-        [Fact]
-        public void Shuffle_NegativeSeed_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Determinism.Shuffle<string>(new string[] { "a" }, -1));
         }
     }
 }

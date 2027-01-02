@@ -12,12 +12,28 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
     public class SkipDetectorTests
     {
         /// <summary>
-        /// Proves a null source fails with a clear error instead of a sweep of the whole repository.
+        /// Proves a clean source has no skip and no retry loop.
         /// </summary>
         [Fact]
-        public void IsSkip_NullSource_Throws()
+        public void IsForbidden_CleanSource_IsAllowed()
         {
-            Assert.Throws<ArgumentNullException>(() => SkipDetector.IsSkip(null));
+            string source = "public class Sample\n{\n    [Fact]\n    public void Go() { }\n}\n";
+
+            Assert.False(SkipDetector.IsSkip(source));
+            Assert.False(SkipDetector.IsRetryLoop(source));
+            Assert.False(SkipDetector.IsForbidden(source));
+        }
+
+        /// <summary>
+        /// Proves the same file without the skip is not forbidden, so only the file with a skip fails.
+        /// </summary>
+        [Fact]
+        public void IsForbidden_SameFileWithoutSkip_IsAllowed()
+        {
+            string source = "public class Sample\n{\n    [Fact]\n    public void Go() { }\n}\n";
+
+            Assert.False(SkipDetector.IsSkip(source));
+            Assert.False(SkipDetector.IsForbidden(source));
         }
 
         /// <summary>
@@ -33,15 +49,16 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
-        /// Proves the same file without the skip is not forbidden, so only the file with a skip fails.
+        /// Proves each retry marker is detected: the retry attributes and a rerun of the whole body.
         /// </summary>
-        [Fact]
-        public void IsForbidden_SameFileWithoutSkip_IsAllowed()
+        [Theory]
+        [InlineData("[Retry]")]
+        [InlineData("[RetryFact]")]
+        [InlineData("[Repeat(3)]")]
+        [InlineData("while (true) { }")]
+        public void IsRetryLoop_DetectsEachRetryMarker(string marker)
         {
-            string source = "public class Sample\n{\n    [Fact]\n    public void Go() { }\n}\n";
-
-            Assert.False(SkipDetector.IsSkip(source));
-            Assert.False(SkipDetector.IsForbidden(source));
+            Assert.True(SkipDetector.IsRetryLoop(marker));
         }
 
         /// <summary>
@@ -58,29 +75,12 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
-        /// Proves a clean source has no skip and no retry loop.
+        /// Proves a null source fails with a clear error instead of a sweep of the whole repository.
         /// </summary>
         [Fact]
-        public void IsForbidden_CleanSource_IsAllowed()
+        public void IsSkip_NullSource_Throws()
         {
-            string source = "public class Sample\n{\n    [Fact]\n    public void Go() { }\n}\n";
-
-            Assert.False(SkipDetector.IsSkip(source));
-            Assert.False(SkipDetector.IsRetryLoop(source));
-            Assert.False(SkipDetector.IsForbidden(source));
-        }
-
-        /// <summary>
-        /// Proves each retry marker is detected: the retry attributes and a rerun of the whole body.
-        /// </summary>
-        [Theory]
-        [InlineData("[Retry]")]
-        [InlineData("[RetryFact]")]
-        [InlineData("[Repeat(3)]")]
-        [InlineData("while (true) { }")]
-        public void IsRetryLoop_DetectsEachRetryMarker(string marker)
-        {
-            Assert.True(SkipDetector.IsRetryLoop(marker));
+            Assert.Throws<ArgumentNullException>(() => SkipDetector.IsSkip(null!));
         }
     }
 }

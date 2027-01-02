@@ -32,17 +32,15 @@ namespace AnointedAutomation.Analyzers
             }
 
             SyntaxNode root = tree.GetRoot();
-            if (root is CompilationUnitSyntax compilationUnit && compilationUnit.TopLevelStatements.Count > 0)
+            if (root is CompilationUnitSyntax compilationUnit &&
+                compilationUnit.Members.OfType<GlobalStatementSyntax>().Any())
             {
                 return false;
             }
 
-            foreach (TypeDeclarationSyntax type in root.DescendantNodes().OfType<TypeDeclarationSyntax>())
+            if (!root.DescendantNodes().OfType<TypeDeclarationSyntax>().All(IsDataType))
             {
-                if (!IsDataType(type))
-                {
-                    return false;
-                }
+                return false;
             }
 
             return true;
@@ -63,15 +61,7 @@ namespace AnointedAutomation.Analyzers
 
             if (type is ClassDeclarationSyntax || type is StructDeclarationSyntax)
             {
-                foreach (MemberDeclarationSyntax member in type.Members)
-                {
-                    if (!IsDataMember(member))
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
+                return type.Members.All(IsDataMember);
             }
 
             return type is InterfaceDeclarationSyntax;

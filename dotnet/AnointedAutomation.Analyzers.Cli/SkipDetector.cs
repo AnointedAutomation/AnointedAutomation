@@ -11,24 +11,14 @@ namespace AnointedAutomation.Analyzers.Cli
     internal static class SkipDetector
     {
         /// <summary>
-        /// Proves a source holds a skip: a skipped fact or theory, an ignore, or a skip with a reason.
+        /// Proves a source fails the no-skip and determinism checks at all.
         /// </summary>
         /// <param name="source">The source text.</param>
-        /// <returns>True when the source skips a test.</returns>
+        /// <returns>True when the source skips a test or retries a loop.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
-        public static bool IsSkip(string source)
+        public static bool IsForbidden(string source)
         {
-            if (source == null)
-            {
-                throw new ArgumentNullException(nameof(source));
-            }
-
-            return source.Contains("[Fact(Skip", StringComparison.Ordinal)
-                || source.Contains("[Theory(Skip", StringComparison.Ordinal)
-                || source.Contains("[Ignore", StringComparison.Ordinal)
-                || source.Contains("Skip =", StringComparison.Ordinal)
-                || source.Contains("Skip=\"", StringComparison.Ordinal)
-                || source.Contains("Skip.If", StringComparison.Ordinal);
+            return IsSkip(source) || IsRetryLoop(source);
         }
 
         /// <summary>
@@ -51,14 +41,24 @@ namespace AnointedAutomation.Analyzers.Cli
         }
 
         /// <summary>
-        /// Proves a source fails the no-skip and determinism checks at all.
+        /// Proves a source holds a skip: a skipped fact or theory, an ignore, or a skip with a reason.
         /// </summary>
         /// <param name="source">The source text.</param>
-        /// <returns>True when the source skips a test or retries a loop.</returns>
+        /// <returns>True when the source skips a test.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
-        public static bool IsForbidden(string source)
+        public static bool IsSkip(string source)
         {
-            return IsSkip(source) || IsRetryLoop(source);
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            return source.Contains("[Fact(Skip", StringComparison.Ordinal)
+                || source.Contains("[Theory(Skip", StringComparison.Ordinal)
+                || source.Contains("[Ignore", StringComparison.Ordinal)
+                || source.Contains("Skip =", StringComparison.Ordinal)
+                || source.Contains("Skip=\"", StringComparison.Ordinal)
+                || source.Contains("Skip.If", StringComparison.Ordinal);
         }
     }
 }

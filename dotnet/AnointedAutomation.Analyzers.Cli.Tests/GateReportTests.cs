@@ -26,7 +26,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 Path = "src/Widget.cs",
                 line = 4,
                 column = 9,
-                message = "Branch coverage 70% is below the 80% floor.",
+                Message = "Branch coverage 70% is below the 80% floor.",
                 severity = DiagnosticSeverity.Warning
             });
 
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 Path = "src/Widget.cs",
                 line = 4,
                 column = 9,
-                message = "Branch coverage 70% is below the 80% floor.",
+                Message = "Branch coverage 70% is below the 80% floor.",
                 severity = DiagnosticSeverity.Warning
             });
 

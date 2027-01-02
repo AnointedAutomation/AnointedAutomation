@@ -21,6 +21,15 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
+        /// Proves a branch coverage above the floor passes the gate.
+        /// </summary>
+        [Fact]
+        public void MeetsBranchCoverageFloor_AboveTheFloor()
+        {
+            Assert.True(GateThresholds.MeetsBranchCoverageFloor(0.801));
+        }
+
+        /// <summary>
         /// Proves a branch coverage at the floor meets the gate, so exactly 80% passes.
         /// </summary>
         [Fact]
@@ -39,21 +48,21 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
-        /// Proves a branch coverage above the floor passes the gate.
+        /// Proves a branch coverage that is not a number in [0, 1] fails with a clear error.
         /// </summary>
         [Fact]
-        public void MeetsBranchCoverageFloor_AboveTheFloor()
+        public void MeetsBranchCoverageFloor_InvalidValue_Throws()
         {
-            Assert.True(GateThresholds.MeetsBranchCoverageFloor(0.801));
+            Assert.Throws<ArgumentException>(() => GateThresholds.MeetsBranchCoverageFloor(double.NaN));
         }
 
         /// <summary>
-        /// Proves the mutation floor is the hard number 0.80.
+        /// Proves a mutation score above the floor passes the gate.
         /// </summary>
         [Fact]
-        public void MutationScoreFloor_IsExactlyEightyPercent()
+        public void MeetsMutationScoreFloor_AboveTheFloor()
         {
-            Assert.Equal(0.80, GateThresholds.MutationScoreFloor, 5);
+            Assert.True(GateThresholds.MeetsMutationScoreFloor(GateThresholds.MutationScore(801, 1000)));
         }
 
         /// <summary>
@@ -75,21 +84,21 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
-        /// Proves a mutation score above the floor passes the gate.
+        /// Proves a mutation score that is not a number in [0, 1] fails with a clear error.
         /// </summary>
         [Fact]
-        public void MeetsMutationScoreFloor_AboveTheFloor()
+        public void MeetsMutationScoreFloor_InvalidValue_Throws()
         {
-            Assert.True(GateThresholds.MeetsMutationScoreFloor(GateThresholds.MutationScore(801, 1000)));
+            Assert.Throws<ArgumentException>(() => GateThresholds.MeetsMutationScoreFloor(1.5));
         }
 
         /// <summary>
-        /// Proves the mutation score of no mutants is full, so an exempt diff passes the mutation gate.
+        /// Proves the mutation floor is the hard number 0.80.
         /// </summary>
         [Fact]
-        public void MutationScore_NoMutants_IsFull()
+        public void MutationScoreFloor_IsExactlyEightyPercent()
         {
-            Assert.Equal(1.0, GateThresholds.MutationScore(0, 0), 5);
+            Assert.Equal(0.80, GateThresholds.MutationScoreFloor, 5);
         }
 
         /// <summary>
@@ -102,21 +111,12 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
-        /// Proves a branch coverage that is not a number in [0, 1] fails with a clear error.
+        /// Proves the mutation score of no mutants is full, so an exempt diff passes the mutation gate.
         /// </summary>
         [Fact]
-        public void MeetsBranchCoverageFloor_InvalidValue_Throws()
+        public void MutationScore_NoMutants_IsFull()
         {
-            Assert.Throws<ArgumentException>(() => GateThresholds.MeetsBranchCoverageFloor(double.NaN));
-        }
-
-        /// <summary>
-        /// Proves a mutation score that is not a number in [0, 1] fails with a clear error.
-        /// </summary>
-        [Fact]
-        public void MeetsMutationScoreFloor_InvalidValue_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => GateThresholds.MeetsMutationScoreFloor(1.5));
+            Assert.Equal(1.0, GateThresholds.MutationScore(0, 0), 5);
         }
     }
 }

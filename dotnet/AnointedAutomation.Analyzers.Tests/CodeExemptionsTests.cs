@@ -21,7 +21,7 @@ namespace AnointedAutomation.Analyzers.Tests
         /// <returns>The tree.</returns>
         private static SyntaxTree Parse(string source, string path)
         {
-            CSharpParseOptions options = new CSharpParseOptions { LanguageVersion = LanguageVersion.Latest };
+            CSharpParseOptions options = new CSharpParseOptions(LanguageVersion.Latest);
             return CSharpSyntaxTree.ParseText(source, options, path);
         }
 
@@ -148,7 +148,7 @@ namespace AnointedAutomation.Analyzers.Tests
         [Fact]
         public void IsExempt_ThrowsOnNull()
         {
-            Assert.Throws<ArgumentNullException>(() => CodeExemptions.IsExempt(null));
+            Assert.Throws<ArgumentNullException>(() => CodeExemptions.IsExempt(null!));
         }
     }
 }

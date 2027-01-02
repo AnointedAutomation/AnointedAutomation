@@ -16,18 +16,6 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
     public class GateExemptionTests
     {
         /// <summary>
-        /// Parses a source with the latest language version, so record and newer syntax are visible.
-        /// </summary>
-        /// <param name="source">The source text.</param>
-        /// <param name="path">The file path to parse.</param>
-        /// <returns>The tree.</returns>
-        private static SyntaxTree Parse(string source, string path)
-        {
-            CSharpParseOptions options = new CSharpParseOptions { LanguageVersion = LanguageVersion.Latest };
-            return CSharpSyntaxTree.ParseText(source, options, path);
-        }
-
-        /// <summary>
         /// Proves only the logic-bearing file of the diff is measured, because the data-only record and the
         /// generated file are exempt.
         /// </summary>
@@ -58,8 +46,20 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 }
             }
 
-            Assert.Equal(1, measured.Count);
-            Assert.Equal("src/Logic.cs", measured[0]);
+            string only = Assert.Single(measured);
+            Assert.Equal("src/Logic.cs", only);
+        }
+
+        /// <summary>
+        /// Parses a source with the latest language version, so record and newer syntax are visible.
+        /// </summary>
+        /// <param name="source">The source text.</param>
+        /// <param name="path">The file path to parse.</param>
+        /// <returns>The tree.</returns>
+        private static SyntaxTree Parse(string source, string path)
+        {
+            CSharpParseOptions options = new CSharpParseOptions(LanguageVersion.Latest);
+            return CSharpSyntaxTree.ParseText(source, options, path);
         }
     }
 }
