@@ -1900,6 +1900,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 state.SetBinding(declarator.Symbol, analysisContext.NoneResourceId);
             }
+            return -1;
         }
 
         private static void RecordEscape(
