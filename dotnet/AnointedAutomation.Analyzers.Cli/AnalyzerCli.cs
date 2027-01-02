@@ -82,6 +82,11 @@ namespace AnointedAutomation.Analyzers.Cli
                 return UsageError;
             }
 
+            if (command.ChecklistPath != null)
+            {
+                return ChecklistCommand.Run(command, output, error);
+            }
+
             string fullPath = Path.GetFullPath(command.Path);
             if (!File.Exists(fullPath))
             {
@@ -116,7 +121,9 @@ namespace AnointedAutomation.Analyzers.Cli
             return "anointed-analyze <path to .sln, .slnx or .csproj> [--rules AA0001,AA0007] [--severity warning|error] "
                 + "[--baseline <file>] [--write-baseline <file>] [--json <file>] [--sarif <file>] [--exclude <glob>]..."
                 + Environment.NewLine
-                + "The path is required. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded."
+                + "anointed-analyze --checklist <file> [--checklist-allowlist <file>] [--json <file>] [--sarif <file>]"
+                + Environment.NewLine
+                + "The path is required for analysis. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded."
                 + Environment.NewLine
                 + "The rules run locally over the checkout: adding the analyzer package is not needed and nothing is sent anywhere.";
         }

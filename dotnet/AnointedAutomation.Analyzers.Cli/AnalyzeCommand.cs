@@ -12,7 +12,7 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal sealed class AnalyzeCommand
     {
-        private const string NoPathError = "No path was given. Name a .sln, .slnx or .csproj to analyze.";
+        private const string NoPathError = "No path was given. Name a .sln, .slnx or .csproj to analyze, or use --checklist <file>.";
 
         /// <summary>
         /// Gets the baseline to compare against, or null.
@@ -33,6 +33,16 @@ namespace AnointedAutomation.Analyzers.Cli
         /// Gets the lowest severity to report. A warning also reports errors; an error reports errors only.
         /// </summary>
         public DiagnosticSeverity MinimumSeverity { get; private set; } = DiagnosticSeverity.Warning;
+
+        /// <summary>
+        /// Gets the checklist file to validate, or null.
+        /// </summary>
+        public string? ChecklistPath { get; private set; }
+
+        /// <summary>
+        /// Gets the checklist allowlist file, or null to use the built-in list.
+        /// </summary>
+        public string? ChecklistAllowlistPath { get; private set; }
 
         /// <summary>
         /// Gets the solution, solution filter or project to analyze.
@@ -81,6 +91,18 @@ namespace AnointedAutomation.Analyzers.Cli
                 {
                     return false;
                 }
+            }
+
+            if (parsed.ChecklistPath != null)
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    error = "A checklist run does not take a solution or project path.";
+                    return false;
+                }
+
+                command = parsed;
+                return true;
             }
 
             if (string.IsNullOrWhiteSpace(path))
@@ -146,6 +168,8 @@ namespace AnointedAutomation.Analyzers.Cli
                 case "--json":
                 case "--sarif":
                 case "--exclude":
+                case "--checklist":
+                case "--checklist-allowlist":
                     return true;
                 default:
                     return false;
@@ -208,6 +232,18 @@ namespace AnointedAutomation.Analyzers.Cli
             if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
             {
                 return TryAddExclude(parsed, value, out error);
+            }
+
+            if (string.Equals(argument, "--checklist", StringComparison.Ordinal))
+            {
+                parsed.ChecklistPath = value;
+                return true;
+            }
+
+            if (string.Equals(argument, "--checklist-allowlist", StringComparison.Ordinal))
+            {
+                parsed.ChecklistAllowlistPath = value;
+                return true;
             }
 
             return TryApplyPath(parsed, argument, value, out error);
