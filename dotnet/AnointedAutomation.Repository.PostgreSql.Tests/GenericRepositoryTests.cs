@@ -167,8 +167,8 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         {
             Mock<IPostgreSqlHelper> helper = CreateHelperMock();
             string? capturedSql = null;
-            helper.Setup(h => h.QueryFirstOrDefaultAsync<GetOnlyEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, GetOnlyEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, Func<NpgsqlDataReader, GetOnlyEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capturedSql = sql)
+            helper.Setup(h => h.QueryFirstOrDefaultAsync<GetOnlyEntity>(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<NpgsqlDataReader, int[], GetOnlyEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, IReadOnlyList<string>, Func<NpgsqlDataReader, int[], GetOnlyEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, columns, map, parameters, ct) => capturedSql = sql)
                 .ReturnsAsync((GetOnlyEntity?)null);
 
             GenericRepository<GetOnlyEntity> repo = new GenericRepository<GetOnlyEntity>(helper.Object, "items");
@@ -184,8 +184,8 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Mock<IPostgreSqlHelper> helper = CreateHelperMock();
             string? capturedSql = null;
             TestEntity expected = new TestEntity { Id = 9, Name = "found" };
-            helper.Setup(h => h.QueryFirstOrDefaultAsync<TestEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, Func<NpgsqlDataReader, TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capturedSql = sql)
+            helper.Setup(h => h.QueryFirstOrDefaultAsync<TestEntity>(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<NpgsqlDataReader, int[], TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, IReadOnlyList<string>, Func<NpgsqlDataReader, int[], TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, columns, map, parameters, ct) => capturedSql = sql)
                 .ReturnsAsync(expected);
 
             GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
@@ -307,14 +307,6 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         /// <summary>
         /// A mutable holder for SQL captured by a mocked helper callback.
         /// </summary>
-        private static Mock<IPostgreSqlHelper> CreateHelperMock()
-        {
-            Mock<IPostgreSqlHelper> mock = new Mock<IPostgreSqlHelper>(MockBehavior.Strict);
-            mock.SetupGet(h => h.Schema).Returns((string?)null);
-            mock.Setup(h => h.QuoteIdentifier(It.IsAny<string>())).Returns<string>(segment => "\"" + segment.Replace("\"", "\"\"") + "\"");
-            return mock;
-        }
-
         private static (GenericRepository<TestEntity> Repo, SqlCapture Capture) CreateAddCaptureRepo()
         {
             Mock<IPostgreSqlHelper> helper = CreateHelperMock();
@@ -324,6 +316,14 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
                 .ReturnsAsync((object)42);
             GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
             return (repo, capture);
+        }
+
+        private static Mock<IPostgreSqlHelper> CreateHelperMock()
+        {
+            Mock<IPostgreSqlHelper> mock = new Mock<IPostgreSqlHelper>(MockBehavior.Strict);
+            mock.SetupGet(h => h.Schema).Returns((string?)null);
+            mock.Setup(h => h.QuoteIdentifier(It.IsAny<string>())).Returns<string>(segment => "\"" + segment.Replace("\"", "\"\"") + "\"");
+            return mock;
         }
 
         private static (GenericRepository<TestEntity> Repo, SqlCapture Capture) CreateNonQueryCaptureRepo()
@@ -341,8 +341,8 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         {
             Mock<IPostgreSqlHelper> helper = CreateHelperMock();
             SqlCapture capture = new SqlCapture();
-            helper.Setup(h => h.QueryAsync<TestEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, Func<NpgsqlDataReader, TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capture.Value = sql)
+            helper.Setup(h => h.QueryAsync<TestEntity>(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<NpgsqlDataReader, int[], TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, IReadOnlyList<string>, Func<NpgsqlDataReader, int[], TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, columns, map, parameters, ct) => capture.Value = sql)
                 .Returns(ToAsyncEnumerable(new List<TestEntity>()));
             GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
             return (repo, capture);

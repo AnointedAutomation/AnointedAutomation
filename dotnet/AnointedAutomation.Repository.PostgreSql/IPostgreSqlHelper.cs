@@ -137,8 +137,14 @@ namespace AnointedAutomation.Repository.PostgreSql
         /// <summary>Streams rows from a parameterized query on its own connection.</summary>
         IAsyncEnumerable<T> QueryAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default);
 
+        /// <summary>Streams rows, resolving column ordinals once before the row loop.</summary>
+        IAsyncEnumerable<T> QueryAsync<T>(string sql, IReadOnlyList<string> columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default);
+
         /// <summary>Returns the first row of a parameterized query on its own connection, or default.</summary>
         Task<T?> QueryFirstOrDefaultAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default);
+
+        /// <summary>Returns the first row, resolving column ordinals once before the row loop, or default.</summary>
+        Task<T?> QueryFirstOrDefaultAsync<T>(string sql, IReadOnlyList<string> columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Quotes one identifier segment so it is case-sensitive and reserved-word safe. Doubles embedded double quotes.

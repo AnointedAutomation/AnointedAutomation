@@ -146,10 +146,28 @@ namespace AnointedAutomation.Repository.PostgreSql
             return QueryAsync<T>(null, null, sql, map, parameters, cancellationToken);
         }
 
+        /// <summary>Streams rows, resolving column ordinals once before the row loop.</summary>
+        public IAsyncEnumerable<T> QueryAsync<T>(string sql, IReadOnlyList<string> columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            return QueryAsync<T>(null, null, sql, columns, map, parameters, cancellationToken);
+        }
+
         /// <summary>Returns the first row of a parameterized query on its own connection, or default.</summary>
         public async Task<T?> QueryFirstOrDefaultAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
         {
             await using IAsyncEnumerator<T> enumerator = QueryAsync<T>(null, null, sql, map, parameters, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            if (await enumerator.MoveNextAsync().ConfigureAwait(false))
+            {
+                return enumerator.Current;
+            }
+
+            return default;
+        }
+
+        /// <summary>Returns the first row, resolving column ordinals once before the row loop, or default.</summary>
+        public async Task<T?> QueryFirstOrDefaultAsync<T>(string sql, IReadOnlyList<string> columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            await using IAsyncEnumerator<T> enumerator = QueryAsync<T>(null, null, sql, columns, map, parameters, cancellationToken).GetAsyncEnumerator(cancellationToken);
             if (await enumerator.MoveNextAsync().ConfigureAwait(false))
             {
                 return enumerator.Current;
@@ -302,10 +320,28 @@ namespace AnointedAutomation.Repository.PostgreSql
             return ReadRowsAsync(_dataSource, connection, transaction, sql, map, parameters, cancellationToken);
         }
 
+        /// <summary>Streams rows within an existing transaction, resolving column ordinals once before the row loop.</summary>
+        internal IAsyncEnumerable<T> QueryAsync<T>(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, IReadOnlyList<string> columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            return ReadRowsAsync<T>(_dataSource, connection, transaction, sql, columns, map, parameters, cancellationToken);
+        }
+
         /// <summary>Returns the first row of a parameterized query within an existing transaction, or default.</summary>
         internal async Task<T?> QueryFirstOrDefaultAsync<T>(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
         {
             await using IAsyncEnumerator<T> enumerator = QueryAsync<T>(connection, transaction, sql, map, parameters, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            if (await enumerator.MoveNextAsync().ConfigureAwait(false))
+            {
+                return enumerator.Current;
+            }
+
+            return default;
+        }
+
+        /// <summary>Returns the first row within an existing transaction, resolving column ordinals once before the row loop, or default.</summary>
+        internal async Task<T?> QueryFirstOrDefaultAsync<T>(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, IReadOnlyList<string> columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            await using IAsyncEnumerator<T> enumerator = QueryAsync<T>(connection, transaction, sql, columns, map, parameters, cancellationToken).GetAsyncEnumerator(cancellationToken);
             if (await enumerator.MoveNextAsync().ConfigureAwait(false))
             {
                 return enumerator.Current;
@@ -392,6 +428,22 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return DBNull.Value;
             }
 
+            object? normalized = NormalizeTemporalValue(value, dbType);
+            if (normalized != null)
+            {
+                return normalized;
+            }
+
+            if (value is Enum enumValue)
+            {
+                return Convert.ChangeType(enumValue, Enum.GetUnderlyingType(enumValue.GetType()), CultureInfo.InvariantCulture);
+            }
+
+            return value;
+        }
+
+        private static object? NormalizeTemporalValue(object value, NpgsqlDbType dbType)
+        {
             if (value is DateTime dateTime && dbType == NpgsqlDbType.TimestampTz && dateTime.Kind == DateTimeKind.Unspecified)
             {
                 return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
@@ -402,12 +454,27 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return DateTime.SpecifyKind(dateTime2, DateTimeKind.Unspecified);
             }
 
-            return value;
+            if (value is DateTimeOffset dateTimeOffset && dbType == NpgsqlDbType.TimestampTz)
+            {
+                return dateTimeOffset.ToUniversalTime();
+            }
+
+            return null;
         }
 
         private static async IAsyncEnumerable<T> ReadRowsAsync<T>(
             NpgsqlDataSource dataSource, NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql,
             Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await foreach (T item in ReadRowsAsync<T>(dataSource, connection, transaction, sql, null, (reader, _) => map(reader), parameters, cancellationToken).ConfigureAwait(false))
+            {
+                yield return item;
+            }
+        }
+
+        private static async IAsyncEnumerable<T> ReadRowsAsync<T>(
+            NpgsqlDataSource dataSource, NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql,
+            IReadOnlyList<string>? columns, Func<NpgsqlDataReader, int[], T> map, IEnumerable<PgParameter> parameters, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             bool ownsConnection = connection == null;
             NpgsqlConnection usedConnection;
@@ -434,6 +501,25 @@ namespace AnointedAutomation.Repository.PostgreSql
                 AddParameters(command, parameters);
                 await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(
                     CommandBehavior.SequentialAccess | CommandBehavior.SingleResult, cancellationToken).ConfigureAwait(false);
+
+                int[] ordinals = Array.Empty<int>();
+                if (columns != null)
+                {
+                    ordinals = new int[columns.Count];
+                    for (int i = 0; i < columns.Count; i++)
+                    {
+                        try
+                        {
+                            ordinals[i] = reader.GetOrdinal(columns[i]);
+                        }
+                        catch (IndexOutOfRangeException)
+                        {
+                            AddLog(LogMessage.Warning($"Column '{columns[i]}' was not found in the result set."));
+                            ordinals[i] = -1;
+                        }
+                    }
+                }
+
                 for (; ; )
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -443,7 +529,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                     }
 
                     cancellationToken.ThrowIfCancellationRequested();
-                    yield return map(reader);
+                    yield return map(reader, ordinals);
                 }
             }
             finally

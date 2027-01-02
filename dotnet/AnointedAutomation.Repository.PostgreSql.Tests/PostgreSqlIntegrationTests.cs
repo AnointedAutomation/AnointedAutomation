@@ -1,11 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using AnointedAutomation.Logging;
-using AnointedAutomation.Repository.PostgreSql;
-using Npgsql;
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
+using AnointedAutomation.Repository.PostgreSql;
+using Npgsql;
 using Xunit;
 
 namespace AnointedAutomation.Repository.PostgreSql.Tests
@@ -16,23 +15,11 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
     /// </summary>
     public class PostgreSqlIntegrationTests
     {
-        /// <summary>True when a PostgreSQL server is reachable with the configured connection string.</summary>
-        private static readonly bool DatabaseAvailable = CheckDatabase();
-
-        /// <summary>The connection string, taken from the POSTGRES_CONNECTION_STRING environment variable.</summary>
-        private static string? ConnectionString => Environment.GetEnvironmentVariable("POSTGRES_CONNECTION_STRING");
-
         [SkippableFact]
         public async Task Transaction_Rollback_LeavesNoRow()
         {
-            Skip.IfNot(DatabaseAvailable, "PostgreSQL is not available.");
-            string? connectionString = ConnectionString;
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new InvalidOperationException("The PostgreSQL connection string is not configured.");
-            }
-
-            await using PostgreSqlHelper helper = new PostgreSqlHelper(connectionString);
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
             await helper.ExecuteNonQueryAsync("DROP TABLE IF EXISTS \"IntegrationItems\"", Array.Empty<PgParameter>()).ConfigureAwait(false);
             await helper.ExecuteNonQueryAsync(
                 "CREATE TABLE \"IntegrationItems\" (\"Id\" integer PRIMARY KEY, \"Name\" text, \"Version\" integer NOT NULL DEFAULT 0)",
@@ -54,14 +41,8 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         [SkippableFact]
         public async Task UpdateAsync_VersionConcurrency_IncrementsAndDetectsConflict()
         {
-            Skip.IfNot(DatabaseAvailable, "PostgreSQL is not available.");
-            string? connectionString = ConnectionString;
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new InvalidOperationException("The PostgreSQL connection string is not configured.");
-            }
-
-            await using PostgreSqlHelper helper = new PostgreSqlHelper(connectionString);
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
             await CreateItemsTableAsync(helper).ConfigureAwait(false);
             GenericRepository<IntegrationItem> repo = new GenericRepository<IntegrationItem>(helper, "IntegrationItems");
 
@@ -80,43 +61,6 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Equal(0, staleAffected);
 
             await helper.ExecuteNonQueryAsync("DROP TABLE IF EXISTS \"IntegrationItems\"", Array.Empty<PgParameter>()).ConfigureAwait(false);
-        }
-
-        private static bool CheckDatabase()
-        {
-            string? connectionString = ConnectionString;
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                return false;
-            }
-
-            try
-            {
-                PostgreSqlHelper helper = new PostgreSqlHelper(connectionString);
-                bool result = helper.TestConnectionAsync().GetAwaiter().GetResult();
-                helper.DisposeAsync().GetAwaiter().GetResult();
-                return result;
-            }
-            catch (Npgsql.NpgsqlException ex)
-            {
-                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
-                return false;
-            }
-            catch (TimeoutException ex)
-            {
-                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
-                return false;
-            }
-            catch (ArgumentException ex)
-            {
-                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
-                return false;
-            }
-            catch (InvalidOperationException ex)
-            {
-                LogMessage.Warning("PostgreSqlIntegrationTests.CheckDatabase: PostgreSQL is unavailable.", ex);
-                return false;
-            }
         }
 
         private static async Task CreateItemsTableAsync(PostgreSqlHelper helper)

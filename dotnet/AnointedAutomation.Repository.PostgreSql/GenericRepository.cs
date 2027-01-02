@@ -82,6 +82,7 @@ namespace AnointedAutomation.Repository.PostgreSql
         };
 
         private readonly bool _hasVersion;
+        private readonly IReadOnlyList<string> _columnNames;
         private readonly IReadOnlyList<PropertyInfo> _columns;
         private readonly IPostgreSqlHelper _helper;
         private readonly PropertyInfo _keyProperty;
@@ -143,6 +144,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             _columns = columns;
+            _columnNames = columns.Select(property => property.Name).ToList();
             _hasVersion = typeof(T).GetProperty("Version", BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase) != null;
         }
 
@@ -285,7 +287,7 @@ namespace AnointedAutomation.Repository.PostgreSql
         {
             ArgumentNullException.ThrowIfNull(id);
             string sql = $"SELECT {SelectColumnSql()} FROM {_tableName} WHERE {_quotedKeyColumn} = @p0 LIMIT 1";
-            return await _helper.QueryFirstOrDefaultAsync(sql, Map, new[] { KeyParameter(id) }, cancellationToken).ConfigureAwait(false);
+            return await _helper.QueryFirstOrDefaultAsync(sql, _columnNames, MapWithOrdinals, new[] { KeyParameter(id) }, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Gets a snapshot of repository log messages for <typeparamref name="T"/>.</summary>
@@ -398,7 +400,7 @@ namespace AnointedAutomation.Repository.PostgreSql
         private async Task<List<T>> CollectAsync(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken)
         {
             List<T> results = new List<T>();
-            await foreach (T item in _helper.QueryAsync(sql, Map, parameters, cancellationToken).ConfigureAwait(false))
+            await foreach (T item in _helper.QueryAsync(sql, _columnNames, MapWithOrdinals, parameters, cancellationToken).ConfigureAwait(false))
             {
                 results.Add(item);
             }
@@ -492,6 +494,11 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             NpgsqlDbType dbType;
+            if (underlying.IsEnum && TypeMap.TryGetValue(Enum.GetUnderlyingType(underlying), out dbType))
+            {
+                return dbType;
+            }
+
             if (TypeMap.TryGetValue(underlying, out dbType))
             {
                 return dbType;
@@ -575,24 +582,9 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private PgParameter KeyParameter(object id, string name = "p0") => ValueParameter(_keyProperty, name, id);
 
-        private T Map(NpgsqlDataReader reader)
+        private T MapWithOrdinals(NpgsqlDataReader reader, int[] ordinals)
         {
             T entity = Activator.CreateInstance<T>();
-            int[] ordinals = new int[_columns.Count];
-            for (int i = 0; i < _columns.Count; i++)
-            {
-                string column = _columns[i].Name;
-                try
-                {
-                    ordinals[i] = reader.GetOrdinal(column);
-                }
-                catch (IndexOutOfRangeException ex)
-                {
-                    AddLog(LogMessage.Warning($"Column '{column}' was not found in the result set for table '{_rawTableName}'.", ex));
-                    ordinals[i] = -1;
-                }
-            }
-
             for (int i = 0; i < _columns.Count; i++)
             {
                 int ordinal = ordinals[i];
