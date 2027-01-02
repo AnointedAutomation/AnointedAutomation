@@ -204,6 +204,14 @@ namespace AnointedAutomation.Ownership.Analyzers
             List<int>[] successors)
         {
             OwnershipState?[] entries = new OwnershipState?[cfg.Blocks.Length];
+            foreach (BasicBlock b in cfg.Blocks)
+            {
+                DebugLog.Enqueue($"BLOCK {b.Ordinal} branch={(b.BranchValue == null ? "none" : b.BranchValue.Kind + ":" + b.BranchValue.GetType().Name)}");
+                foreach (IOperation op in b.Operations)
+                {
+                    DebugLog.Enqueue($"  OP {op.Kind} : {op}");
+                }
+            }
             bool[] inQueue = new bool[cfg.Blocks.Length];
             Queue<int> queue = new Queue<int>();
             entries[0] = CreateInitialState(method, analysisContext);
@@ -219,6 +227,16 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return entries;
+        }
+        private static bool ContainsDispose(IOperation operation)
+        {
+            if (operation is IInvocationOperation invocation
+                && string.Equals(invocation.TargetMethod.Name, "Dispose", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return operation.ChildOperations.Any(ContainsDispose);
         }
         private static OwnershipState CreateInitialState(IMethodSymbol? method, AnalysisContext analysisContext)
         {
@@ -380,17 +398,26 @@ namespace AnointedAutomation.Ownership.Analyzers
             ISymbol? symbol = model.GetDeclaredSymbol(cfg.OriginalOperation.Syntax);
             return symbol as IMethodSymbol;
         }
+        private static ControlFlowBranch? GetNullBranch(BasicBlock block)
+        {
+            if (block.BranchValue is IIsNullOperation)
+            {
+                return block.ConditionalSuccessor;
+            }
+
+            if (block.BranchValue is IBinaryOperation operation && operation.OperatorKind == BinaryOperatorKind.NotEquals)
+            {
+                return block.FallThroughSuccessor;
+            }
+
+            return block.ConditionalSuccessor;
+        }
         private static IReadOnlyDictionary<int, OwnershipState>? GetNullBranchExitStates(
             BasicBlock block,
             OwnershipState exitState)
         {
-if (block.BranchValue is not IBinaryOperation operation || !IsNullComparison(operation))
-            {
-                return null;
-            }
-
-            ISymbol? leaseSymbol = GetNullCheckedSymbol(operation);
-            if (leaseSymbol == null)
+            ISymbol? leaseSymbol = GetNullCheckedSymbol(block.BranchValue, out bool isNullCheck);
+            if (!isNullCheck || leaseSymbol == null)
             {
                 return null;
             }
@@ -400,33 +427,36 @@ if (block.BranchValue is not IBinaryOperation operation || !IsNullComparison(ope
                 return null;
             }
 
-            if (!TryGetNullSuccessor(block, operation, out int nullSuccessor))
+            if (!TryGetNullSuccessor(block, out int nullSuccessor))
             {
                 return null;
             }
 
-StateBuilder nullState = new StateBuilder(exitState);
+            StateBuilder nullState = new StateBuilder(exitState);
             RemoveLeaseSymbol(nullState, ownerResource, leaseSymbol);
-            ResourceFacts? beforeFacts = new StateBuilder(exitState).GetFacts(ownerResource);
-            ResourceFacts? afterFacts = nullState.GetFacts(ownerResource);
-            int beforeCount = beforeFacts == null ? 0 : beforeFacts.LiveLeases.Count;
-            int afterCount = afterFacts == null ? 0 : afterFacts.LiveLeases.Count;
-            string keys = afterFacts == null ? string.Empty : string.Join(",", afterFacts.LiveLeases.Keys.Select(k => k.Name));
-            DebugLog.Enqueue($"block={block.Ordinal} branch={block.BranchValue} lease={leaseSymbol} owner={ownerResource} nullSuccessor={nullSuccessor} before={beforeCount} after={afterCount} keys={keys}");
+            DebugLog.Enqueue($"NULLBRANCH isNull={isNullCheck} sym={leaseSymbol} succ={nullSuccessor} before={(new StateBuilder(exitState).GetFacts(ownerResource)?.LiveLeases.Count ?? -1)} after={(nullState.GetFacts(ownerResource)?.LiveLeases.Count ?? -1)}");
             return new Dictionary<int, OwnershipState> { [nullSuccessor] = nullState.ToState() };
         }
-        private static ISymbol? GetNullCheckedSymbol(IBinaryOperation operation)
+        private static ISymbol? GetNullCheckedSymbol(IOperation? branchValue, out bool isNullCheck)
         {
-            if (TryGetReferencedSymbol(operation.LeftOperand, out ISymbol? left))
+            isNullCheck = true;
+            if (branchValue is IBinaryOperation binary && IsNullComparison(binary))
             {
-                return left;
+                ISymbol? left = GetSymbolOperand(binary.LeftOperand);
+                if (left != null)
+                {
+                    return left;
+                }
+
+                return GetSymbolOperand(binary.RightOperand);
             }
 
-            if (TryGetReferencedSymbol(operation.RightOperand, out ISymbol? right))
+            if (branchValue is IIsNullOperation isNull)
             {
-                return right;
+                return GetSymbolOperand(isNull.Operand);
             }
 
+            isNullCheck = false;
             return null;
         }
         private static int GetResourceIdOfExpression(
@@ -446,6 +476,49 @@ StateBuilder nullState = new StateBuilder(exitState);
             }
 
             return ProcessOperation(expression, state, analysisContext, collectUses);
+        }
+        private static ISymbol? GetSymbolOperand(IOperation operation)
+        {
+            IOperation current = operation;
+            while (true)
+            {
+                if (current is IConversionOperation conversion)
+                {
+                    current = conversion.Operand;
+                    continue;
+                }
+
+                if (current is IParenthesizedOperation parenthesized)
+                {
+                    current = parenthesized.Operand;
+                    continue;
+                }
+
+                if (current is IFlowCaptureOperation flowCapture)
+                {
+                    current = flowCapture.Value;
+                    continue;
+                }
+
+                break;
+            }
+
+            if (current is ILocalReferenceOperation localReference)
+            {
+                if (IsFlowCapture(localReference.Local))
+                {
+                    DebugLog.Enqueue($"FLOWCAPTURE {localReference.Local.Name}");
+                }
+
+                return localReference.Local;
+            }
+
+            if (current is IParameterReferenceOperation parameterReference)
+            {
+                return parameterReference.Parameter;
+            }
+
+            return null;
         }
         private static bool IsFlowCapture(ISymbol symbol)
         {
@@ -623,6 +696,29 @@ StateBuilder nullState = new StateBuilder(exitState);
             }
             return state.ToState();
         }
+        private static int ProcessConditionalAccess(
+            IConditionalAccessOperation conditionalAccess,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            ProcessOperation(conditionalAccess.Operation, state, analysisContext, collectUses);
+            if (TryGetReferencedSymbol(conditionalAccess.Operation, out ISymbol? caSymbol))
+            {
+                DebugLog.Enqueue($"CONDACCESS op={caSymbol.Name} flow={IsFlowCapture(caSymbol)}");
+            }
+            if (TryGetReferencedSymbol(conditionalAccess.Operation, out ISymbol? expressionSymbol)
+                && state.GetBinding(expressionSymbol) is int expressionResource
+                && state.GetFacts(expressionResource) is ResourceFacts expressionFacts
+                && expressionFacts.OwnerResourceId.HasValue
+                && ContainsDispose(conditionalAccess.WhenNotNull))
+            {
+                RemoveLeaseSymbol(state, expressionFacts.OwnerResourceId.Value, expressionSymbol);
+            }
+
+            ProcessOperation(conditionalAccess.WhenNotNull, state, analysisContext, collectUses);
+            return -1;
+        }
         private static int ProcessInvocation(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -710,18 +806,11 @@ StateBuilder nullState = new StateBuilder(exitState);
             AnalysisContext analysisContext,
             bool collectUses)
         {
-            if (operation is IVariableDeclarationGroupOperation group)
+            if (TryProcessVariableDeclaration(operation, state, analysisContext, collectUses))
             {
-                return ProcessVariableDeclarationGroup(group, state, analysisContext, collectUses);
+                return -1;
             }
-            if (operation is IVariableDeclarationOperation declaration)
-            {
-                return ProcessVariableDeclaration(declaration, state, analysisContext, collectUses);
-            }
-            if (operation is IVariableDeclaratorOperation declarator)
-            {
-                return ProcessVariableDeclarator(declarator, state, analysisContext, collectUses);
-            }
+
             if (operation is ISimpleAssignmentOperation assignment)
             {
                 return ProcessAssignment(assignment, state, analysisContext, collectUses);
@@ -730,6 +819,11 @@ StateBuilder nullState = new StateBuilder(exitState);
             {
                 return ProcessInvocation(invocation, state, analysisContext, collectUses);
             }
+            if (operation is IConditionalAccessOperation conditionalAccess)
+            {
+                return ProcessConditionalAccess(conditionalAccess, state, analysisContext, collectUses);
+            }
+
             if (operation is IPropertyReferenceOperation propertyReference)
             {
                 return ProcessPropertyReference(propertyReference, state, analysisContext, collectUses);
@@ -806,7 +900,7 @@ StateBuilder nullState = new StateBuilder(exitState);
             }
             return resourceId;
         }
-        private static int ProcessVariableDeclaration(
+        private static void ProcessVariableDeclaration(
             IVariableDeclarationOperation declaration,
             StateBuilder state,
             AnalysisContext analysisContext,
@@ -824,9 +918,8 @@ StateBuilder nullState = new StateBuilder(exitState);
                     }
                 }
             }
-            return -1;
         }
-        private static int ProcessVariableDeclarationGroup(
+        private static void ProcessVariableDeclarationGroup(
             IVariableDeclarationGroupOperation group,
             StateBuilder state,
             AnalysisContext analysisContext,
@@ -836,9 +929,8 @@ StateBuilder nullState = new StateBuilder(exitState);
             {
                 ProcessOperation(declaration, state, analysisContext, collectUses);
             }
-            return -1;
         }
-        private static int ProcessVariableDeclarator(
+        private static void ProcessVariableDeclarator(
             IVariableDeclaratorOperation declarator,
             StateBuilder state,
             AnalysisContext analysisContext,
@@ -853,7 +945,6 @@ StateBuilder nullState = new StateBuilder(exitState);
                     TrackLease(state, valueResource, declarator.Symbol);
                 }
             }
-            return -1;
         }
         private static void RecordUseIfMoved(
             IOperation operation,
@@ -996,11 +1087,9 @@ StateBuilder nullState = new StateBuilder(exitState);
             ownerResource = facts.OwnerResourceId.Value;
             return true;
         }
-        private static bool TryGetNullSuccessor(BasicBlock block, IBinaryOperation operation, out int nullSuccessor)
+        private static bool TryGetNullSuccessor(BasicBlock block, out int nullSuccessor)
         {
-            ControlFlowBranch? branch = operation.OperatorKind == BinaryOperatorKind.NotEquals
-                ? block.ConditionalSuccessor
-                : block.FallThroughSuccessor;
+            ControlFlowBranch? branch = GetNullBranch(block);
             if (branch == null || branch.Destination == null)
             {
                 nullSuccessor = -1;
@@ -1023,6 +1112,11 @@ StateBuilder nullState = new StateBuilder(exitState);
                 if (current is IParenthesizedOperation parenthesized)
                 {
                     current = parenthesized.Operand;
+                    continue;
+                }
+                if (current is IFlowCaptureOperation flowCapture)
+                {
+                    current = flowCapture.Value;
                     continue;
                 }
                 break;
@@ -1203,6 +1297,32 @@ StateBuilder nullState = new StateBuilder(exitState);
 
             result = ProcessMoveInvocation(invocation, state, analysisContext, collectUses);
             return true;
+        }
+        private static bool TryProcessVariableDeclaration(
+            IOperation operation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (operation is IVariableDeclarationGroupOperation group)
+            {
+                ProcessVariableDeclarationGroup(group, state, analysisContext, collectUses);
+                return true;
+            }
+
+            if (operation is IVariableDeclarationOperation declaration)
+            {
+                ProcessVariableDeclaration(declaration, state, analysisContext, collectUses);
+                return true;
+            }
+
+            if (operation is IVariableDeclaratorOperation declarator)
+            {
+                ProcessVariableDeclarator(declarator, state, analysisContext, collectUses);
+                return true;
+            }
+
+            return false;
         }
         private static ImmutableDictionary<ISymbol, LeaseKind> UnionLeases(
             ImmutableDictionary<ISymbol, LeaseKind> first,
