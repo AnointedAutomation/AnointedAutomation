@@ -1046,7 +1046,7 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - README.md: usage and reference.
 
 ### 66. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
-Roslyn analyzers for ownership contracts: a shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).
+Roslyn analyzers for ownership contracts: a shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move) and AA1013 (conflicting captures in concurrent operations).
 
 - Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnerStates`, `ResourceFacts`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`
 - Tests: `AnointedAutomation.Ownership.Analyzers.Tests`.

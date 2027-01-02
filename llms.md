@@ -1668,7 +1668,7 @@ dotnet add package AnointedAutomation.Ownership
 
 ### AnointedAutomation.Ownership.Analyzers 1.0.0
 
-Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).
+Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move) and AA1013 (conflicting captures in concurrent operations).
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Ownership.Analyzers`
