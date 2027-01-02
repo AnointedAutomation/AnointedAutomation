@@ -256,7 +256,7 @@ class Test
 {
     void M()
     {
-        {|AA1014:using (Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { })|}
+        {|AA1014:using (Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), f => { }|})
         {
             ReadLease<Foo> lease = owner.BorrowRead();
             _ = lease.Get();
