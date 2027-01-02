@@ -48,6 +48,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API/)
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo/)
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql/)
+- [AnointedAutomation.Repository.PostgreSql](https://www.nuget.org/packages/AnointedAutomation.Repository.PostgreSql/) (native Npgsql helper and generic repository with pooled connections and transactional parity; publish after Logging)
 - [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational/)
 - [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational/)
 - [AnointedAutomation.Repository.Snowflake](https://www.nuget.org/packages/AnointedAutomation.Repository.Snowflake/)

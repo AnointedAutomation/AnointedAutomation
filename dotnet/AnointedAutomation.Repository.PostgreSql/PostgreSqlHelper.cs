@@ -6,6 +6,7 @@ using Npgsql;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -26,16 +27,6 @@ namespace AnointedAutomation.Repository.PostgreSql
         private string? _schema;
 
         /// <summary>
-        /// Event triggered when a log message is added.
-        /// </summary>
-        public static event EventHandler<LogMessageEventArgs>? LogAdded;
-
-        /// <summary>
-        /// Event triggered when logs are cleared.
-        /// </summary>
-        public static event EventHandler? LogCleared;
-
-        /// <summary>
         /// Creates a helper backed by a thread-safe data source/pool built from <paramref name="connectionString"/>.
         /// The connection string is validated here; a bad string throws without opening a connection.
         /// </summary>
@@ -54,11 +45,11 @@ namespace AnointedAutomation.Repository.PostgreSql
             _dataSource = NpgsqlDataSource.Create(connectionString);
         }
 
-        /// <summary>The shared, thread-safe data source/pool this helper draws connections from.</summary>
-        public NpgsqlDataSource DataSource => _dataSource;
-
         /// <summary>The connection string this helper was built from.</summary>
         public string ConnectionString { get; }
+
+        /// <summary>The shared, thread-safe data source/pool this helper draws connections from.</summary>
+        public NpgsqlDataSource DataSource => _dataSource;
 
         /// <summary>
         /// The default schema used to qualify unqualified identifiers and to set <c>search_path</c> per operation.
@@ -69,13 +60,102 @@ namespace AnointedAutomation.Repository.PostgreSql
             get => _schema;
             set
             {
-                if (value is not null && value.Length == 0)
+                if (value != null && value.Length == 0)
                 {
                     throw new ArgumentException("The schema must not be empty.", nameof(value));
                 }
 
                 _schema = value;
             }
+        }
+
+        /// <summary>
+        /// Event triggered when a log message is added.
+        /// </summary>
+        public static event EventHandler<LogMessageEventArgs>? LogAdded;
+
+        /// <summary>
+        /// Event triggered when logs are cleared.
+        /// </summary>
+        public static event EventHandler? LogCleared;
+
+        /// <summary>Begins a transaction on its own connection with the given isolation level.</summary>
+        /// <param name="isolationLevel">The isolation level; defaults to <see cref="IsolationLevel.ReadCommitted"/>.</param>
+        /// <param name="cancellationToken">The token to cancel the begin.</param>
+        /// <returns>A transaction whose connection is owned by the helper until commit or rollback.</returns>
+        public async Task<IPostgreSqlTransaction> BeginTransactionAsync(IsolationLevel isolationLevel = IsolationLevel.ReadCommitted, CancellationToken cancellationToken = default)
+        {
+            NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            NpgsqlTransaction transaction = await connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false);
+            return new PostgreSqlTransaction(this, connection, transaction);
+        }
+
+        /// <summary>Clears all PostgreSQL operation logs and triggers the <see cref="LogCleared"/> event.</summary>
+        public static void ClearLogs()
+        {
+            pgLogs.Clear();
+            LogCleared?.Invoke(null, EventArgs.Empty);
+        }
+
+        /// <summary>Runs a parameterized non-query (INSERT/UPDATE/DELETE/DDL) on its own connection.</summary>
+        /// <param name="sql">The parameterized SQL statement using <c>@name</c> placeholders.</param>
+        /// <param name="parameters">The typed parameters, sent to the server never concatenated.</param>
+        /// <param name="cancellationToken">The token to cancel the operation.</param>
+        /// <returns>The number of rows affected.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="sql"/> or <paramref name="parameters"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="sql"/> is empty.</exception>
+        public Task<int> ExecuteNonQueryAsync(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            return ExecuteNonQueryAsync(null, null, sql, parameters, cancellationToken);
+        }
+
+        /// <summary>Runs a parameterized scalar query on its own connection.</summary>
+        public Task<T?> ExecuteScalarAsync<T>(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            return ExecuteScalarAsync<T>(null, null, sql, parameters, cancellationToken);
+        }
+
+        /// <summary>Gets all PostgreSQL operation logs.</summary>
+        /// <returns>A list of all log messages.</returns>
+        public static IList<LogMessage> GetLogs()
+        {
+            return pgLogs.ToArray();
+        }
+
+        /// <summary>Streams rows from a parameterized query on its own connection.</summary>
+        public IAsyncEnumerable<T> QueryAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            return QueryAsync<T>(null, null, sql, map, parameters, cancellationToken);
+        }
+
+        /// <summary>Returns the first row of a parameterized query on its own connection, or default.</summary>
+        public async Task<T?> QueryFirstOrDefaultAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        {
+            await using IAsyncEnumerator<T> enumerator = QueryAsync<T>(null, null, sql, map, parameters, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            if (await enumerator.MoveNextAsync().ConfigureAwait(false))
+            {
+                return enumerator.Current;
+            }
+
+            return default;
+        }
+
+        /// <summary>
+        /// Quotes one identifier segment so it is case-sensitive and reserved-word safe. Doubles embedded double quotes.
+        /// </summary>
+        /// <param name="segment">One identifier segment (table, column, schema), never a whole SQL statement.</param>
+        /// <returns>The doubly-quoted identifier.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="segment"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="segment"/> is empty.</exception>
+        public string QuoteIdentifier(string segment)
+        {
+            ArgumentNullException.ThrowIfNull(segment);
+            if (segment.Length == 0)
+            {
+                throw new ArgumentException("The identifier segment must not be empty.", nameof(segment));
+            }
+
+            return "\"" + segment.Replace("\"", "\"\"") + "\"";
         }
 
         /// <summary>Opens a connection and runs <c>SELECT 1</c>; true when the server is reachable.</summary>
@@ -88,7 +168,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                 using NpgsqlCommand command = connection.CreateCommand();
                 command.CommandText = "SELECT 1";
                 object? result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-                bool connected = result is not null;
+                bool connected = result != null;
                 if (connected)
                 {
                     AddLog(LogMessage.Info("Successfully connected to PostgreSQL database", ("target", DescribeTarget(ConnectionString))));
@@ -103,16 +183,41 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
         }
 
-        /// <summary>Runs a parameterized non-query (INSERT/UPDATE/DELETE/DDL) on its own connection.</summary>
-        /// <param name="sql">The parameterized SQL statement using <c>@name</c> placeholders.</param>
-        /// <param name="parameters">The typed parameters, sent to the server never concatenated.</param>
-        /// <param name="cancellationToken">The token to cancel the operation.</param>
-        /// <returns>The number of rows affected.</returns>
-        /// <exception cref="ArgumentNullException"><paramref="sql"/> or <paramref="parameters"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref="sql"/> is empty.</exception>
-        public Task<int> ExecuteNonQueryAsync(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Adds a log message to the PostgreSQL operation logs.
+        /// </summary>
+        protected static void AddLog(LogMessage logMessage)
         {
-            return ExecuteNonQueryAsync(null, null, sql, parameters, cancellationToken);
+            AppendLog(pgLogs, logMessage);
+            LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
+        }
+
+        /// <summary>
+        /// "database 'x' on host 'y:port'" for log lines, read from a connection string WITHOUT the user or password.
+        /// Never throws.
+        /// </summary>
+        /// <param name="connectionString">The connection string, or null.</param>
+        /// <returns>The description.</returns>
+        internal static string DescribeTarget(string? connectionString)
+        {
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return "(no connection string)";
+            }
+
+            try
+            {
+                DbConnectionStringBuilder builder = new DbConnectionStringBuilder { ConnectionString = connectionString };
+                string? database = builder.TryGetValue("Database", out object? db) ? Convert.ToString(db, CultureInfo.InvariantCulture) : "(unset)";
+                string? host = builder.TryGetValue("Host", out object? h) ? Convert.ToString(h, CultureInfo.InvariantCulture) : "(unset)";
+                string port = builder.TryGetValue("Port", out object? prt) ? ":" + Convert.ToString(prt, CultureInfo.InvariantCulture) : string.Empty;
+                return $"database '{database}' on host '{host}{port}'";
+            }
+            catch (ArgumentException ex)
+            {
+                AddLog(LogMessage.Warning("PostgreSqlHelper.DescribeTarget: the connection string could not be parsed.", ex));
+                return "(unparseable connection string)";
+            }
         }
 
         /// <summary>Runs a parameterized non-query within an existing transaction.</summary>
@@ -128,12 +233,6 @@ namespace AnointedAutomation.Repository.PostgreSql
             return RunNonQueryAsync(connection, transaction, sql, parameters, cancellationToken);
         }
 
-        /// <summary>Runs a parameterized scalar query on its own connection.</summary>
-        public Task<T?> ExecuteScalarAsync<T>(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
-        {
-            return ExecuteScalarAsync<T>(null, null, sql, parameters, cancellationToken);
-        }
-
         /// <summary>Runs a parameterized scalar query within an existing transaction.</summary>
         internal async Task<T?> ExecuteScalarAsync<T>(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
         {
@@ -144,16 +243,31 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             ArgumentNullException.ThrowIfNull(parameters);
-            await using NpgsqlCommand command = CreateCommand(connection, transaction, sql, parameters);
-            cancellationToken.ThrowIfCancellationRequested();
-            object? result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-            return result == null || result == DBNull.Value ? default : (T)result;
-        }
+            bool ownsConnection = connection == null;
+            NpgsqlConnection usedConnection;
+            if (connection == null)
+            {
+                usedConnection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                usedConnection = connection;
+            }
 
-        /// <summary>Streams rows from a parameterized query on its own connection.</summary>
-        public IAsyncEnumerable<T> QueryAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
-        {
-            return QueryAsync<T>(null, null, sql, map, parameters, cancellationToken);
+            try
+            {
+                await using NpgsqlCommand command = CreateCommand(usedConnection, transaction, sql, parameters);
+                cancellationToken.ThrowIfCancellationRequested();
+                object? result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+                return result == null || result == DBNull.Value ? default : (T)result;
+            }
+            finally
+            {
+                if (ownsConnection)
+                {
+                    await usedConnection.DisposeAsync().ConfigureAwait(false);
+                }
+            }
         }
 
         /// <summary>Streams rows from a parameterized query within an existing transaction.</summary>
@@ -170,78 +284,78 @@ namespace AnointedAutomation.Repository.PostgreSql
             return ReadRowsAsync(_dataSource, connection, transaction, sql, map, parameters, cancellationToken);
         }
 
-        /// <summary>Returns the first row of a parameterized query on its own connection, or default.</summary>
-        public async Task<T?> QueryFirstOrDefaultAsync<T>(string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
+        /// <summary>Returns the first row of a parameterized query within an existing transaction, or default.</summary>
+        internal async Task<T?> QueryFirstOrDefaultAsync<T>(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
         {
-            await foreach (T item in QueryAsync<T>(null, null, sql, map, parameters, cancellationToken).ConfigureAwait(false))
+            await using IAsyncEnumerator<T> enumerator = QueryAsync<T>(connection, transaction, sql, map, parameters, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            if (await enumerator.MoveNextAsync().ConfigureAwait(false))
             {
-                return item;
+                return enumerator.Current;
             }
 
             return default;
         }
 
-        /// <summary>Begins a transaction on its own connection with the given isolation level.</summary>
-        /// <param name="isolationLevel">The isolation level; defaults to <see cref="IsolationLevel.ReadCommitted"/>.</param>
-        /// <param name="cancellationToken">The token to cancel the begin.</param>
-        /// <returns>A transaction whose connection is owned by the helper until commit or rollback.</returns>
-        public async Task<IPostgreSqlTransaction> BeginTransactionAsync(IsolationLevel isolationLevel = IsolationLevel.ReadCommitted, CancellationToken cancellationToken = default)
+        private static void AddParameters(NpgsqlCommand command, IEnumerable<PgParameter> parameters)
         {
-            NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-            NpgsqlTransaction transaction = connection.BeginTransaction(isolationLevel);
-            return new PostgreSqlTransaction(this, connection, transaction);
+            int index = 0;
+            foreach (PgParameter parameter in parameters)
+            {
+                NpgsqlParameter input = command.CreateParameter();
+                input.ParameterName = "@p" + index++;
+                input.Direction = ParameterDirection.Input;
+                input.NpgsqlDbType = parameter.DbType;
+                if (parameter.Value == null)
+                {
+                    input.Value = DBNull.Value;
+                }
+                else
+                {
+                    input.Value = parameter.Value;
+                }
+
+                if (parameter.Size.HasValue)
+                {
+                    input.Size = parameter.Size.Value;
+                }
+
+                if (parameter.Precision.HasValue)
+                {
+                    input.Precision = parameter.Precision.Value;
+                }
+
+                if (parameter.Scale.HasValue)
+                {
+                    input.Scale = parameter.Scale.Value;
+                }
+
+                command.Parameters.Add(input);
+            }
+        }
+
+        private static NpgsqlCommand CreateCommand(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters)
+        {
+            NpgsqlCommand command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.CommandTimeout = 30;
+            if (transaction != null)
+            {
+                command.Transaction = transaction;
+            }
+
+            AddParameters(command, parameters);
+            return command;
         }
 
         /// <summary>
-        /// Quotes one identifier segment so it is case-sensitive and reserved-word safe. Doubles embedded double quotes.
+        /// Reports whether an exception is fatal and must propagate instead of being caught and logged.
         /// </summary>
-        /// <param name="segment">One identifier segment (table, column, schema), never a whole SQL statement.</param>
-        /// <returns>The doubly-quoted identifier.</returns>
-        /// <exception cref="ArgumentNullException"><paramref="segment"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref="segment"/> is empty.</exception>
-        public string QuoteIdentifier(string segment)
+        /// <param name="ex">The exception to classify.</param>
+        /// <returns>True for process-corrupting exceptions.</returns>
+        private static bool IsFatal(Exception ex)
         {
-            ArgumentNullException.ThrowIfNull(segment);
-            if (segment.Length == 0)
-            {
-                throw new ArgumentException("The identifier segment must not be empty.", nameof(segment));
-            }
-
-            return "\"" + segment.Replace("\"", "\"\"") + "\"";
-        }
-
-        /// <summary>Clears all PostgreSQL operation logs and triggers the <see cref="LogCleared"/> event.</summary>
-        public static void ClearLogs()
-        {
-            pgLogs.Clear();
-            LogCleared?.Invoke(null, EventArgs.Empty);
-        }
-
-        /// <summary>Gets all PostgreSQL operation logs.</summary>
-        /// <returns>A list of all log messages.</returns>
-        public static IList<LogMessage> GetLogs()
-        {
-            return pgLogs.ToArray();
-        }
-
-        private async Task<int> RunNonQueryAsync(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken)
-        {
-            bool ownsConnection = connection == null;
-            NpgsqlConnection usedConnection = connection ?? await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                await using NpgsqlCommand command = CreateCommand(usedConnection, transaction, sql, parameters);
-                cancellationToken.ThrowIfCancellationRequested();
-                int affected = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                return affected;
-            }
-            finally
-            {
-                if (ownsConnection)
-                {
-                    await usedConnection.DisposeAsync().ConfigureAwait(false);
-                }
-            }
+            return ex.GetType() == typeof(OutOfMemoryException)
+                || ex.GetType() == typeof(StackOverflowException);
         }
 
         private static async IAsyncEnumerable<T> ReadRowsAsync<T>(
@@ -249,7 +363,16 @@ namespace AnointedAutomation.Repository.PostgreSql
             Func<NpgsqlDataReader, T> map, IEnumerable<PgParameter> parameters, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             bool ownsConnection = connection == null;
-            NpgsqlConnection usedConnection = connection ?? await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            NpgsqlConnection usedConnection;
+            if (connection == null)
+            {
+                usedConnection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                usedConnection = connection;
+            }
+
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -285,112 +408,39 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
         }
 
-        private static NpgsqlCommand CreateCommand(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters)
+        private async Task<int> RunNonQueryAsync(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken)
         {
-            NpgsqlCommand command = connection.CreateCommand();
-            command.CommandText = sql;
-            command.CommandTimeout = 30;
-            if (transaction != null)
+            bool ownsConnection = connection == null;
+            NpgsqlConnection usedConnection;
+            if (connection == null)
             {
-                command.Transaction = transaction;
+                usedConnection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            AddParameters(command, parameters);
-            return command;
-        }
-
-        private static void AddParameters(NpgsqlCommand command, IEnumerable<PgParameter> parameters)
-        {
-            int index = 0;
-            foreach (PgParameter parameter in parameters)
+            else
             {
-                NpgsqlParameter input = command.CreateParameter();
-                input.ParameterName = "@p" + index++;
-                input.Direction = ParameterDirection.Input;
-                input.NpgsqlDbType = parameter.DbType;
-                input.Value = parameter.Value ?? DBNull.Value;
-                if (parameter.Size.HasValue)
-                {
-                    input.Size = parameter.Size.Value;
-                }
-
-                if (parameter.Precision.HasValue)
-                {
-                    input.Precision = parameter.Precision.Value;
-                }
-
-                if (parameter.Scale.HasValue)
-                {
-                    input.Scale = parameter.Scale.Value;
-                }
-
-                command.Parameters.Add(input);
-            }
-        }
-
-        /// <summary>
-        /// Runs <c>SAVEPOINT</c> / <c>ROLLBACK TO SAVEPOINT</c> on a connection within a transaction.
-        /// </summary>
-        private static Task ExecuteSavepointSql(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
-        {
-            using NpgsqlCommand command = connection.CreateCommand();
-            command.CommandText = sql;
-            command.CommandTimeout = 30;
-            return command.ExecuteNonQueryAsync(cancellationToken);
-        }
-
-        /// <summary>
-        /// "database 'x' on host 'y:port'" for log lines, read from a connection string WITHOUT the user or password.
-        /// Never throws.
-        /// </summary>
-        /// <param name="connectionString">The connection string, or null.</param>
-        /// <returns>The description.</returns>
-        internal static string DescribeTarget(string? connectionString)
-        {
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                return "(no connection string)";
+                usedConnection = connection;
             }
 
             try
             {
-                DbConnectionStringBuilder builder = new DbConnectionStringBuilder { ConnectionString = connectionString };
-                string? database = builder.TryGetValue("Database", out object? db) ? Convert.ToString(db, CultureInfo.InvariantCulture) : "(unset)";
-                string? host = builder.TryGetValue("Host", out object? h) ? Convert.ToString(h, CultureInfo.InvariantCulture) : "(unset)";
-                string port = builder.TryGetValue("Port", out object? prt) ? ":" + Convert.ToString(prt, CultureInfo.InvariantCulture) : string.Empty;
-                return $"database '{database}' on host '{host}{port}'";
+                await using NpgsqlCommand command = CreateCommand(usedConnection, transaction, sql, parameters);
+                cancellationToken.ThrowIfCancellationRequested();
+                int affected = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                return affected;
             }
-            catch (ArgumentException ex)
+            finally
             {
-                LogMessage.Warning("PostgreSqlHelper.DescribeTarget: the connection string could not be parsed.", ex);
-                return "(unparseable connection string)";
+                if (ownsConnection)
+                {
+                    await usedConnection.DisposeAsync().ConfigureAwait(false);
+                }
             }
-        }
-
-        /// <summary>
-        /// Adds a log message to the PostgreSQL operation logs.
-        /// </summary>
-        protected static void AddLog(LogMessage logMessage)
-        {
-            AppendLog(pgLogs, logMessage);
-            LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
-        }
-
-        /// <summary>
-        /// Reports whether an exception is fatal and must propagate instead of being caught and logged.
-        /// </summary>
-        /// <param name="ex">The exception to classify.</param>
-        /// <returns>True for process-corrupting exceptions.</returns>
-        private static bool IsFatal(Exception ex)
-        {
-            return ex.GetType() == typeof(OutOfMemoryException)
-                || ex.GetType() == typeof(StackOverflowException);
         }
 
         private sealed class PostgreSqlTransaction : IPostgreSqlTransaction
         {
-            private readonly PostgreSqlHelper _helper;
             private readonly NpgsqlConnection _connection;
+            private readonly PostgreSqlHelper _helper;
             private readonly NpgsqlTransaction _transaction;
             private bool _completed;
 
@@ -402,6 +452,18 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             public NpgsqlConnection Connection => _connection;
+
+            public async Task CommitAsync(CancellationToken cancellationToken = default)
+            {
+                if (_completed)
+                {
+                    return;
+                }
+
+                _completed = true;
+                await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                await _connection.DisposeAsync().ConfigureAwait(false);
+            }
 
             public Task<int> ExecuteNonQueryAsync(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
             {
@@ -423,15 +485,16 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return _helper.QueryFirstOrDefaultAsync(_connection, _transaction, sql, map, parameters, cancellationToken);
             }
 
-            public Task SavepointAsync(string name, CancellationToken cancellationToken = default)
+            public async Task RollbackAsync(CancellationToken cancellationToken = default)
             {
-                ArgumentNullException.ThrowIfNull(name);
-                if (name.Length == 0)
+                if (_completed)
                 {
-                    throw new ArgumentException("The savepoint name must not be empty.", nameof(name));
+                    return;
                 }
 
-                return ExecuteSavepointSql(_connection, $"SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
+                _completed = true;
+                await _transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                await _connection.DisposeAsync().ConfigureAwait(false);
             }
 
             public Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default)
@@ -445,28 +508,26 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return ExecuteSavepointSql(_connection, $"ROLLBACK TO SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
             }
 
-            public async Task CommitAsync(CancellationToken cancellationToken = default)
+            public Task SavepointAsync(string name, CancellationToken cancellationToken = default)
             {
-                if (_completed)
+                ArgumentNullException.ThrowIfNull(name);
+                if (name.Length == 0)
                 {
-                    return;
+                    throw new ArgumentException("The savepoint name must not be empty.", nameof(name));
                 }
 
-                _completed = true;
-                await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                await _connection.DisposeAsync().ConfigureAwait(false);
+                return ExecuteSavepointSql(_connection, $"SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
             }
 
-            public async Task RollbackAsync(CancellationToken cancellationToken = default)
+            /// <summary>
+            /// Runs <c>SAVEPOINT</c> / <c>ROLLBACK TO SAVEPOINT</c> on a connection within a transaction.
+            /// </summary>
+            private static Task ExecuteSavepointSql(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
             {
-                if (_completed)
-                {
-                    return;
-                }
-
-                _completed = true;
-                await _transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                await _connection.DisposeAsync().ConfigureAwait(false);
+                using NpgsqlCommand command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.CommandTimeout = 30;
+                return command.ExecuteNonQueryAsync(cancellationToken);
             }
         }
     }

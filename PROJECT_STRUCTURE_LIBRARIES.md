@@ -823,6 +823,12 @@ Snowflake warehouse helpers (official .NET driver): identifier quoting, merge du
 - Tests: `AnointedAutomation.Repository.Snowflake.Tests`.
 - README.md: usage and reference.
 
+### AnointedAutomation.Repository.PostgreSql v0.1.0 (`dotnet/AnointedAutomation.Repository.PostgreSql/`)
+Native PostgreSQL helper and generic repository over Npgsql with pooled connections, parameterized queries, streaming reads, transactions and savepoints.
+
+- Tests: `AnointedAutomation.Repository.PostgreSql.Tests`.
+- README.md: usage and reference.
+
 ### AnointedAutomation.Repository.SqlServer v0.1.0 (`dotnet/AnointedAutomation.Repository.SqlServer/`)
 A native Microsoft.Data.SqlClient helper and generic repository for SQL Server.
 
