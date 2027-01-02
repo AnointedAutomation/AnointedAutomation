@@ -431,7 +431,6 @@ namespace AnointedAutomation.ETL.Recipes
             foreach (KeyValuePair<string, string> entry in mapping)
             {
                 FieldMapping field = FieldMapping.Create(entry.Value, entry.Key);
-                field = field.Required();
                 fields.Add(field);
             }
 

@@ -172,16 +172,16 @@ namespace AnointedAutomation.ETL.Recipes
                     ReportColumn.Aggregate(UnitsSoldColumn, AggregateKind.Sum, QuantityColumn),
                     ReportColumn.Aggregate(RevenueColumn, AggregateKind.Sum, RevenueColumn)
                 });
-            List<IReadOnlyDictionary<string, object?>> saleRows = new List<IReadOnlyDictionary<string, object?>>(state.Aggregates.Count);
-            foreach (SaleAggregate aggregate in state.Aggregates.Values)
+            List<IReadOnlyDictionary<string, object?>> saleRows = new List<IReadOnlyDictionary<string, object?>>(state.ValidSaleRows.Count);
+            foreach (SaleRow sale in state.ValidSaleRows)
             {
                 saleRows.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    [MonthColumn] = aggregate.Month,
-                    [RecipeSupport.SkuColumn] = aggregate.Sku,
-                    [RecipeSupport.CurrencyColumn] = aggregate.Currency,
-                    [QuantityColumn] = aggregate.Units,
-                    [RevenueColumn] = aggregate.Revenue
+                    [MonthColumn] = sale.SaleDate.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                    [RecipeSupport.SkuColumn] = sale.Sku,
+                    [RecipeSupport.CurrencyColumn] = sale.Currency,
+                    [QuantityColumn] = sale.Quantity,
+                    [RevenueColumn] = sale.Quantity * sale.UnitPrice
                 });
             }
 
@@ -335,6 +335,7 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 state.AddSale(sale);
+                state.ValidSaleRows.Add(sale);
                 state.ProcessedSaleIds.Add(sale.SaleId);
             }
         }
@@ -544,6 +545,8 @@ namespace AnointedAutomation.ETL.Recipes
             public long SkippedSales { get; set; }
 
             public long TotalUnits { get; set; }
+
+            public List<SaleRow> ValidSaleRows { get; } = new List<SaleRow>();
 
             public long ValidSales { get; set; }
 

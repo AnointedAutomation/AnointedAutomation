@@ -334,7 +334,28 @@ namespace AnointedAutomation.ETL.Recipes
                 return CreateReadOnlyRun(mode, loaded.Paths, outputPaths, result);
             }
 
+            return await ApplyVerifiedAsync(request, definition, loaded, result, approval, grant, incremental, previousState, outputPaths, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<RecipeRun> ApplyVerifiedAsync(
+            RecipeRunRequest request,
+            RecipeDefinition definition,
+            LoadedInputs loaded,
+            RecipeResult result,
+            RecipeApproval? approval,
+            RecipeGrant? grant,
+            bool incremental,
+            RecipeIncrementalState? previousState,
+            Dictionary<string, string> outputPaths,
+            CancellationToken cancellationToken)
+        {
             AuthorizeApply(approval, grant, result, loaded);
+            bool hasNewRows = !incremental || result.ProcessedKeys.Values.SelectMany(keys => keys).Any();
+            if (!hasNewRows)
+            {
+                return new RecipeRun(result, RecipeMode.Apply, true, Array.Empty<string>(), outputPaths);
+            }
+
             await WriteOutputsAsync(definition.Spec, loaded.Paths, result, outputPaths, cancellationToken).ConfigureAwait(false);
             VerifyOrThrow(definition.Spec, result, outputPaths);
             PersistIncremental(request, definition.Spec, stateFingerprint, planFingerprint, result, previousState == null ? null : previousState.ProcessedKeys);
