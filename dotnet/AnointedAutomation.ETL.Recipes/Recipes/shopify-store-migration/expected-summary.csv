@@ -1,0 +1,6 @@
+entity,sourceRows,accepted,rejected,created,updated,unchanged,resumed
+products,3,2,0,2,0,0,0
+customers,2,2,0,2,0,0,0
+collections,1,1,0,1,0,0,0
+orders,2,2,0,2,0,0,0
+redirects,3,3,0,3,0,0,0

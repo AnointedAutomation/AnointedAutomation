@@ -1,0 +1,3 @@
+customerId,email,firstName,lastName,phone,marketingConsent,address1,address2,city,province,postalCode,country
+c-1001,ada@example.com,Ada,Lovelace,+15550000001,yes,1 Analytical Engine Way,,London,,N1 1AA,GB
+c-1002,grace@example.com,Grace,Hopper,+15550000002,no,2 Compiler Ave,,Arlington,VA,22201,US

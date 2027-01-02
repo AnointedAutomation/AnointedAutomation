@@ -139,6 +139,9 @@ jobs:
       - name: Run Serialization Tests
         run: dotnet test AnointedAutomation.Serialization.Tests/AnointedAutomation.Serialization.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run ETL.Recipes Tests
+        run: dotnet test AnointedAutomation.ETL.Recipes.Tests/AnointedAutomation.ETL.Recipes.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run SEO Tests
         run: dotnet test AnointedAutomation.SEO.Tests/AnointedAutomation.SEO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 

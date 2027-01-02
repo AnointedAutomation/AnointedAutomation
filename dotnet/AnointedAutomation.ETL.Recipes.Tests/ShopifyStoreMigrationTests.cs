@@ -22,6 +22,106 @@ namespace AnointedAutomation.ETL.Recipes.Tests
 
 
         [Fact]
+        public async Task Apply_MigratesFiveThousandProductsTenThousandCustomers_WithExactCountsRedirectsAndRerunIdempotence()
+        {
+            ShopifyStoreRecipeSpec recipe = CreateRecipe(
+                ProductMap("productId", "title", "oldPath", "sku", "price", "inventoryQuantity"),
+                CustomerMap("customerId", "email", "marketingConsent"),
+                OrderMap("orderId", "orderNumber", "orderDate", "customerId", "currency", "total"),
+                OrderItemMap("orderId", "sku", "quantity", "unitPrice"),
+                CollectionMap("collectionId", "title", "oldPath"));
+
+            List<string> productRows = new List<string>(10000);
+            for (int index = 1; index <= 5000; index++)
+            {
+                string id = "p" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string path = "/products/" + id;
+                productRows.Add(id + ",Product " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + path + "," + id + "-s,10.00,1");
+                productRows.Add(id + ",Product " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + path + "," + id + "-m,12.00,2");
+            }
+            WriteCsv(Path.Combine(directory, "products.csv"), "productId,title,oldPath,sku,price,inventoryQuantity", productRows);
+
+            List<string> customerRows = new List<string>(10000);
+            for (int index = 1; index <= 10000; index++)
+            {
+                string id = "c" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                customerRows.Add(id + ",user" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "@example.com,yes");
+            }
+            WriteCsv(Path.Combine(directory, "customers.csv"), "customerId,email,marketingConsent", customerRows);
+
+            WriteCsv(Path.Combine(directory, "collections.csv"),
+                "collectionId,title,oldPath",
+                new[] { "col1,Featured,/collections/featured", "col2,Sale,/collections/sale" });
+
+            List<string> orderRows = new List<string>(10000);
+            List<string> orderItemRows = new List<string>(10000);
+            for (int index = 1; index <= 10000; index++)
+            {
+                string orderId = "o" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string customerId = "c" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string productIndex = ((index - 1) % 5000 + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string sku = "p" + productIndex + "-s";
+                orderRows.Add(orderId + "," + (1000 + index).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",2024-01-01," + customerId + ",USD,10.00");
+                orderItemRows.Add(orderId + "," + sku + ",1,10.00");
+            }
+            WriteCsv(Path.Combine(directory, "orders.csv"), "orderId,orderNumber,orderDate,customerId,currency,total", orderRows);
+            WriteCsv(Path.Combine(directory, "orderItems.csv"), "orderId,sku,quantity,unitPrice", orderItemRows);
+
+            ShopifyStoreSourceFiles sources = new ShopifyStoreSourceFiles(
+                Path.Combine(directory, "products.csv"),
+                Path.Combine(directory, "customers.csv"),
+                Path.Combine(directory, "orders.csv"),
+                Path.Combine(directory, "orderItems.csv"),
+                Path.Combine(directory, "collections.csv"));
+
+            InMemoryShopifyStoreTarget target = new InMemoryShopifyStoreTarget();
+            InMemoryShopifyStoreCheckpointStore checkpoint = new InMemoryShopifyStoreCheckpointStore();
+            string planHash = ShopifyStoreMigrationRecipe.ComputePlanHash(recipe, sources);
+            ShopifyStoreApplyRequest request = new ShopifyStoreApplyRequest(
+                recipe,
+                sources,
+                target,
+                Path.Combine(directory, "artifacts"),
+                new ShopifyStoreApproval(planHash),
+                checkpoint);
+
+            ShopifyStoreApplyResult result = await ShopifyStoreMigrationRecipe.ApplyAsync(request);
+
+            Assert.Equal(10000, result.Report.Summary.Products.SourceRows);
+            Assert.Equal(5000, result.Report.Summary.Products.Accepted);
+            Assert.Equal(10000, result.Report.Summary.AcceptedVariants);
+            Assert.Equal(10000, result.Report.Summary.Customers.SourceRows);
+            Assert.Equal(10000, result.Report.Summary.Customers.Accepted);
+            Assert.Equal(10000, result.Report.Summary.Orders.SourceRows);
+            Assert.Equal(10000, result.Report.Summary.Orders.Accepted);
+            Assert.Equal(10000, result.Report.Summary.OrderItems.Accepted);
+            Assert.Equal(2, result.Report.Summary.Collections.Accepted);
+            Assert.Equal(5002, result.Report.Summary.Redirects.Accepted);
+            Assert.Empty(result.Report.Rejections);
+            Assert.Equal(5000, target.Products.Count);
+            Assert.Equal(10000, target.Customers.Count);
+            Assert.Equal(10000, target.ImportedOrders.Count);
+            Assert.Equal(5002, target.Redirects.Count);
+            Assert.Equal(5002, result.Report.Redirects.Count);
+            Assert.All(target.Products, product => Assert.Equal(2, product.Variants.Count));
+
+            ShopifyStoreApplyResult rerun = await ShopifyStoreMigrationRecipe.ApplyAsync(request);
+            Assert.Equal(0, rerun.Report.Summary.Products.Created);
+            Assert.Equal(0, rerun.Report.Summary.Customers.Created);
+            Assert.Equal(0, rerun.Report.Summary.Orders.Created);
+            Assert.Equal(0, rerun.Report.Summary.Collections.Created);
+            Assert.Equal(0, rerun.Report.Summary.Redirects.Created);
+            Assert.Equal(5000, rerun.Report.Summary.Products.Resumed);
+            Assert.Equal(10000, rerun.Report.Summary.Customers.Resumed);
+            Assert.Equal(10000, rerun.Report.Summary.Orders.Resumed);
+            Assert.Equal(5002, rerun.Report.Summary.Redirects.Resumed);
+            Assert.Equal(5000, target.Products.Count);
+            Assert.Equal(10000, target.Customers.Count);
+            Assert.Equal(10000, target.ImportedOrders.Count);
+            Assert.Equal(5002, target.Redirects.Count);
+        }
+
+        [Fact]
         public async Task Apply_MigratesSyntheticStoreWithExactCountsAndRedirects()
         {
             ShopifyStoreRecipeSpec recipe = CreateRecipe(
@@ -169,6 +269,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             Assert.Single(target.Customers);
             Assert.Single(target.ImportedOrders);
         }
+
         public void Dispose()
         {
             if (Directory.Exists(directory))
@@ -176,7 +277,6 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                 Directory.Delete(directory, recursive: true);
             }
         }
-
 
         [Fact]
         public async Task DryRun_RejectsBadImagePerRowWithReason()
