@@ -204,31 +204,6 @@ namespace AnointedAutomation.Analyzers.Cli
             return afterBracket;
         }
 
-        private static int IndexOfWord(string value, string word)
-        {
-            int searchFrom = 0;
-            while (searchFrom <= value.Length - word.Length)
-            {
-                int index = value.IndexOf(word, searchFrom, StringComparison.OrdinalIgnoreCase);
-                if (index < 0)
-                {
-                    return -1;
-                }
-
-                bool startOk = index == 0 || !char.IsLetterOrDigit(value[index - 1]);
-                int end = index + word.Length;
-                bool endOk = end >= value.Length || !char.IsLetterOrDigit(value[end]);
-                if (startOk && endOk)
-                {
-                    return index;
-                }
-
-                searchFrom = index + 1;
-            }
-
-            return -1;
-        }
-
         private static string ExtractReason(string marker)
         {
             string value = marker.Trim();
@@ -259,6 +234,31 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             return null;
+        }
+
+        private static int IndexOfWord(string value, string word)
+        {
+            int searchFrom = 0;
+            while (searchFrom <= value.Length - word.Length)
+            {
+                int index = value.IndexOf(word, searchFrom, StringComparison.OrdinalIgnoreCase);
+                if (index < 0)
+                {
+                    return -1;
+                }
+
+                bool startOk = index == 0 || !char.IsLetterOrDigit(value[index - 1]);
+                int end = index + word.Length;
+                bool endOk = end >= value.Length || !char.IsLetterOrDigit(value[end]);
+                if (startOk && endOk)
+                {
+                    return index;
+                }
+
+                searchFrom = index + 1;
+            }
+
+            return -1;
         }
 
         private static bool IsAllowedReason(string reason, IReadOnlyList<string> allowed)
