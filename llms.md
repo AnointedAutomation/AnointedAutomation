@@ -1263,6 +1263,28 @@ Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
 
+### AnointedAutomation.Repository.PostgreSql 0.1.0
+
+Native PostgreSQL helper and generic repository over Npgsql with pooled connections, parameterized queries, streaming reads, transactions and savepoints.
+
+- Depends on: NuGet Npgsql 8.0.4; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Repository.PostgreSql`
+- Key types: `GenericRepository<T>`, `IGenericRepository<T>`, `PostgreSqlHelper`, `IPostgreSqlHelper`, `IPostgreSqlTransaction`, `PgParameter`
+- Notes: GenericRepository<T> maps public readable/writable properties, supports async CRUD, keyset paging and optional Version concurrency checks. PostgreSqlHelper owns a thread-safe NpgsqlDataSource pool; callers do not own connections.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.PostgreSql (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.PostgreSql/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Repository.PostgreSql
+```
+
+```csharp
+using AnointedAutomation.Repository.PostgreSql;
+
+IPostgreSqlHelper helper = new PostgreSqlHelper(connectionString);
+GenericRepository<Customer> repo = new GenericRepository<Customer>(helper, "customers");
+Customer added = await repo.AddAsync(new Customer { Email = "a@b.com" });
+```
+
 ### AnointedAutomation.Repository.SqlServer 0.1.0
 
 A native Microsoft.Data.SqlClient helper and generic repository for SQL Server.
