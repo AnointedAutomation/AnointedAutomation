@@ -1,9 +1,10 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 name: Merge approved into develop
 
-# Squash merges an open PR into develop IF AND ONLY IF the cloud Claude reviewer (posting as roku674) approved its
-# CURRENT head commit, every check on that commit passed, no review thread is open, it is not a draft, it is
-# cleanly mergeable and it is up to date with develop. A Dependabot PR that is behind develop gets one
+# Merges an open PR into develop IF AND ONLY IF the reviewer account (EmpressCatbug) approved its CURRENT head commit
+# (newest verdict carrying the catbug-review marker for that head wins), a CodeQL Analysis check is reported and every check on that commit passed or was skipped, it carries
+# no on-hold or needs-owner label, no review thread is open, it is not a draft, it is
+# cleanly mergeable and it is up to date with develop. One commit: normal merge; several: squash (owner, 2026-12-24). A Dependabot PR that is behind develop gets one
 # "@dependabot rebase" comment per 24 hours instead; the rebase is a new commit that the reviewer re-reviews.
 # MERGE_TOKEN (roku674 fine-grained PAT) is required: merges made with GITHUB_TOKEN start no workflows, so the
 # develop push CI that release PRs depend on would never run.
@@ -40,7 +41,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
       REPO: ${{ github.repository }}
-      REVIEWER: roku674
+      REVIEWER: EmpressCatbug
     steps:
       - name: Merge every approved, green, up-to-date PR into develop
         shell: bash
@@ -53,6 +54,12 @@ jobs:
           owner=${REPO%/*}
           name=${REPO#*/}
           failed=0
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          # Always develop's copy: a pull_request_review run must never execute a decision script taken from the PR.
+          # Fetched over the API, not checked out: the guard test forbids GH_TOKEN in a job that runs actions/checkout.
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$REPO/contents/.github/scripts/merge-approved-decide.sh?ref=develop" > "$tmp/decide.sh"
           # Run-wide budget for waiting out fresh reviews (job timeout is 10 minutes); past it a fresh verdict is left to the next run
           settle_deadline=$(( $(date +%s) + 420 ))
           # Same-repo PRs only; fork PRs are never auto-merged. Values are assigned before use because set -e does not
@@ -64,55 +71,50 @@ jobs:
             read -r head_sha draft mergeable_state author <<< "$info"
             echo "PR #$pr by $author head $head_sha draft=$draft mergeable_state=$mergeable_state"
 
-            # Only the reviewer account's reviews carrying the marker for the CURRENT head count, and the LATEST of them by
-            # submitted_at is the verdict. Every state but DISMISSED counts, so a newer CHANGES_REQUESTED outranks an older
-            # approval (on its own PRs the reviewer posts COMMENTED, because GitHub forbids self-approval).
-            # The verdict must also be at least 5 minutes old: parallel reviewer runs on the same head can post a superseding
-            # "changes requested" seconds after an approval (AnointedAutomation#417). Same rule as refire-unreviewed-prs.sh.
-            # --slurp joins every page. Prints "<age in seconds> <first line of the latest marker review>" or "none".
-            latest_review() {
-              gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" --paginate --slurp \
-                | jq -r --arg reviewer "$REVIEWER" --arg marker "<!-- claude-review sha=$head_sha -->" \
-                  '[add[] | select(.user.login == $reviewer and .state != "DISMISSED" and .submitted_at != null and (.body | contains($marker)))] | sort_by(.submitted_at) | last | if . == null then "none" else "\(now - (.submitted_at | fromdateiso8601) | floor) \(.body | split("\n")[0])" end'
-            }
-            min_age=300
-            result=$(latest_review)
-            if [ "$result" != "none" ]; then
-              age=${result%% *}
-              wait_s=$((min_age - age + 5))
-              # Only an approval can be superseded into a block, so anything else is decided at once without waiting
-              if [ "$age" -lt "$min_age" ] && [[ "${result#* }" == "✅ Claude review: approved"* ]] && [ $(( $(date +%s) + wait_s )) -le "$settle_deadline" ]; then
-                # A fresh verdict is waited out inside this run (this run was triggered by that very review, and a superseding
-                # review triggers its own run), so the PR is not left for the 6-hourly schedule. Bounded by the run-wide settle_deadline.
-                echo "  latest Claude review is ${age}s old; waiting ${wait_s}s for a superseding verdict"
-                sleep "$wait_s"
-                # A push during the wait moves the head: the verdict above belongs to the old commit, so leave it to the next run
-                current_head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
-                if [ "$current_head" != "$head_sha" ]; then
-                  echo "  skip: head moved from $head_sha to $current_head while waiting"
-                  continue
-                fi
-                result=$(latest_review)
+            # The decision (reviewer account, catbug-review marker on the CURRENT head, newest verdict wins, draft,
+            # on-hold / needs-owner labels, checks, merge method) lives in .github/scripts/merge-approved-decide.sh and
+            # is tested by test-merge-approved-decide.sh. PR and review text stay JSON data and never reach a shell.
+            decide() {
+              if ! gh api "repos/$REPO/pulls/$pr" > "$tmp/pr.json"; then echo "error could not read the pull request"; return; fi
+              # --slurp joins every page so the newest review is never missed
+              if ! gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" --paginate --slurp | jq -c 'add' > "$tmp/reviews.json"; then
+                echo "error could not read reviews"; return
               fi
-            fi
-            if [ "$result" = "none" ]; then
-              verdict="none"
-            else
-              age=${result%% *}
-              verdict=${result#* }
-              if [ "$age" -lt "$min_age" ]; then
-                echo "  skip: latest Claude review for $head_sha is only ${age}s old; the next run picks it up"
+              # gh pr checks exits non-zero when a check is not green (the JSON is still printed) and when there is no check at all
+              if ! gh pr checks "$pr" -R "$REPO" --json name,bucket,workflow > "$tmp/checks.json" 2> "$tmp/checks.err"; then
+                if grep -qx "no checks reported on the '.*' branch" "$tmp/checks.err"; then
+                  echo '[]' > "$tmp/checks.json"
+                elif ! grep -q '^\[' "$tmp/checks.json"; then
+                  echo "error could not read checks: $(< "$tmp/checks.err")"; return
+                fi
+              fi
+              bash "$tmp/decide.sh" "$REVIEWER" "$(date +%s)" 300 "$head_sha" "$tmp/pr.json" "$tmp/reviews.json" "$tmp/checks.json" \
+                || echo "error decision script failed"
+            }
+            decision=$(decide)
+            if [[ "$decision" == wait\ * ]]; then
+              # A fresh approval is waited out inside this run (parallel reviewer runs can post a superseding verdict
+              # seconds later, AnointedAutomation#417), bounded by the run-wide settle_deadline.
+              wait_s=${decision#wait }
+              if [ $(( $(date +%s) + wait_s )) -gt "$settle_deadline" ]; then
+                echo "  skip: approval on $head_sha is younger than 5 minutes; the next run picks it up"
                 continue
               fi
+              echo "  approval is fresh; waiting ${wait_s}s for a superseding verdict"
+              sleep "$wait_s"
+              current_head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+              if [ "$current_head" != "$head_sha" ]; then
+                echo "  skip: head moved from $head_sha to $current_head while waiting"
+                continue
+              fi
+              decision=$(decide)
             fi
-            case "$verdict" in
-              "✅ Claude review: approved"*) ;;
-              *) echo "  skip: no approving Claude review for $head_sha (got: ${verdict:-none})"; continue ;;
+            case "$decision" in
+              "merge squash") method=--squash ;;
+              "merge merge") method=--merge ;;
+              ""|error\ *) echo "::error::PR #$pr: ${decision:-no decision}"; failed=1; continue ;;
+              *) echo "  skip: ${decision#skip }"; continue ;;
             esac
-            if [ "$draft" != "false" ]; then
-              echo "  skip: draft"
-              continue
-            fi
 
             behind=$(gh api "repos/$REPO/compare/develop...$head_sha" --jq .behind_by)
             if [ "$behind" -ne 0 ]; then
@@ -128,23 +130,6 @@ jobs:
               else
                 echo "  skip: $behind commits behind develop; the author must update the branch"
               fi
-              continue
-            fi
-
-            # Every check on the head commit except the housekeeping runs (merge, promote, weekly release PR) must have passed or been skipped. No
-            # build is required here: in most of these repos CI skips human PRs by design (it runs on the develop push),
-            # the Claude review runs the relevant tests itself, and the release PR gate requires the real CI to pass.
-            if ! checks=$(gh pr checks "$pr" -R "$REPO" --json name,bucket,workflow 2>&1); then
-              if ! grep -q '^\[' <<< "$checks"; then
-                echo "::error::Could not read checks for PR #$pr: $checks"
-                failed=1
-                continue
-              fi
-            fi
-            others=$(jq -c '[.[] | select(.workflow != "Merge approved into develop" and .workflow != "Promote release" and .workflow != "Weekly release PR")]' <<< "$checks")
-            not_green=$(jq -r '[.[] | select(.bucket != "pass" and .bucket != "skipping") | "\(.name)=\(.bucket)"] | join(", ")' <<< "$others")
-            if [ -n "$not_green" ]; then
-              echo "  skip: checks not green ($not_green)"
               continue
             fi
 
@@ -170,7 +155,7 @@ jobs:
               continue
             fi
 
-            if gh pr merge "$pr" -R "$REPO" --squash --match-head-commit "$head_sha"; then
+            if gh pr merge "$pr" -R "$REPO" "$method" --match-head-commit "$head_sha"; then
               echo "  merged into develop"
             else
               echo "::error::Merge of PR #$pr into develop failed"
