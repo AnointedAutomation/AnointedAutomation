@@ -287,7 +287,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.OpenData
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL", "AnointedAutomation.ETL\AnointedAutomation.ETL.csproj", "{83448B14-FBD9-48CE-9190-4F797F93725A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Recipes", "AnointedAutomation.ETL.Recipes\AnointedAutomation.ETL.Recipes.csproj", "{A1B2C3D4-E5F6-7890-ABCD-FE1234567890}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Tests", "AnointedAutomation.ETL.Tests\AnointedAutomation.ETL.Tests.csproj", "{25032E5F-3F92-49B5-9E95-CD430DB2CD00}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Recipes.Tests", "AnointedAutomation.ETL.Recipes.Tests\AnointedAutomation.ETL.Recipes.Tests.csproj", "{B6C3D4E5-F7A8-9012-CDEF-234567890123}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.DataMigration", "AnointedAutomation.DataMigration\AnointedAutomation.DataMigration.csproj", "{A1B2C3D4-E5F6-4718-890A-B1C2D3E4F506}"
 EndProject

@@ -976,6 +976,28 @@ RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsy
 ```
 
 Jesus is King ✝️
+### AnointedAutomation.ETL.Recipes 1.0.0
+
+- Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification, correction/replay and safe incremental runs over synthetic local files.
+- Target frameworks: net10.0
+- NuGet dependencies: (none) - depends on AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.GraphTheory, AnointedAutomation.Logging, AnointedAutomation.RulesEngine
+- Namespaces: `AnointedAutomation.ETL.Recipes`
+- Key types: `TransformationEngine`, `TransformationRecipe`, `TransformationTable`, `TransformationResult`, `TransformationStep`, `TransformationStepKind`, `TransformationAggregateKind`, `TransformationOptions`, `TransformationTable`, `TransformationPreview`, `TransformationStepCount`, `TransformationException`, `TransformationLimitExceededException`, `LookupJoinKind`, `LookupCardinality`, `FilterIndeterminatePolicy`, `NormalizerKind`, `ConcatenateNullHandling`, `ConditionNodeKind`, `ConditionSpec`, `FieldRename`, `AggregateSpec`, `SortKeySpec`, `PivotColumnSpec`, `LookupIssue`, `FieldLineageEntry`
+- Notes: `TransformationRecipe` is a versioned serializable plan (`SupportedRecipeVersion` `1.0`, `ToJson`, `FromJson`, `ComputeHash`) whose steps select, rename, drop, filter, cast, default, normalize, split, concatenate, union, lookup, distinct, group/aggregate, pivot, unpivot and stable sort; it reuses DataMapper mapping/converters, DataQuality normalizers, RulesEngine typed conditions and in-package decimal aggregate semantics matching Reporting. `TransformationEngine.RunAsync` and `PreviewAsync` enforce `MaxInMemoryRows`, `MaxExpansionRows` and `MaxExpansionPerKey`, spill joins/sort to a cleaned protected local directory, preserve null/missing/empty and decimal/UTC precision, report missing/ambiguous lookups by SHA-256 key hash only in LookupIssues, and return exact `TransformationStepCount` reconciliation and `FieldLineageEntry` lineage; `PreviewAsync` returns leading rows plus full counts. `TransformationPlan.ValidateSchemaCompatibility` checks supplied source and target schema names against the plan and that every mapping resolves to a declared target field.
+
+Install:
+```bash
+dotnet add package AnointedAutomation.ETL.Recipes
+```
+
+Example:
+```csharp
+var engine = new TransformationEngine();
+var recipe = new TransformationRecipe(...);
+var result = await engine.ApplyAsync(recipe, input, ct);
+```
+
+Jesus is King ✝️
 ### AnointedAutomation.DataMapper 1.0.2
 
 

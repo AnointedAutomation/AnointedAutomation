@@ -1011,8 +1011,7 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the output kind: csv or json.</summary>
         public string Kind { get; }
 
-        /// <summary>Gets the columns in order.</summary>
+/// <summary>Gets the columns in order.</summary>
         public IReadOnlyList<string> Columns { get; }
     }
 }
-// Jesus is King ✝️

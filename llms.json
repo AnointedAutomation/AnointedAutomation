@@ -1528,7 +1528,8 @@
         ]
       },
       "keyNamespaces": [
-        "AnointedAutomation.ETL.Cli"
+        "AnointedAutomation.ETL.Cli",
+        "AnointedAutomation.ETL.Recipes"
       ],
       "keyTypes": [
         "MigrationEngine",
@@ -1538,6 +1539,81 @@
         "MigrationJob"
       ],
       "notes": "Local data migration runner with discover, validate, preview, dry-run, apply, status, cancel, resume, verify, export and serve commands."
+    },
+    {
+      "id": "AnointedAutomation.ETL.Recipes",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification, correction/replay and safe incremental runs over synthetic local files.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.ETL.Recipes",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Recipes",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Recipes/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.ETL",
+          "AnointedAutomation.DataMapper",
+          "AnointedAutomation.DataQuality",
+          "AnointedAutomation.Matching",
+          "AnointedAutomation.GraphTheory",
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.RulesEngine"
+        ]
+      },
+      "keyNamespaces": [
+        "TransformationEngine",
+        "TransformationRecipe",
+        "TransformationTable",
+        "TransformationResult",
+        "TransformationStep",
+        "TransformationStepKind",
+        "TransformationAggregateKind",
+        "TransformationOptions",
+        "TransformationTable",
+        "TransformationPreview",
+        "TransformationStepCount",
+        "TransformationException",
+        "TransformationLimitExceededException",
+        "LookupJoinKind",
+        "LookupCardinality",
+        "FilterIndeterminatePolicy",
+        "NormalizerKind",
+        "ConcatenateNullHandling",
+        "ConditionNodeKind",
+        "ConditionSpec",
+        "FieldRename",
+        "AggregateSpec",
+        "SortKeySpec",
+        "PivotColumnSpec",
+        "LookupIssue",
+        "FieldLineageEntry"
+      ],
+      "keyTypes": [
+        "ITransformationEngine",
+        "ITransformationRecipe",
+        "ITransformationTable",
+        "ITransformationResult",
+        "ITransformationStep",
+        "ITransformationStepKind",
+        "IAggregateKind",
+        "ITransformationOptions",
+        "ITransformationTable",
+        "ITransformationPreview",
+        "ITransformationStepCount",
+        "ITransformationException",
+        "ILimitExceededException",
+        "ILookupJoinKind",
+        "ILookupCardinality",
+        "INormalizerKind",
+        "IConditionNodeKind",
+        "IFieldRename",
+        IAggregateSpec,
+        "ISortKeySpec",
+        "IPivotColumnSpec",
+        "ILookupIssue",
+        "IFieldLineageEntry"
+      ],
+      "notes": "Versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes."
     },
     {
       "id": "AnointedAutomation.DataQuality",
