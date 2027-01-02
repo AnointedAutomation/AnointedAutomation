@@ -43,15 +43,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             ConnectionString = connectionString;
-            string effectiveConnectionString = connectionString;
-            bool hasTimeZone = connectionString.IndexOf("Timezone", StringComparison.OrdinalIgnoreCase) >= 0
-                || connectionString.IndexOf("TimeZone", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!hasTimeZone)
-            {
-                effectiveConnectionString = connectionString + ";Timezone=UTC";
-            }
-
-            _dataSource = NpgsqlDataSource.Create(effectiveConnectionString);
+            _dataSource = NpgsqlDataSource.Create(connectionString);
         }
 
         /// <summary>The connection string this helper was built from.</summary>
@@ -370,6 +362,7 @@ namespace AnointedAutomation.Repository.PostgreSql
         {
             NpgsqlCommand command = connection.CreateCommand();
             command.CommandText = sql;
+            command.CommandTimeout = connection.CommandTimeout;
             if (transaction != null)
             {
                 command.Transaction = transaction;
@@ -451,6 +444,26 @@ namespace AnointedAutomation.Repository.PostgreSql
             return value;
         }
 
+        private static object NormalizeJsonbValue(object value)
+        {
+            if (value is byte[] || value is System.Text.Json.JsonDocument || value is System.Text.Json.JsonElement)
+            {
+                return value;
+            }
+
+            string json;
+            if (value is string text)
+            {
+                json = System.Text.Json.JsonSerializer.Serialize(text);
+            }
+            else
+            {
+                json = System.Text.Json.JsonSerializer.Serialize(value);
+            }
+
+            return System.Text.Json.JsonDocument.Parse(json);
+        }
+
         private static string NormalizeParameterName(string name)
         {
             string normalized = name.StartsWith("@", StringComparison.Ordinal) ? name.Substring(1) : name;
@@ -475,6 +488,18 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return normalized;
             }
 
+            object? unsigned = TryNormalizeUnsigned(value, dbType);
+            if (unsigned != null)
+            {
+                return unsigned;
+            }
+
+            object? array = TryNormalizeArray(value, dbType);
+            if (array != null)
+            {
+                return array;
+            }
+
             if (value.GetType().IsEnum)
             {
                 object? converted = Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
@@ -486,9 +511,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return converted;
             }
 
-            if (dbType == NpgsqlDbType.Jsonb && value is not string && value is not byte[] && value is not System.Text.Json.JsonDocument && value is not System.Text.Json.JsonElement)
+            if (dbType == NpgsqlDbType.Jsonb)
             {
-                return System.Text.Json.JsonSerializer.Serialize(value);
+                return NormalizeJsonbValue(value);
             }
 
             return value;
@@ -539,6 +564,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                 cancellationToken.ThrowIfCancellationRequested();
                 await using NpgsqlCommand command = usedConnection.CreateCommand();
                 command.CommandText = sql;
+                command.CommandTimeout = usedConnection.CommandTimeout;
                 if (transaction != null)
                 {
                     command.Transaction = transaction;
@@ -554,15 +580,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                     ordinals = new int[columns.Count];
                     for (int i = 0; i < columns.Count; i++)
                     {
-                        try
-                        {
-                            ordinals[i] = reader.GetOrdinal(columns[i]);
-                        }
-                        catch (IndexOutOfRangeException)
-                        {
-                            AddLog(LogMessage.Warning($"Column '{columns[i]}' was not found in the result set."));
-                            ordinals[i] = -1;
-                        }
+                        ordinals[i] = reader.GetOrdinal(columns[i]);
                     }
                 }
 
@@ -616,6 +634,64 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
         }
 
+        private static object? TryNormalizeArray(object value, NpgsqlDbType dbType)
+        {
+            if (value is not Array array)
+            {
+                return null;
+            }
+
+            int arrayFlag = (int)NpgsqlDbType.Array;
+            if (((int)dbType & arrayFlag) == 0)
+            {
+                return null;
+            }
+
+            if (array.GetType().GetElementType() != typeof(DateTime))
+            {
+                return null;
+            }
+
+            NpgsqlDbType elementDbType = (NpgsqlDbType)((int)dbType - arrayFlag);
+            DateTime[] converted = new DateTime[array.Length];
+            for (int i = 0; i < array.Length; i++)
+            {
+                object? element = array.GetValue(i);
+                if (element is DateTime dateTime)
+                {
+                    object? elementNormalized = NormalizeDateTime(dateTime, elementDbType);
+                    converted[i] = elementNormalized is DateTime normalizedDateTime ? normalizedDateTime : dateTime;
+                }
+                else
+                {
+                    converted[i] = default;
+                }
+            }
+
+            return converted;
+        }
+
+        private static object? TryNormalizeUnsigned(object value, NpgsqlDbType dbType)
+        {
+            Type valueType = value.GetType();
+            if (valueType == typeof(uint) && dbType == NpgsqlDbType.Bigint)
+            {
+                return Convert.ToInt64(value, CultureInfo.InvariantCulture);
+            }
+
+            if (valueType == typeof(ushort) && dbType == NpgsqlDbType.Integer)
+            {
+                return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            }
+
+            if (valueType == typeof(ulong) && dbType == NpgsqlDbType.Numeric)
+            {
+                return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            }
+
+            return null;
+        }
+
         private sealed class PostgreSqlTransaction : IPostgreSqlTransaction
         {
             private readonly NpgsqlConnection _connection;
@@ -643,6 +719,11 @@ namespace AnointedAutomation.Repository.PostgreSql
                 {
                     await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                     _completed = true;
+                }
+                catch (OperationCanceledException)
+                {
+                    _completed = true;
+                    throw;
                 }
                 catch (Exception ex)
                 {

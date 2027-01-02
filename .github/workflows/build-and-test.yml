@@ -53,6 +53,20 @@ jobs:
       run:
         working-directory: dotnet
     needs: build
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: anointedautomation
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d anointedautomation"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries: 10
 
     steps:
       - name: Checkout code
@@ -105,6 +119,16 @@ jobs:
 
       - name: Run Repository.MySql Tests
         run: dotnet test AnointedAutomation.Repository.MySql.Tests/AnointedAutomation.Repository.MySql.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run Repository.PostgreSql Tests
+        env:
+          POSTGRES_CONNECTION_STRING: Host=localhost;Port=5432;Database=anointedautomation;Username=postgres;Password=postgres
+        run: dotnet test AnointedAutomation.Repository.PostgreSql.Tests/AnointedAutomation.Repository.PostgreSql.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run Repository.PostgreSql Tests
+        env:
+          POSTGRES_CONNECTION_STRING: Host=localhost;Port=5432;Database=anointedautomation;Username=postgres;Password=postgres
+        run: dotnet test AnointedAutomation.Repository.PostgreSql.Tests/AnointedAutomation.Repository.PostgreSql.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
       - name: Run Algorithms Tests
         run: dotnet test AnointedAutomation.Algorithms.Tests/AnointedAutomation.Algorithms.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
