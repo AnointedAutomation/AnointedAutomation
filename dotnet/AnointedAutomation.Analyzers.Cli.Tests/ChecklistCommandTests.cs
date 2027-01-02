@@ -254,6 +254,26 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
             finally { File.Delete(path); }
         }
 
+        [Fact]
+        public async Task Checklist_17_CustomAllowlist_Exits0()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "checklist-" + Guid.NewGuid().ToString("N") + ".md");
+            string allow = Path.Combine(Path.GetTempPath(), "allow-" + Guid.NewGuid().ToString("N") + ".txt");
+            string text = All("Met: evidence").Replace("[ ] A2 severe inputs Met: evidence", "[ ] A2 severe inputs N/A: branchless code");
+            await File.WriteAllTextAsync(path, text);
+            await File.WriteAllTextAsync(allow, "branchless code\n");
+            try
+            {
+                RunResult result = await Runner.Run(new FakeProjectLoader(), "--checklist", path, "--checklist-allowlist", allow);
+                Assert.Equal(0, result.ExitCode);
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(allow);
+            }
+        }
+
         private static string All(string mark)
         {
             return "[ ] A1 falsifiable assertions " + mark + "\n"
