@@ -44,37 +44,71 @@ final class SsoConfig
         array $allowedReturnOrigins = [],
         ?callable $isAllowedReturnTo = null,
     ) {
-        foreach (['issuer' => $issuer, 'clientId' => $clientId, 'clientSecret' => $clientSecret, 'redirectUri' => $redirectUri] as $name => $value) {
+        $this->assertRequiredStrings(['issuer' => $issuer, 'clientId' => $clientId, 'clientSecret' => $clientSecret, 'redirectUri' => $redirectUri]);
+        self::assertSecureUrl($issuer, 'issuer', 'config');
+        self::assertSecureUrl($redirectUri, 'redirectUri', 'config');
+        $this->assertAllowedRedirectUris($allowedRedirectUris, $redirectUri);
+        $this->scopes = $this->parseScopes($scope);
+        $this->assertValidCookieName($cookieName);
+        $this->assertValidCookiePath($cookiePath);
+        $this->assertPositiveDurations(['flowTtlSeconds' => $flowTtlSeconds, 'clockSkewSeconds' => $clockSkewSeconds, 'metadataTtlSeconds' => $metadataTtlSeconds]);
+        $this->requireVerifiedEmail = $requireVerifiedEmail ?? in_array('email', $this->scopes, true);
+        $this->returnTo = new ReturnToValidator($allowedReturnOrigins, $isAllowedReturnTo);
+    }
+
+    /** @param array<string, string> $values */
+    private function assertRequiredStrings(array $values): void
+    {
+        foreach ($values as $name => $value) {
             if (trim($value) === '') {
                 throw new AnointedSsoException('config', "{$name} is required");
             }
         }
-        self::assertSecureUrl($issuer, 'issuer', 'config');
-        self::assertSecureUrl($redirectUri, 'redirectUri', 'config');
+    }
+
+    /** @param list<string> $allowedRedirectUris */
+    private function assertAllowedRedirectUris(array $allowedRedirectUris, string $redirectUri): void
+    {
         foreach ($allowedRedirectUris as $uri) {
             self::assertSecureUrl((string) $uri, 'allowedRedirectUris entry', 'config');
         }
         if ($allowedRedirectUris !== [] && !in_array($redirectUri, $allowedRedirectUris, true)) {
             throw new AnointedSsoException('config', 'redirectUri is not in allowedRedirectUris');
         }
+    }
+
+    /** @return list<string> */
+    private function parseScopes(string $scope): array
+    {
         $scopes = array_values(array_filter(explode(' ', $scope), static fn (string $s): bool => $s !== ''));
         if (!in_array('openid', $scopes, true)) {
             throw new AnointedSsoException('config', 'scope must include openid');
         }
-        $this->scopes = $scopes;
+        return $scopes;
+    }
+
+    private function assertValidCookieName(string $cookieName): void
+    {
         if ($cookieName === '' || preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/', $cookieName) !== 1) {
             throw new AnointedSsoException('config', 'cookieName is not a valid cookie name');
         }
+    }
+
+    private function assertValidCookiePath(string $cookiePath): void
+    {
         if ($cookiePath === '' || $cookiePath[0] !== '/') {
             throw new AnointedSsoException('config', 'cookiePath must start with /');
         }
-        foreach (['flowTtlSeconds' => $flowTtlSeconds, 'clockSkewSeconds' => $clockSkewSeconds, 'metadataTtlSeconds' => $metadataTtlSeconds] as $name => $value) {
+    }
+
+    /** @param array<string, int> $values */
+    private function assertPositiveDurations(array $values): void
+    {
+        foreach ($values as $name => $value) {
             if ($value <= 0) {
                 throw new AnointedSsoException('config', "{$name} must be a positive number");
             }
         }
-        $this->requireVerifiedEmail = $requireVerifiedEmail ?? in_array('email', $scopes, true);
-        $this->returnTo = new ReturnToValidator($allowedReturnOrigins, $isAllowedReturnTo);
     }
 
     /**

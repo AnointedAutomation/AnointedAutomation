@@ -17,6 +17,9 @@ use Throwable;
 /**
  * "Sign in with Anointed Automation": a server-side OpenID Connect client (authorization code + PKCE S256,
  * state and nonce). SERVER ONLY: it holds the client secret and does the token exchange.
+ *
+ * @phpstan-type JsonObject array<string, mixed>
+ * @phpstan-type StringMap array<string, string>
  */
 final class Client
 {
@@ -50,7 +53,7 @@ final class Client
         return $this->config;
     }
 
-    /** @return array<string, mixed> */
+    /** @return JsonObject */
     public function discover(bool $force = false): array
     {
         $key = 'anointed_sso.discovery.' . md5($this->config->issuer);
@@ -79,7 +82,7 @@ final class Client
         $this->assertPkceS256Supported($doc);
     }
 
-    /** @param array<string, mixed> $doc */
+    /** @param JsonObject $doc */
     private function assertDiscoveryUrl(array $doc, string $name): void
     {
         if (!isset($doc[$name]) || !is_string($doc[$name])) {
@@ -88,7 +91,7 @@ final class Client
         SsoConfig::assertSecureUrl($doc[$name], $name, 'discovery');
     }
 
-    /** @param array<string, mixed> $doc */
+    /** @param JsonObject $doc */
     private function assertPkceS256Supported(array $doc): void
     {
         $methods = $doc['code_challenge_methods_supported'] ?? null;
@@ -101,7 +104,7 @@ final class Client
      * The issuer's JWKS (cached). A forced refetch (unknown kid) runs at most once per
      * JWKS_REFETCH_COOLDOWN_SECONDS per shared cache; inside the cooldown the cached JWKS is returned.
      *
-     * @return array<string, mixed>
+     * @return JsonObject
      */
     public function getJwks(bool $force = false): array
     {
@@ -200,7 +203,7 @@ final class Client
      * Step 2: finish sign-in. Checks the flow cookie, state, issuer and error, exchanges the code, verifies the
      * ID token (signature, iss, aud, exp, iat, nonce) and returns the verified user.
      *
-     * @param array<string, mixed> $query The callback's query parameters (`$_GET`)
+     * @param JsonObject $query The callback's query parameters (`$_GET`)
      * @param string|null $cookieValue The flow cookie's value
      */
     public function handleCallback(array $query, ?string $cookieValue, ?string $redirectUri = null): SignInResult
@@ -234,7 +237,7 @@ final class Client
     }
 
     /**
-     * @param array<string, mixed> $query
+     * @param JsonObject $query
      * @param string|null $cookieValue
      * @return array{code: string, flow: array{state: string, nonce: string, verifier: string, createdAt: int, returnTo: ?string}}
      */
@@ -313,7 +316,7 @@ final class Client
         ];
     }
 
-    /** @return array<string, mixed>|null */
+    /** @return JsonObject|null */
     private function decodeFlowCookieBody(string $value): ?array
     {
         try {
@@ -325,13 +328,13 @@ final class Client
         }
     }
 
-    /** @param array<string, mixed> $body */
+    /** @param JsonObject $body */
     private function isValidFlowBody(array $body): bool
     {
         return $this->hasRequiredFlowStrings($body) && isset($body['t']) && is_int($body['t']);
     }
 
-    /** @param array<string, mixed> $body */
+    /** @param JsonObject $body */
     private function hasRequiredFlowStrings(array $body): bool
     {
         foreach (['s', 'n', 'v'] as $name) {
@@ -345,7 +348,7 @@ final class Client
     /**
      * Trade a refresh token for new tokens. Store the new refresh token it returns.
      *
-     * @return array{tokens: Tokens, claims: ?array<string, mixed>}
+     * @return array{tokens: Tokens, claims: ?JsonObject}
      */
     public function refresh(string $refreshToken, ?string $expectedSub = null): array
     {
@@ -375,7 +378,7 @@ final class Client
         $this->postForm($doc['revocation_endpoint'], ['token' => $token, 'token_type_hint' => $tokenTypeHint], 'http');
     }
 
-    /** @return array<string, mixed> */
+    /** @return JsonObject */
     public function fetchUserInfo(string $accessToken): array
     {
         $doc = $this->discover();
@@ -447,7 +450,7 @@ final class Client
         );
     }
 
-    /** @param array<string, mixed> $header */
+    /** @param JsonObject $header */
     private function assertLogoutHeader(array $header): void
     {
         if (($header['typ'] ?? null) !== 'logout+jwt') {
@@ -455,7 +458,7 @@ final class Client
         }
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertIssuer(array $claims): void
     {
         if (($claims['iss'] ?? null) !== $this->config->issuer) {
@@ -463,27 +466,19 @@ final class Client
         }
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertLogoutTimes(array $claims, int $maxAgeSeconds): void
     {
         $now = ($this->clock)();
         $skew = $this->config->clockSkewSeconds;
-        $iat = $claims['iat'] ?? null;
-        if (!is_int($iat)) {
-            throw new \UnexpectedValueException('iat is missing');
-        }
-        if ($iat - $skew > $now) {
-            throw new \UnexpectedValueException('token was issued in the future');
-        }
+        $iat = $this->requireIssuedAt($claims, $now, $skew);
         if ($now - $iat > $maxAgeSeconds + $skew) {
             throw new \UnexpectedValueException('token is too old');
         }
-        if (isset($claims['exp']) && (!is_int($claims['exp']) || $now > $claims['exp'] + $skew)) {
-            throw new \UnexpectedValueException('token is expired');
-        }
+        $this->assertExpiryIfPresent($claims, $now, $skew);
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertLogoutEvent(array $claims): void
     {
         $events = $claims['events'] ?? null;
@@ -499,7 +494,7 @@ final class Client
         }
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertLogoutSubject(array $claims): void
     {
         $sub = self::stringOrNull($claims['sub'] ?? null);
@@ -524,7 +519,7 @@ final class Client
     }
 
     /**
-     * @return array<string, mixed>
+     * @return JsonObject
      */
     private function validateIdToken(string $idToken, ?string $nonce): array
     {
@@ -547,18 +542,20 @@ final class Client
         return $claims;
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertIdTokenTimes(array $claims): void
     {
         $now = ($this->clock)();
         $skew = $this->config->clockSkewSeconds;
-        $exp = $claims['exp'] ?? null;
-        if (!is_int($exp)) {
-            throw new \UnexpectedValueException('exp is missing');
-        }
-        if ($now > $exp + $skew) {
-            throw new \UnexpectedValueException('token is expired');
-        }
+        $this->requireExpiry($claims, $now, $skew);
+        $this->requireIssuedAt($claims, $now, $skew);
+    }
+
+    /**
+     * @param JsonObject $claims
+     */
+    private function requireIssuedAt(array $claims, int $now, int $skew): int
+    {
         $iat = $claims['iat'] ?? null;
         if (!is_int($iat)) {
             throw new \UnexpectedValueException('iat is missing');
@@ -566,9 +563,38 @@ final class Client
         if ($iat - $skew > $now) {
             throw new \UnexpectedValueException('token was issued in the future');
         }
+        return $iat;
     }
 
-    /** @param array<string, mixed> $claims */
+    /**
+     * @param JsonObject $claims
+     */
+    private function requireExpiry(array $claims, int $now, int $skew): void
+    {
+        $exp = $claims['exp'] ?? null;
+        if (!is_int($exp)) {
+            throw new \UnexpectedValueException('exp is missing');
+        }
+        if ($now > $exp + $skew) {
+            throw new \UnexpectedValueException('token is expired');
+        }
+    }
+
+    /**
+     * @param JsonObject $claims
+     */
+    private function assertExpiryIfPresent(array $claims, int $now, int $skew): void
+    {
+        if (!isset($claims['exp'])) {
+            return;
+        }
+        $exp = $claims['exp'];
+        if (!is_int($exp) || $now > $exp + $skew) {
+            throw new \UnexpectedValueException('token is expired');
+        }
+    }
+
+    /** @param JsonObject $claims */
     private function assertNonce(array $claims, ?string $nonce): void
     {
         if ($nonce !== null && !Base64Url::equals($claims['nonce'] ?? null, $nonce)) {
@@ -576,7 +602,7 @@ final class Client
         }
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertSubject(array $claims): void
     {
         if (!isset($claims['sub']) || !is_string($claims['sub']) || $claims['sub'] === '') {
@@ -584,7 +610,7 @@ final class Client
         }
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function assertAudience(array $claims): void
     {
         $aud = $claims['aud'] ?? null;
@@ -603,7 +629,7 @@ final class Client
     /**
      * Verify an RS256 JWS against the cached JWKS, refreshing the JWKS once when the kid is unknown.
      *
-     * @return array{0: array<string, mixed>, 1: array<string, mixed>} header and payload
+     * @return array{0: JsonObject, 1: JsonObject} header and payload
      */
     private function verifyWithJwks(string $token): array
     {
@@ -649,8 +675,8 @@ final class Client
     }
 
     /**
-     * @param array<string, mixed> $jwks
-     * @return list<array<string, mixed>>
+     * @param JsonObject $jwks
+     * @return list<JsonObject>
      */
     private function rsaKeys(array $jwks): array
     {
@@ -665,8 +691,8 @@ final class Client
     }
 
     /**
-     * @param array<string, mixed> $jwks
-     * @param array<string, mixed> $header
+     * @param JsonObject $jwks
+     * @param JsonObject $header
      */
     private function hasKey(array $jwks, array $header): bool
     {
@@ -682,7 +708,7 @@ final class Client
         return count($keys) === 1;
     }
 
-    /** @param array<string, mixed> $claims */
+    /** @param JsonObject $claims */
     private function userFromClaims(array $claims): User
     {
         $email = null;
@@ -705,7 +731,7 @@ final class Client
         );
     }
 
-    /** @param array<string, mixed> $raw */
+    /** @param JsonObject $raw */
     private function tokens(array $raw): Tokens
     {
         return new Tokens(
@@ -724,8 +750,8 @@ final class Client
     }
 
     /**
-     * @param array<string, string> $fields
-     * @return array<string, mixed>|null
+     * @param StringMap $fields
+     * @return JsonObject|null
      */
     private function postForm(string $url, array $fields, string $failCode): ?array
     {
@@ -735,28 +761,63 @@ final class Client
     }
 
     /**
-     * @param array<string, string> $headers
-     * @return array<string, mixed>|null
+     * @param StringMap $headers
+     * @return JsonObject|null
      */
     private function requestJson(string $method, string $url, array $headers, ?string $body, string $failCode): ?array
     {
+        $response = $this->sendHttpRequest($method, $url, $headers, $body, $failCode);
+        $data = $this->decodeJsonBody((string) $response->getBody());
+        $status = $response->getStatusCode();
+        if ($status < 200 || $status >= 300) {
+            $this->throwHttpFailure($url, $status, $data, $failCode);
+        }
+        return $data;
+    }
+
+    /**
+     * @param StringMap $headers
+     */
+    private function sendHttpRequest(string $method, string $url, array $headers, ?string $body, string $failCode): \Psr\Http\Message\ResponseInterface
+    {
         try {
-            $response = $this->http->sendRequest(new Request($method, $url, $headers, $body));
+            return $this->http->sendRequest(new Request($method, $url, $headers, $body));
         } catch (ClientExceptionInterface $e) {
             $this->logger->error("The request to {$url} failed, so the call stops with {$failCode}.", ['exception' => $e]);
             throw new AnointedSsoException($failCode, "{$url} request failed: " . $e->getMessage(), null, null, $e);
         }
-        $text = (string) $response->getBody();
-        $data = null;
-        if ($text !== '') {
-            $decoded = json_decode($text, true);
-            $data = is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @return JsonObject|null
+     */
+    private function decodeJsonBody(string $text): ?array
+    {
+        if ($text === '') {
+            return null;
         }
-        $status = $response->getStatusCode();
-        if ($status < 200 || $status >= 300) {
-            $oauthError = is_array($data) && isset($data['error']) && is_string($data['error']) ? $data['error'] : null;
-            throw new AnointedSsoException($failCode, "{$url} -> {$status}" . ($oauthError === null ? '' : " {$oauthError}"), $status, $oauthError);
+        $decoded = json_decode($text, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @param JsonObject|null $data
+     */
+    private function throwHttpFailure(string $url, int $status, ?array $data, string $failCode): never
+    {
+        $oauthError = $this->oauthError($data);
+        $message = "{$url} -> {$status}" . ($oauthError === null ? '' : " {$oauthError}");
+        throw new AnointedSsoException($failCode, $message, $status, $oauthError);
+    }
+
+    /**
+     * @param JsonObject|null $data
+     */
+    private function oauthError(?array $data): ?string
+    {
+        if ($data === null || !isset($data['error']) || !is_string($data['error'])) {
+            return null;
         }
-        return $data;
+        return $data['error'];
     }
 }
