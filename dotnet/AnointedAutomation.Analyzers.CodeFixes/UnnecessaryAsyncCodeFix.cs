@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Collections.Immutable;
+using System.Linq;
 using System.Composition;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,9 +42,9 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             SyntaxNode? root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
             if (root == null) { return; }
 
-            foreach (var diagnostic in context.Diagnostics)
+            foreach (Diagnostic diagnostic in context.Diagnostics)
             {
-                var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+                SyntaxNode? node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
                 if (node is MethodDeclarationSyntax method)
                 {
                     context.RegisterCodeFix(
@@ -65,9 +67,9 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             // Remove async keyword and adjust return type if needed
-            var modifiers = method.Modifiers;
-            var newModifiers = modifiers.Where(m => m.Kind() != SyntaxKind.AsyncKeyword);
-            var newRoot = root.ReplaceNode(method, method.WithModifiers(SyntaxList.Create(newModifiers)));
+            SyntaxTokenList originalModifiers = method.Modifiers;
+            SyntaxTokenList newModifiers = new SyntaxTokenList(originalModifiers.Where(static f => !f.IsKind(SyntaxKind.AsyncKeyword)));
+            SyntaxNode newRoot = root.ReplaceNode(method, method.WithModifiers(newModifiers));
 
             return document.WithSyntaxRoot(newRoot);
         }

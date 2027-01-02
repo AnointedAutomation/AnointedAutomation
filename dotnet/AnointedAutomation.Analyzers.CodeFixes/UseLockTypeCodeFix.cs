@@ -1,9 +1,11 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+using System.Collections.Immutable;
 using System.Composition;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -44,10 +46,10 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 return;
             }
 
-            foreach (var diagnostic in context.Diagnostics)
+            foreach (Diagnostic diagnostic in context.Diagnostics)
             {
-                var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-                if (node is ObjectCreationExpressionSyntax creation && creation.Type is PredefinedTypeSyntax pt && pt.Keyword.ValueText == "object")
+                SyntaxNode? node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+                if (node is ObjectCreationExpressionSyntax creation && creation.Type is PredefinedTypeSyntax pt && string.Equals(pt.Keyword.ValueText, "object", StringComparison.Ordinal))
                 {
                     context.RegisterCodeFix(
                         CodeAction.Create(
@@ -68,7 +70,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 return document;
             }
 
-            var fixedRoot = root.ReplaceNode(creation, creation.WithType(SyntaxFactory.PredefinedType(SyntaxFactory.IdentifierName("Lock"))));
+            SyntaxNode fixedRoot = root.ReplaceNode(creation, creation.WithType(SyntaxFactory.PredefinedType(SyntaxFactory.Identifier("Lock"))));
             return document.WithSyntaxRoot(fixedRoot);
         }
     }
