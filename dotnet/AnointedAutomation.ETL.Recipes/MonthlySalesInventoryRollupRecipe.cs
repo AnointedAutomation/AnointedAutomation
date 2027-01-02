@@ -22,6 +22,10 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private readonly RecipeSpec _spec;
 
+        /// <summary>
+        /// Creates a monthly sales/inventory rollup recipe.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
         public MonthlySalesInventoryRollupRecipe(RecipeSpec spec)
         {
             _spec = spec;

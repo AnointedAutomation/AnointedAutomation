@@ -54,11 +54,14 @@ namespace AnointedAutomation.ETL.Recipes
             CancellationToken = cancellationToken;
         }
 
-        /// <summary>Gets the recipe spec.</summary>
-        public RecipeSpec Spec { get; }
+        /// <summary>Gets the caller cancellation token.</summary>
+        public CancellationToken CancellationToken { get; }
 
         /// <summary>Gets the input tables keyed by input id.</summary>
         public IReadOnlyDictionary<string, Table> Inputs { get; }
+
+        /// <summary>Gets whether a watermark was supplied.</summary>
+        public bool IsIncremental { get; }
 
         /// <summary>Gets the resolved parameters.</summary>
         public RecipeParameters Parameters { get; }
@@ -66,11 +69,8 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the incremental watermark, or null for a full run.</summary>
         public string? SinceUtc { get; }
 
-        /// <summary>Gets whether a watermark was supplied.</summary>
-        public bool IsIncremental { get; }
-
-        /// <summary>Gets the caller cancellation token.</summary>
-        public CancellationToken CancellationToken { get; }
+        /// <summary>Gets the recipe spec.</summary>
+        public RecipeSpec Spec { get; }
 
         /// <summary>
         /// Gets an input table by id.
@@ -120,11 +120,11 @@ namespace AnointedAutomation.ETL.Recipes
             Watermark = watermark;
         }
 
-        /// <summary>Gets the output rows keyed by output id.</summary>
-        public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> Outputs { get; }
-
         /// <summary>Gets the exact outcome counts keyed by stable code.</summary>
         public IReadOnlyDictionary<string, long> Counts { get; }
+
+        /// <summary>Gets the output rows keyed by output id.</summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> Outputs { get; }
 
         /// <summary>Gets the optional watermark for the next incremental run.</summary>
         public string? Watermark { get; }

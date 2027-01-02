@@ -146,55 +146,29 @@ namespace AnointedAutomation.ETL.Recipes
             IncrementalStatePath = incrementalStatePath;
         }
 
-        /// <summary>Gets the recipe id.</summary>
-        public string RecipeId { get; }
-
-        /// <summary>Gets the optional recipe version.</summary>
-        public string? RecipeVersion { get; }
-
-        /// <summary>Gets the input path overrides, or an empty dictionary.</summary>
-        public IReadOnlyDictionary<string, string> InputPaths { get; }
-
-        /// <summary>Gets the output path overrides, or an empty dictionary.</summary>
-        public IReadOnlyDictionary<string, string> OutputPaths { get; }
-
-        /// <summary>Gets the optional output directory.</summary>
-        public string? OutputDirectory { get; }
-
-        /// <summary>Gets the parameter overrides, or an empty dictionary.</summary>
-        public IReadOnlyDictionary<string, string> Parameters { get; }
-
         /// <summary>Gets whether the run should use the incremental watermark.</summary>
         public bool Incremental { get; }
 
         /// <summary>Gets the incremental state file path, or null.</summary>
         public string? IncrementalStatePath { get; }
 
-        private static Dictionary<string, string> CopyPaths(IReadOnlyDictionary<string, string>? paths, string parameterName)
-        {
-            Dictionary<string, string> copy = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (paths == null)
-            {
-                return copy;
-            }
+        /// <summary>Gets the input path overrides, or an empty dictionary.</summary>
+        public IReadOnlyDictionary<string, string> InputPaths { get; }
 
-            foreach (KeyValuePair<string, string> entry in paths)
-            {
-                if (string.IsNullOrWhiteSpace(entry.Key))
-                {
-                    throw new ArgumentException("A path key must not be empty.", parameterName);
-                }
+        /// <summary>Gets the optional output directory.</summary>
+        public string? OutputDirectory { get; }
 
-                if (string.IsNullOrWhiteSpace(entry.Value))
-                {
-                    throw new ArgumentException("The path for '" + entry.Key + "' must not be empty.", parameterName);
-                }
+        /// <summary>Gets the output path overrides, or an empty dictionary.</summary>
+        public IReadOnlyDictionary<string, string> OutputPaths { get; }
 
-                copy[entry.Key] = entry.Value;
-            }
+        /// <summary>Gets the parameter overrides, or an empty dictionary.</summary>
+        public IReadOnlyDictionary<string, string> Parameters { get; }
 
-            return copy;
-        }
+        /// <summary>Gets the recipe id.</summary>
+        public string RecipeId { get; }
+
+        /// <summary>Gets the optional recipe version.</summary>
+        public string? RecipeVersion { get; }
 
         private static Dictionary<string, string> CopyParameters(IReadOnlyDictionary<string, string>? parameters)
         {
@@ -214,6 +188,32 @@ namespace AnointedAutomation.ETL.Recipes
                 if (entry.Value == null)
                 {
                     throw new ArgumentException("The value for parameter '" + entry.Key + "' must not be null.", nameof(parameters));
+                }
+
+                copy[entry.Key] = entry.Value;
+            }
+
+            return copy;
+        }
+
+        private static Dictionary<string, string> CopyPaths(IReadOnlyDictionary<string, string>? paths, string parameterName)
+        {
+            Dictionary<string, string> copy = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (paths == null)
+            {
+                return copy;
+            }
+
+            foreach (KeyValuePair<string, string> entry in paths)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key))
+                {
+                    throw new ArgumentException("A path key must not be empty.", parameterName);
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.Value))
+                {
+                    throw new ArgumentException("The path for '" + entry.Key + "' must not be empty.", parameterName);
                 }
 
                 copy[entry.Key] = entry.Value;

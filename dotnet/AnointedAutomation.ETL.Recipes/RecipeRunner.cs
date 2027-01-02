@@ -57,20 +57,20 @@ namespace AnointedAutomation.ETL.Recipes
             VerificationIssues = verificationIssues;
         }
 
-        /// <summary>Gets the result.</summary>
-        public RecipeResult Result { get; }
+        /// <summary>Gets the run manifest.</summary>
+        public RecipeManifest Manifest => Result.CreateManifest();
 
         /// <summary>Gets the execution mode.</summary>
         public RecipeMode Mode { get; }
 
-        /// <summary>Gets whether the written outputs verified against the manifest.</summary>
-        public bool Verified { get; }
+        /// <summary>Gets the result.</summary>
+        public RecipeResult Result { get; }
 
         /// <summary>Gets the verification issues; empty when verified.</summary>
         public IReadOnlyList<string> VerificationIssues { get; }
 
-        /// <summary>Gets the run manifest.</summary>
-        public RecipeManifest Manifest => Result.CreateManifest();
+        /// <summary>Gets whether the written outputs verified against the manifest.</summary>
+        public bool Verified { get; }
     }
 
     /// <summary>
@@ -456,11 +456,11 @@ namespace AnointedAutomation.ETL.Recipes
                 Paths = paths;
             }
 
-            public Dictionary<string, Table> Tables { get; }
-
             public Dictionary<string, string> Fingerprints { get; }
 
             public Dictionary<string, string> Paths { get; }
+
+            public Dictionary<string, Table> Tables { get; }
         }
     }
 }

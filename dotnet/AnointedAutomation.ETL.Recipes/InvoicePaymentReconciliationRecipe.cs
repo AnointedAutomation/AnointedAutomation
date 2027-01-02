@@ -22,6 +22,10 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private readonly RecipeSpec _spec;
 
+        /// <summary>
+        /// Creates an invoice/payment reconciliation recipe.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
         public InvoicePaymentReconciliationRecipe(RecipeSpec spec)
         {
             _spec = spec;

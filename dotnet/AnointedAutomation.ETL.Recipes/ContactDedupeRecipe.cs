@@ -22,6 +22,10 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private readonly RecipeSpec _spec;
 
+        /// <summary>
+        /// Creates a contact deduplication recipe.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
         public ContactDedupeRecipe(RecipeSpec spec)
         {
             _spec = spec;
