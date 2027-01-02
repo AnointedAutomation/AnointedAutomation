@@ -8,13 +8,14 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Logging;
+using AnointedAutomation.Scheduling;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Hosting;
 
 namespace AnointedAutomation.ETL.Cli
 {
     /// <summary>The CLI entry logic, testable with injected writers.</summary>
-    public static class MigrationCli
+    public static partial class MigrationCli
     {
         private const string ApproveOption = "--approve";
 
@@ -435,6 +436,21 @@ namespace AnointedAutomation.ETL.Cli
                 return await ServeAsync(args, stdin, stdout, ct).ConfigureAwait(false);
             }
 
+            if (string.Equals(command, "schedule", StringComparison.Ordinal))
+            {
+                return Schedule(args, stdout);
+            }
+
+            if (string.Equals(command, "pause", StringComparison.Ordinal))
+            {
+                return Pause(args, stdout);
+            }
+
+            if (string.Equals(command, "revoke", StringComparison.Ordinal))
+            {
+                return Revoke(args, stdout);
+            }
+
             int? sync = RunSyncCommand(command, args, stdout);
             if (sync.HasValue)
             {
@@ -577,7 +593,10 @@ namespace AnointedAutomation.ETL.Cli
             await writer.WriteLineAsync("  preview --plan <path>").ConfigureAwait(false);
             await writer.WriteLineAsync("  dry-run --plan <path>").ConfigureAwait(false);
             await writer.WriteLineAsync("  apply --plan <path> --approve <digest> [--run-id <id>] [--store <dir>]").ConfigureAwait(false);
+            await writer.WriteLineAsync("  schedule --plan <path> [--schedule-id <id>] [--time-zone <id>] [--frequency Daily|Weekly|Monthly] [--interval <n>] [--anchor <datetime>] [--max-records <n>] [--max-bytes <n>] [--run-quota <n>] [--timeout-seconds <n>] [--retention-days <n>] [--approve <digest>] [--store <dir>]").ConfigureAwait(false);
             await writer.WriteLineAsync("  status --run-id <id> [--store <dir>]").ConfigureAwait(false);
+            await writer.WriteLineAsync("  pause --run-id <id> [--store <dir>]").ConfigureAwait(false);
+            await writer.WriteLineAsync("  revoke --schedule-id <id> [--store <dir>]").ConfigureAwait(false);
             await writer.WriteLineAsync("  cancel --run-id <id> [--store <dir>]").ConfigureAwait(false);
             await writer.WriteLineAsync("  resume --run-id <id> --plan <path> --approve <digest> [--store <dir>]").ConfigureAwait(false);
             await writer.WriteLineAsync("  reconcile --run-id <id> --plan <path> [--store <dir>]").ConfigureAwait(false);
