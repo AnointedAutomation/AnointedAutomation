@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Derived from Meziantou.Analyzer MA0158, src/Meziantou.Analyzer/Rules/UseSystemThreadingLockInsteadOfObjectAnalyzer.cs, Copyright (c) Meziantou, licensed under MIT. Modified by Anointed Automation: ported as AA0033.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;

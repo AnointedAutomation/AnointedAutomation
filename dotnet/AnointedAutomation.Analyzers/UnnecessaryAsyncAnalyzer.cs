@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Derived from AsyncFixer AsyncFixer01, src/AsyncFixer/UnnecessaryAsync/UnnecessaryAsyncAnalyzer.cs, Copyright (c) AsyncFixer authors, licensed under Apache-2.0. Modified by Anointed Automation: ported as AA0034.
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;

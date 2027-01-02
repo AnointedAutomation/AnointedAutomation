@@ -7,81 +7,6 @@ using System.Text.Json.Serialization;
 
 namespace AnointedAutomation.ETL
 {
-    /// <summary>A regex format rule applied to one field of the health source.</summary>
-    public sealed class DataHealthFormatRule
-    {
-        /// <summary>Gets or sets the field to check.</summary>
-        [JsonPropertyOrder(1)]
-        public string Field { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the regular expression the value must match.</summary>
-        [JsonPropertyOrder(2)]
-        public string Pattern { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the stable rule id reported for a mismatch.</summary>
-        [JsonPropertyOrder(0)]
-        public string RuleId { get; set; } = string.Empty;
-    }
-
-    /// <summary>One field and weight used to score probable duplicates through Matching.</summary>
-    public sealed class DataHealthMatchField
-    {
-        /// <summary>Gets or sets the field to compare.</summary>
-        [JsonPropertyOrder(0)]
-        public string Field { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the field weight greater than zero.</summary>
-        [JsonPropertyOrder(1)]
-        public double Weight { get; set; }
-    }
-
-    /// <summary>One reference rule: values of <see cref="FromField"/> must exist in a key field of another object.</summary>
-    public sealed class DataHealthReferenceRule
-    {
-        /// <summary>Gets or sets the referencing field on the health source.</summary>
-        [JsonPropertyOrder(0)]
-        public string FromField { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the referenced object name; the recipe object name means the same source.</summary>
-        [JsonPropertyOrder(1)]
-        public string ToObject { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the referenced key field.</summary>
-        [JsonPropertyOrder(2)]
-        public string ToField { get; set; } = string.Empty;
-    }
-
-    /// <summary>An inclusive date range rule; values outside it are date outliers.</summary>
-    public sealed class DataHealthDateRangeRule
-    {
-        /// <summary>Gets or sets the date field.</summary>
-        [JsonPropertyOrder(0)]
-        public string Field { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the inclusive minimum date, or null for no lower bound.</summary>
-        [JsonPropertyOrder(1)]
-        public DateTimeOffset? Min { get; set; }
-
-        /// <summary>Gets or sets the inclusive maximum date, or null for no upper bound.</summary>
-        [JsonPropertyOrder(2)]
-        public DateTimeOffset? Max { get; set; }
-    }
-
-    /// <summary>An inclusive amount range rule; values outside it are amount outliers.</summary>
-    public sealed class DataHealthAmountRangeRule
-    {
-        /// <summary>Gets or sets the amount field.</summary>
-        [JsonPropertyOrder(0)]
-        public string Field { get; set; } = string.Empty;
-
-        /// <summary>Gets or sets the inclusive minimum amount, or null for no lower bound.</summary>
-        [JsonPropertyOrder(1)]
-        public decimal? Min { get; set; }
-
-        /// <summary>Gets or sets the inclusive maximum amount, or null for no upper bound.</summary>
-        [JsonPropertyOrder(2)]
-        public decimal? Max { get; set; }
-    }
 
     /// <summary>A versioned, serializable, read-only data health plan. It has no target and declares no writes.</summary>
     public sealed class DataHealthRecipe
@@ -383,16 +308,6 @@ namespace AnointedAutomation.ETL
             {
                 throw new DataHealthException(Prefix + "" + owner + " must not be empty.");
             }
-        }
-    }
-
-    /// <summary>Raised when a data health recipe or report run is invalid.</summary>
-    public sealed class DataHealthException : Exception
-    {
-        /// <summary>Creates an exception.</summary>
-        /// <param name="message">Clear message that never contains raw personal values.</param>
-        public DataHealthException(string message) : base(message)
-        {
         }
     }
 }

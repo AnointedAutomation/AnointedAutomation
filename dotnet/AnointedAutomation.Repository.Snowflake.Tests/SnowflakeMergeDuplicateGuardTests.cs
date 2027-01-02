@@ -6,26 +6,6 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.Snowflake.Tests;
 
-public class SnowflakeIdentifierTests
-{
-    [Fact]
-    public void Qualified_JoinsQuotedParts()
-    {
-        Assert.Equal("\"DB\".\"SCH\".\"TBL\"", SnowflakeIdentifier.Qualified("DB", "SCH", "TBL"));
-    }
-
-    [Fact]
-    public void Quote_RejectsEmbeddedQuote()
-    {
-        Assert.Throws<ArgumentException>(() => SnowflakeIdentifier.Quote("a\"b"));
-    }
-
-    [Fact]
-    public void Quote_WrapsInDoubleQuotes()
-    {
-        Assert.Equal("\"FOO\"", SnowflakeIdentifier.Quote("FOO"));
-    }
-}
 
 public class SnowflakeMergeDuplicateGuardTests
 {
@@ -86,4 +66,3 @@ public class SnowflakeMergeDuplicateGuardTests
     }
 }
 
-// Jesus is King ✝️

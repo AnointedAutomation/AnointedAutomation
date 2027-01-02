@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Derived from Meziantou.Analyzer MA0048, src/Meziantou.Analyzer/Rules/FileNameMustMatchTypeNameAnalyzer.cs, Copyright (c) Meziantou, licensed under MIT. Modified by Anointed Automation: ported as AA0032.
 using System;
 using System.IO;
 using System.Linq;

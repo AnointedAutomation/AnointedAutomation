@@ -21,7 +21,7 @@ namespace AnointedAutomation.ETL
     /// callers within one process, but cross-process single-writer is a deployment concern.</remarks>
     public sealed class JsonFileCheckpointStore : ICheckpointStore
     {
-        private readonly object gate = new object();
+        private readonly System.Threading.Lock gate = new();
         private readonly string rootPath;
 
         /// <summary>Creates a file-based checkpoint store.</summary>

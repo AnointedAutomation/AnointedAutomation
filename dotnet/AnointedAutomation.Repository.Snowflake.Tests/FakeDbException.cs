@@ -4,6 +4,7 @@ using System.Data.Common;
 
 namespace AnointedAutomation.Repository.Snowflake.Tests;
 
+
 internal sealed class FakeDbException : DbException
 {
     public FakeDbException(string message, string? sqlState)
@@ -15,18 +16,3 @@ internal sealed class FakeDbException : DbException
     public override string? SqlState { get; }
 }
 
-internal sealed class Row
-{
-    public Row(int id, string name)
-    {
-        Id = id;
-        Name = name;
-    }
-
-    public int Id { get; }
-
-    public string Name { get; }
-}
-
-
-// Jesus is King ✝️
