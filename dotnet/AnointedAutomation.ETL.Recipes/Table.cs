@@ -5,8 +5,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using AnointedAutomation.DataMapper;
+using AnointedAutomation.ETL;
 using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Recipes
@@ -190,16 +194,32 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentNullException(nameof(text));
             }
 
-            List<List<string>> records = ParseRecords(text);
+            string source = text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text;
+            if (source.Length == 0)
+            {
+                throw new ArgumentException("The CSV is empty; a header row is required.", nameof(text));
+            }
+
+            IReadOnlyList<CsvRecord> records;
+            try
+            {
+                records = CsvRecordReader.ReadAll(new StringReader(source), new CsvOptions { StrictRowWidth = false });
+            }
+            catch (CsvException exception)
+            {
+                throw new ArgumentException("The CSV is malformed: " + exception.Message, nameof(text), exception);
+            }
+
             if (records.Count == 0)
             {
                 throw new ArgumentException("The CSV is empty; a header row is required.", nameof(text));
             }
 
-            List<string> headers = records[0];
+            List<List<string>> parsed = records.Select(record => record.Cells.ToList()).ToList();
+            List<string> headers = parsed[0];
             Dictionary<string, string> mapping = CopyMapping(columns);
             List<string> ordered = BuildCsvHeaders(headers, mapping);
-            List<IReadOnlyDictionary<string, string?>> rows = BuildCsvRows(records, headers, mapping);
+            List<IReadOnlyDictionary<string, string?>> rows = BuildCsvRows(parsed, headers, mapping);
             return new Table(ordered, rows, headers);
         }
 
@@ -237,13 +257,14 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 Dictionary<string, string> mapping = CopyMapping(columns);
-                List<string> canonical = mapping.Keys.ToList();
-                canonical.Sort(StringComparer.Ordinal);
                 List<string> properties = ReadJsonProperties(root);
-                ValidateJsonColumns(canonical, mapping, properties);
-                List<string> ordered = new List<string>(properties.Distinct(StringComparer.Ordinal));
-                List<IReadOnlyDictionary<string, string?>> rows = ReadJsonRows(root);
-                return new Table(ordered, rows, properties);
+                ValidateJsonColumns(mapping.Keys.ToList(), mapping, properties);
+                if (mapping.Count == 0)
+                {
+                    return ParseUnmappedJson(root, properties);
+                }
+
+                return ParseMappedJson(root, properties, mapping);
             }
         }
 
@@ -272,20 +293,29 @@ namespace AnointedAutomation.ETL.Recipes
         /// <returns>The CSV text.</returns>
         public string ToCsv()
         {
-            StringBuilder builder = new StringBuilder();
-            WriteRecord(builder, columns);
+            List<CsvRecord> records = new List<CsvRecord> { new CsvRecord(1, 1, columns) };
             for (int index = 0; index < rows.Count; index++)
             {
-                List<string?> values = new List<string?>(columns.Count);
+                List<string> values = new List<string>(columns.Count);
                 for (int columnIndex = 0; columnIndex < columns.Count; columnIndex++)
                 {
-                    values.Add(Get(rows[index], columns[columnIndex]));
+                    string? value = Get(rows[index], columns[columnIndex]);
+                if (value == null)
+                {
+                    values.Add(string.Empty);
+                }
+                else
+                {
+                    values.Add(value);
+                }
                 }
 
-                WriteRecord(builder, values);
+                records.Add(new CsvRecord(index + 2, index + 1, values));
             }
 
-            return builder.ToString();
+            using StringWriter writer = new StringWriter();
+            CsvRecordWriter.Write(writer, records, new CsvOptions { LineEnding = "\n" });
+            return writer.ToString();
         }
 
         /// <summary>
@@ -322,82 +352,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return Encoding.UTF8.GetString(stream.ToArray());
-        }
-
-        private static int AppendQuotedCharacter(string source, int index, StringBuilder field, ref bool inQuotes)
-        {
-            char current = source[index];
-            if (current != '"')
-            {
-                field.Append(current);
-                return index + 1;
-            }
-
-            if (index + 1 < source.Length && source[index + 1] == '"')
-            {
-                field.Append('"');
-                return index + 2;
-            }
-
-            inQuotes = false;
-            return index + 1;
-        }
-
-        private static int AppendRecord(
-            List<List<string>> records,
-            List<string> record,
-            StringBuilder field,
-            ref bool fieldWasQuoted,
-            string source,
-            int index)
-        {
-            if (source[index] == '\r' && index + 1 < source.Length && source[index + 1] == '\n')
-            {
-                index++;
-            }
-
-            record.Add(field.ToString());
-            field.Clear();
-            fieldWasQuoted = false;
-            records.Add(record);
-            return index + 1;
-        }
-
-        private static int AppendUnquotedCharacter(
-            string source,
-            int index,
-            StringBuilder field,
-            List<string> record,
-            List<List<string>> records,
-            ref bool inQuotes,
-            ref bool fieldWasQuoted,
-            out bool recordCompleted)
-        {
-            recordCompleted = false;
-            char current = source[index];
-            if (current == '"')
-            {
-                inQuotes = true;
-                fieldWasQuoted = true;
-                return index + 1;
-            }
-
-            if (current == ',')
-            {
-                record.Add(field.ToString());
-                field.Clear();
-                fieldWasQuoted = false;
-                return index + 1;
-            }
-
-            if (current == '\r' || current == '\n')
-            {
-                recordCompleted = true;
-                return AppendRecord(records, record, field, ref fieldWasQuoted, source, index);
-            }
-
-            field.Append(current);
-            return index + 1;
         }
 
         private static List<string> BuildCsvHeaders(List<string> headers, Dictionary<string, string> mapping)
@@ -450,6 +404,22 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return rows;
+        }
+
+        private static List<string> BuildJsonColumns(List<string> properties, Dictionary<string, string> mapping)
+        {
+            return new List<string>(properties.Distinct(StringComparer.Ordinal).Select(property => ResolveCanonical(property, mapping)));
+        }
+
+        private static DataMap BuildJsonDataMap(List<string> properties, Dictionary<string, string> mapping)
+        {
+            Dictionary<string, string> effectiveMapping = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string property in properties)
+            {
+                effectiveMapping[property] = ResolveCanonical(property, mapping);
+            }
+
+            return DataMap.Create(effectiveMapping.Select(entry => FieldMapping.Create(entry.Key, entry.Value).Required()).ToList());
         }
 
         private static bool Contains(List<string> values, string value)
@@ -533,50 +503,78 @@ namespace AnointedAutomation.ETL.Recipes
             return new ReadOnlyDictionary<string, string?>(values);
         }
 
-        private static List<List<string>> ParseRecords(string text)
+        private static List<IReadOnlyDictionary<string, string?>> MapJsonRows(
+            IReadOnlyList<MapResult> results,
+            JsonElement root,
+            Dictionary<string, string> mapping)
         {
-            string source = text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text;
-            List<List<string>> records = new List<List<string>>();
-            List<string> record = new List<string>();
-            StringBuilder field = new StringBuilder();
-            bool inQuotes = false;
-            bool fieldWasQuoted = false;
-            int index = 0;
-            while (index < source.Length)
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(results.Count);
+            for (int index = 0; index < results.Count; index++)
             {
-                if (inQuotes)
+                MapResult result = results[index];
+                if (!result.Success || result.Target == null)
                 {
-                    index = AppendQuotedCharacter(source, index, field, ref inQuotes);
-                    continue;
+                    string detail = result.Errors.Count == 0
+                        ? "mapping failed."
+                        : string.Join("; ", result.Errors.Select(error => error.Message));
+                    throw new ArgumentException("The JSON row " + index + " cannot be mapped: " + detail);
                 }
 
-                index = AppendUnquotedCharacter(
-                    source,
-                    index,
-                    field,
-                    record,
-                    records,
-                    ref inQuotes,
-                    ref fieldWasQuoted,
-                    out bool recordCompleted);
-                if (recordCompleted)
+                JsonElement source = root[index];
+                Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (JsonProperty property in source.EnumerateObject())
                 {
-                    record = new List<string>();
+                    string canonical = ResolveCanonical(property.Name, mapping);
+                    values[canonical] = ConvertJsonValue(property.Value);
                 }
+
+                rows.Add(new ReadOnlyDictionary<string, string?>(values));
             }
 
-            if (inQuotes)
+            return rows;
+        }
+
+        private static Table ParseMappedJson(
+            JsonElement root,
+            List<string> properties,
+            Dictionary<string, string> mapping)
+        {
+            DataMap dataMap = BuildJsonDataMap(properties, mapping);
+            List<JsonObject> sources = ReadJsonObjects(root);
+            IReadOnlyList<MapResult> results = RecordMapper.MapBatch(dataMap, sources);
+            List<string> ordered = BuildJsonColumns(properties, mapping);
+            List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results, root, mapping);
+            return new Table(ordered, rows, properties);
+        }
+
+        private static Table ParseUnmappedJson(JsonElement root, List<string> properties)
+        {
+            List<string> ordered = new List<string>(properties.Distinct(StringComparer.Ordinal));
+            List<IReadOnlyDictionary<string, string?>> rows = ReadJsonRows(root);
+            return new Table(ordered, rows, properties);
+        }
+
+        private static List<JsonObject> ReadJsonObjects(JsonElement root)
+        {
+            List<JsonObject> sources = new List<JsonObject>(root.GetArrayLength());
+            for (int index = 0; index < root.GetArrayLength(); index++)
             {
-                throw new ArgumentException("The CSV has an unterminated quoted field.", nameof(text));
+                JsonElement item = root[index];
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    throw new ArgumentException("The JSON array item " + index + " is not an object.");
+                }
+
+                JsonObject? source = item.Deserialize<JsonObject>();
+                if (source == null)
+                {
+                    throw new ArgumentException("The JSON array item " + index + " is not an object.");
+                }
+
+                sources.Add(source);
             }
 
-            if (field.Length > 0 || fieldWasQuoted || record.Count > 0)
-            {
-                record.Add(field.ToString());
-                records.Add(record);
-            }
-
-            return records;
+            return sources;
         }
 
         private static List<string> ReadJsonProperties(JsonElement root)
@@ -663,46 +661,6 @@ namespace AnointedAutomation.ETL.Recipes
                 string property = mapping.TryGetValue(missing, out string? configured) ? configured : missing;
                 throw new ArgumentException("The JSON is missing the mapped property '" + property + "' for canonical column '" + missing + "'.");
             }
-        }
-
-        private static void WriteRecord(StringBuilder builder, IReadOnlyList<string?> values)
-        {
-            for (int index = 0; index < values.Count; index++)
-            {
-                if (index > 0)
-                {
-                    builder.Append(',');
-                }
-
-                string? value = values[index];
-                if (value == null)
-                {
-                    continue;
-                }
-
-                bool quote = value.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0;
-                if (quote)
-                {
-                    builder.Append('"');
-                    for (int characterIndex = 0; characterIndex < value.Length; characterIndex++)
-                    {
-                        if (value[characterIndex] == '"')
-                        {
-                            builder.Append('"');
-                        }
-
-                        builder.Append(value[characterIndex]);
-                    }
-
-                    builder.Append('"');
-                }
-                else
-                {
-                    builder.Append(value);
-                }
-            }
-
-            builder.Append('\n');
         }
     }
 }

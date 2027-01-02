@@ -259,11 +259,10 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The recipe JSON must not be empty.", nameof(json));
             }
 
-            JsonObject? root;
+            JsonNode? parsed;
             try
             {
-                JsonNode? parsed = JsonNode.Parse(json);
-                root = parsed == null ? null : parsed.AsObject();
+                parsed = JsonNode.Parse(json);
             }
             catch (JsonException exception)
             {
@@ -271,11 +270,12 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The recipe JSON is malformed: " + exception.Message, nameof(json), exception);
             }
 
-            if (root == null)
+            if (parsed == null || parsed.GetValueKind() != JsonValueKind.Object)
             {
                 throw new ArgumentException("The recipe JSON must be an object.", nameof(json));
             }
 
+            JsonObject root = parsed.AsObject();
             return new RecipeSpec(
                 RequireString(root, "id", nameof(json)),
                 RequireString(root, "version", nameof(json)),
@@ -502,7 +502,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject input = item!.AsObject();
+                JsonObject input = ReadObject(item, "input entry", parameterName);
                 string id = RequireString(input, "id", parameterName);
                 string kind = RequireString(input, "kind", parameterName);
                 if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
@@ -518,12 +518,27 @@ namespace AnointedAutomation.ETL.Recipes
             return inputs;
         }
 
+        private static JsonObject ReadObject(JsonNode? item, string description, string parameterName)
+        {
+            if (item == null || item.GetValueKind() != JsonValueKind.Object)
+            {
+                throw new ArgumentException("The " + description + " must be an object.", parameterName);
+            }
+
+            return item.AsObject();
+        }
+
         private static string? ReadOptionalString(JsonObject obj, string propertyName)
         {
             JsonNode? node = obj[propertyName];
             if (node == null)
             {
                 return null;
+            }
+
+            if (node.GetValueKind() != JsonValueKind.String)
+            {
+                throw new ArgumentException("The '" + propertyName + "' property must be a string.", propertyName);
             }
 
             return node.GetValue<string>();
@@ -568,7 +583,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject output = item!.AsObject();
+                JsonObject output = ReadObject(item, "output entry", parameterName);
                 string id = RequireString(output, "id", parameterName);
                 string kind = RequireString(output, "kind", parameterName);
                 if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
@@ -599,7 +614,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             foreach (JsonNode? item in node.AsArray())
             {
-                JsonObject parameter = item!.AsObject();
+                JsonObject parameter = ReadObject(item, "parameter entry", parameterName);
                 string id = RequireString(parameter, "id", parameterName);
                 string type = RequireString(parameter, "type", parameterName);
                 if (!IsParameterType(type))
@@ -626,6 +641,11 @@ namespace AnointedAutomation.ETL.Recipes
             if (node == null)
             {
                 throw new ArgumentException("The recipe JSON is missing '" + propertyName + "'.", parameterName);
+            }
+
+            if (node.GetValueKind() != JsonValueKind.String)
+            {
+                throw new ArgumentException("The recipe JSON '" + propertyName + "' must be a string.", parameterName);
             }
 
             string value = node.GetValue<string>();
@@ -793,9 +813,9 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The parameter type must be decimal, int, bool or string, but it is '" + type + "'.", nameof(type));
             }
 
-            if (min != null && max != null && string.CompareOrdinal(min, max) > 0)
+            if (min != null && max != null)
             {
-                throw new ArgumentException("The minimum cannot be greater than the maximum for parameter '" + id + "'.", nameof(min));
+                ValidateBoundsOrder(id, type, min, max);
             }
 
             if (defaultValue != null)
@@ -869,6 +889,34 @@ namespace AnointedAutomation.ETL.Recipes
             return ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + minimum + ", " + maximum + "].";
         }
 
+        private static void CheckBoolBound(string id, bool value, string? bound, bool isMinimum)
+        {
+            if (bound == null)
+            {
+                return;
+            }
+
+            if (!bool.TryParse(bound, out bool parsed))
+            {
+                throw new ArgumentException("The " + (isMinimum ? "minimum" : "maximum") + " for parameter '" + id + "' is not a bool: '" + bound + "'.", id);
+            }
+
+            bool violates;
+            if (isMinimum)
+            {
+                violates = parsed && !value;
+            }
+            else
+            {
+                violates = !parsed && value;
+            }
+
+            if (violates)
+            {
+                throw new ArgumentException(BoundsMessage(id, value.ToString(CultureInfo.InvariantCulture), isMinimum ? bound : null, isMinimum ? null : bound), id);
+            }
+        }
+
         private static void CheckBound(string id, decimal value, string? min, string? max)
         {
             decimal minimum = ParseLowerBound(id, min);
@@ -899,25 +947,8 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static void CheckBound(string id, bool value, string? min, string? max)
         {
-            if (min != null && !bool.TryParse(min, out bool _))
-            {
-                throw new ArgumentException("The minimum for parameter '" + id + "' is not a bool: '" + min + "'.", id);
-            }
-
-            if (max != null && !bool.TryParse(max, out bool _))
-            {
-                throw new ArgumentException("The maximum for parameter '" + id + "' is not a bool: '" + max + "'.", id);
-            }
-
-            if ((MinimumOrDefaultBool(min) && !value) || (!MaximumOrDefaultBool(max) && value))
-            {
-                throw new ArgumentException(BoundsMessage(id, value.ToString(CultureInfo.InvariantCulture), min, max), id);
-            }
-        }
-
-        private static bool MaximumOrDefaultBool(string? max)
-        {
-            return max != null && bool.TryParse(max, out bool parsed) && parsed;
+            CheckBoolBound(id, value, min, true);
+            CheckBoolBound(id, value, max, false);
         }
 
         private static int MaximumOrDefaultInt(string? max)
@@ -925,14 +956,19 @@ namespace AnointedAutomation.ETL.Recipes
             return max != null && int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MaxValue;
         }
 
-        private static bool MinimumOrDefaultBool(string? min)
-        {
-            return min != null && bool.TryParse(min, out bool parsed) && parsed;
-        }
-
         private static int MinimumOrDefaultInt(string? min)
         {
             return min != null && int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MinValue;
+        }
+
+        private static bool ParseBoolBound(string id, string value, string bound)
+        {
+            if (!bool.TryParse(value, out bool parsed))
+            {
+                throw new ArgumentException("The " + bound + " for parameter '" + id + "' is not a bool: '" + value + "'.", id);
+            }
+
+            return parsed;
         }
 
         private static bool ParseBoolValue(string id, string value)
@@ -950,6 +986,16 @@ namespace AnointedAutomation.ETL.Recipes
             if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
             {
                 throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a decimal.", id);
+            }
+
+            return parsed;
+        }
+
+        private static int ParseIntBound(string id, string value, string bound)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            {
+                throw new ArgumentException("The " + bound + " for parameter '" + id + "' is not an int: '" + value + "'.", id);
             }
 
             return parsed;
@@ -993,6 +1039,40 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return parsed;
+        }
+
+        private static void ValidateBoundsOrder(string id, string type, string min, string max)
+        {
+            if (string.Equals(type, "decimal", StringComparison.Ordinal))
+            {
+                decimal decimalMinimum = ParseLowerBound(id, min);
+                decimal decimalMaximum = ParseUpperBound(id, max);
+                if (decimalMinimum > decimalMaximum)
+                {
+                    throw new ArgumentException("The minimum cannot be greater than the maximum for parameter '" + id + "'.", nameof(min));
+                }
+
+                return;
+            }
+
+            if (string.Equals(type, "int", StringComparison.Ordinal))
+            {
+                int intMinimum = ParseIntBound(id, min, "minimum");
+                int intMaximum = ParseIntBound(id, max, "maximum");
+                if (intMinimum > intMaximum)
+                {
+                    throw new ArgumentException("The minimum cannot be greater than the maximum for parameter '" + id + "'.", nameof(min));
+                }
+
+                return;
+            }
+
+            bool boolMinimum = ParseBoolBound(id, min, "minimum");
+            bool boolMaximum = ParseBoolBound(id, max, "maximum");
+            if (boolMinimum && !boolMaximum)
+            {
+                throw new ArgumentException("The minimum cannot be greater than the maximum for parameter '" + id + "'.", nameof(min));
+            }
         }
     }
 

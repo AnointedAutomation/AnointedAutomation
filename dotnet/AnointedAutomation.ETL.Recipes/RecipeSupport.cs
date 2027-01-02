@@ -11,6 +11,12 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     internal static class RecipeSupport
     {
+        /// <summary>The canonical column name for a currency code.</summary>
+        public const string CurrencyColumn = "currency";
+
+        /// <summary>The prefix used in manifest messages for an output id.</summary>
+        public const string OutputLabel = "Output '";
+
         /// <summary>
         /// Builds one output row that carries exactly the columns declared by the output.
         /// </summary>
@@ -65,6 +71,30 @@ namespace AnointedAutomation.ETL.Recipes
         public static string FormatMoney(decimal value)
         {
             return value.ToString("F2", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Returns true when the value is a three-letter upper-case ASCII currency code.
+        /// </summary>
+        /// <param name="currency">The value to check.</param>
+        /// <returns>True when the value is a valid currency code.</returns>
+        public static bool IsCurrency(string currency)
+        {
+            if (currency.Length != 3)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < currency.Length; index++)
+            {
+                char character = currency[index];
+                if (character < 'A' || character > 'Z')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -197,6 +227,26 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             throw new RecipeInputException("The recipe '" + context.Spec.Id + "' needs the output '" + outputId + "'.");
+        }
+
+        /// <summary>
+        /// Gets the sorted keys of a dictionary in ordinal order.
+        /// </summary>
+        /// <typeparam name="T">The dictionary value type.</typeparam>
+        /// <param name="values">The dictionary.</param>
+        /// <returns>The sorted keys.</returns>
+        public static string[] SortedKeys<T>(IReadOnlyDictionary<string, T> values)
+        {
+            string[] keys = new string[values.Count];
+            int index = 0;
+            foreach (string key in values.Keys)
+            {
+                keys[index] = key;
+                index++;
+            }
+
+            Array.Sort(keys, StringComparer.Ordinal);
+            return keys;
         }
 
         private static bool ContainsColumn(Table table, string column)

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.DataQuality;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -14,6 +15,16 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class SupplierPriceCleanupRecipe : IRecipe
     {
+        private const string CatalogRowPrefix = "Catalog row ";
+        private const string ChangePercentColumn = "changePercent";
+        private const string CurrencyColumn = "currency";
+        private const string NameColumn = "name";
+        private const string PriceColumn = "price";
+        private const string ReasonColumn = "reason";
+        private const string ReferencePriceColumn = "referencePrice";
+        private const string SkuColumn = "sku";
+        private const string UnitColumn = "unit";
+
         private readonly RecipeSpec spec;
 
         /// <summary>
@@ -51,22 +62,24 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table supplier = RecipeSupport.RequireInput(context, "supplier");
             Table catalog = RecipeSupport.RequireInput(context, "catalog");
-            RecipeSupport.RequireColumns(supplier, "supplier", "sku", "name", "unit", "currency", "price");
-            RecipeSupport.RequireColumns(catalog, "catalog", "sku", "referencePrice");
+            RecipeSupport.RequireColumns(supplier, "supplier", SkuColumn, NameColumn, UnitColumn, CurrencyColumn, PriceColumn);
+            RecipeSupport.RequireColumns(catalog, "catalog", SkuColumn, ReferencePriceColumn, CurrencyColumn);
             RecipeOutput cleanOutput = RecipeSupport.RequireOutput(context, "clean");
             RecipeOutput discrepancyOutput = RecipeSupport.RequireOutput(context, "discrepancies");
             RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
+            Dictionary<int, string> findingsByRow = FindSupplierFindings(supplier.Rows);
             CleanupState state = new CleanupState(
                 cleanOutput,
                 discrepancyOutput,
                 quarantineOutput,
                 ParseCurrencies(context.Parameters.GetString("allowedCurrencies")),
                 ReadCatalog(catalog),
-                context.Parameters.GetDecimal("priceTolerancePercent"));
+                context.Parameters.GetDecimal("priceTolerancePercent"),
+                findingsByRow);
             for (int index = 0; index < supplier.Count; index++)
             {
                 state.Total++;
-                ProcessRow(supplier.Rows[index], state);
+                ProcessRow(supplier.Rows[index], index, state);
             }
 
             Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
@@ -81,7 +94,8 @@ namespace AnointedAutomation.ETL.Recipes
                 ["quarantine"] = state.QuarantineRows.Count,
                 ["total"] = state.Total,
                 ["unknownCurrency"] = state.UnknownCurrency,
-                ["withinTolerance"] = state.WithinTolerance
+                ["withinTolerance"] = state.WithinTolerance,
+                ["currencyMismatch"] = state.CurrencyMismatch
             };
             Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
             {
@@ -107,6 +121,22 @@ namespace AnointedAutomation.ETL.Recipes
                     null,
                     string.Empty,
                     "new-sku"));
+                return;
+            }
+
+            if (!string.Equals(parsed.Currency, entry.Currency, StringComparison.Ordinal))
+            {
+                state.CurrencyMismatch++;
+                state.DiscrepancyRows.Add(PriceRow(
+                    state.DiscrepancyOutput,
+                    parsed.Sku,
+                    parsed.Name,
+                    parsed.Unit,
+                    parsed.Currency,
+                    parsed.Price,
+                    entry.ReferencePrice,
+                    string.Empty,
+                    "currency-mismatch"));
                 return;
             }
 
@@ -143,6 +173,36 @@ namespace AnointedAutomation.ETL.Recipes
                 entry.ReferencePrice,
                 changePercent,
                 "price-outside-tolerance"));
+        }
+
+        private static Dictionary<int, string> FindSupplierFindings(IReadOnlyList<IReadOnlyDictionary<string, string?>> rows)
+        {
+            IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(
+                rows,
+                new IFieldCheck[]
+                {
+                    new RequiredCheck(SkuColumn),
+                    new DecimalRangeCheck(PriceColumn, 0m, decimal.MaxValue),
+                    new RegexCheck(CurrencyColumn, "^[A-Z]{3}$")
+                });
+            Dictionary<int, string> reasons = new Dictionary<int, string>();
+            foreach (QualityFinding finding in findings)
+            {
+                if (reasons.ContainsKey(finding.Row))
+                {
+                    continue;
+                }
+
+                string reason = finding.Field switch
+                {
+                    "sku" => "missing-sku",
+                    "price" => "invalid-price",
+                    _ => "unknown-currency"
+                };
+                reasons[finding.Row] = reason;
+            }
+
+            return reasons;
         }
 
         private static void IncrementQuarantine(CleanupState state, string reason)
@@ -209,21 +269,21 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["sku"] = sku,
-                ["name"] = name,
-                ["unit"] = unit,
-                ["currency"] = currency,
-                ["price"] = RecipeSupport.FormatMoney(price),
-                ["referencePrice"] = referencePrice.HasValue ? RecipeSupport.FormatMoney(referencePrice.Value) : string.Empty,
-                ["changePercent"] = changePercent,
-                ["reason"] = reason
+                [SkuColumn] = sku,
+                [NameColumn] = name,
+                [UnitColumn] = unit,
+                [CurrencyColumn] = currency,
+                [PriceColumn] = RecipeSupport.FormatDecimal(price),
+                [ReferencePriceColumn] = referencePrice.HasValue ? RecipeSupport.FormatDecimal(referencePrice.Value) : string.Empty,
+                [ChangePercentColumn] = changePercent,
+                [ReasonColumn] = reason
             };
             return RecipeSupport.CreateRow(output.Columns, values);
         }
 
-        private static void ProcessRow(IReadOnlyDictionary<string, string?> row, CleanupState state)
+        private static void ProcessRow(IReadOnlyDictionary<string, string?> row, int rowIndex, CleanupState state)
         {
-            if (TryParseRow(row, state, out SupplierRow parsed, out string reason))
+            if (TryParseRow(row, rowIndex, state, out SupplierRow parsed, out string reason))
             {
                 ApplyCatalog(parsed, state);
                 return;
@@ -242,10 +302,10 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["sku"] = sku,
-                ["currency"] = currency,
-                ["price"] = price,
-                ["reason"] = reason
+                [SkuColumn] = sku,
+                [CurrencyColumn] = currency,
+                [PriceColumn] = price,
+                [ReasonColumn] = reason
             };
             return RecipeSupport.CreateRow(output.Columns, values);
         }
@@ -256,19 +316,30 @@ namespace AnointedAutomation.ETL.Recipes
             for (int index = 0; index < catalog.Count; index++)
             {
                 IReadOnlyDictionary<string, string?> row = catalog.Rows[index];
-                string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
-                if (sku.Length == 0 || rows.ContainsKey(sku))
+                string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
+                if (sku.Length == 0)
                 {
-                    continue;
+                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has a blank sku.");
                 }
 
-                string priceText = Trim(Table.Get(row, "referencePrice"));
+                if (rows.ContainsKey(sku))
+                {
+                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " duplicates sku '" + sku + "'.");
+                }
+
+                string priceText = Trim(Table.Get(row, ReferencePriceColumn));
                 if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal referencePrice))
                 {
-                    throw new RecipeDataException("Catalog row " + (index + 1) + " has an invalid reference price: '" + priceText + "'.");
+                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has an invalid reference price: '" + priceText + "'.");
                 }
 
-                rows[sku] = new CatalogEntry(referencePrice);
+                string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+                if (!RecipeSupport.IsCurrency(currency))
+                {
+                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has an invalid currency: '" + Table.Get(row, CurrencyColumn) + "'.");
+                }
+
+                rows[sku] = new CatalogEntry(referencePrice, currency);
             }
 
             return rows;
@@ -286,17 +357,24 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static bool TryParseRow(
             IReadOnlyDictionary<string, string?> row,
+            int rowIndex,
             CleanupState state,
             out SupplierRow parsed,
             out string reason)
         {
-            string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
-            string name = Trim(Table.Get(row, "name"));
-            string unit = Trim(Table.Get(row, "unit")).ToLowerInvariant();
-            string currency = RecipeSupport.NormalizeKey(Table.Get(row, "currency"));
-            string priceText = Trim(Table.Get(row, "price"));
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
+            string name = Trim(Table.Get(row, NameColumn));
+            string unit = Trim(Table.Get(row, UnitColumn)).ToLowerInvariant();
+            string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+            string priceText = Trim(Table.Get(row, PriceColumn));
             decimal price = 0m;
             parsed = new SupplierRow(sku, name, unit, currency, priceText, price);
+            if (state.FindingsByRow.TryGetValue(rowIndex, out string? findingReason))
+            {
+                reason = findingReason;
+                return false;
+            }
+
             if (sku.Length == 0)
             {
                 reason = "missing-sku";
@@ -328,10 +406,13 @@ namespace AnointedAutomation.ETL.Recipes
 
         private sealed class CatalogEntry
         {
-            public CatalogEntry(decimal referencePrice)
+            public CatalogEntry(decimal referencePrice, string currency)
             {
                 ReferencePrice = referencePrice;
+                Currency = currency;
             }
+
+            public string Currency { get; }
 
             public decimal ReferencePrice { get; }
         }
@@ -344,7 +425,8 @@ namespace AnointedAutomation.ETL.Recipes
                 RecipeOutput quarantineOutput,
                 HashSet<string> allowedCurrencies,
                 Dictionary<string, CatalogEntry> catalogRows,
-                decimal tolerancePercent)
+                decimal tolerancePercent,
+                IReadOnlyDictionary<int, string> findingsByRow)
             {
                 CleanOutput = cleanOutput;
                 DiscrepancyOutput = discrepancyOutput;
@@ -352,6 +434,7 @@ namespace AnointedAutomation.ETL.Recipes
                 AllowedCurrencies = allowedCurrencies;
                 CatalogRows = catalogRows;
                 TolerancePercent = tolerancePercent;
+                FindingsByRow = findingsByRow;
             }
 
             public HashSet<string> AllowedCurrencies { get; }
@@ -362,11 +445,15 @@ namespace AnointedAutomation.ETL.Recipes
 
             public List<IReadOnlyDictionary<string, object?>> CleanRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
 
+            public long CurrencyMismatch { get; set; }
+
             public RecipeOutput DiscrepancyOutput { get; }
 
             public List<IReadOnlyDictionary<string, object?>> DiscrepancyRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
 
             public long DuplicateSku { get; set; }
+
+            public IReadOnlyDictionary<int, string> FindingsByRow { get; }
 
             public long InvalidPrice { get; set; }
 

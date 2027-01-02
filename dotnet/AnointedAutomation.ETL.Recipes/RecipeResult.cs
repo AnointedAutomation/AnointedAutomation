@@ -690,7 +690,6 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class RecipeManifest
     {
-        private const string OutputLabel = "Output '";
 
         /// <summary>
         /// Creates a manifest.
@@ -799,7 +798,7 @@ namespace AnointedAutomation.ETL.Recipes
                 writer.WriteString("manifestHash", ManifestHash);
                 writer.WritePropertyName("inputFingerprints");
                 writer.WriteStartObject();
-                string[] inputIds = SortedKeys(InputFingerprints);
+                string[] inputIds = RecipeSupport.SortedKeys(InputFingerprints);
                 for (int index = 0; index < inputIds.Length; index++)
                 {
                     writer.WriteString(inputIds[index], InputFingerprints[inputIds[index]]);
@@ -808,7 +807,7 @@ namespace AnointedAutomation.ETL.Recipes
                 writer.WriteEndObject();
                 writer.WritePropertyName("parameters");
                 writer.WriteStartObject();
-                string[] parameterIds = SortedKeys(Parameters);
+                string[] parameterIds = RecipeSupport.SortedKeys(Parameters);
                 for (int index = 0; index < parameterIds.Length; index++)
                 {
                     writer.WriteString(parameterIds[index], Parameters[parameterIds[index]]);
@@ -817,7 +816,7 @@ namespace AnointedAutomation.ETL.Recipes
                 writer.WriteEndObject();
                 writer.WritePropertyName("outputs");
                 writer.WriteStartObject();
-                string[] outputIds = SortedKeys(Outputs);
+string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 for (int index = 0; index < outputIds.Length; index++)
                 {
                     OutputFingerprint output = Outputs[outputIds[index]];
@@ -878,12 +877,12 @@ namespace AnointedAutomation.ETL.Recipes
 
         private void AddOutputIssues(RecipeResult result, List<string> issues)
         {
-            string[] outputIds = SortedKeys(Outputs);
+            string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             foreach (string id in outputIds)
             {
                 if (!result.Outputs.TryGetValue(id, out IReadOnlyList<IReadOnlyDictionary<string, object?>>? rows))
                 {
-                    issues.Add(OutputLabel + id + "' is missing.");
+                    issues.Add(RecipeSupport.OutputLabel + id + "' is missing.");
                     continue;
                 }
 
@@ -891,12 +890,12 @@ namespace AnointedAutomation.ETL.Recipes
                 string actualHash = RecipeResult.FingerprintRows(rows);
                 if (expected.RowCount != rows.Count)
                 {
-                    issues.Add(OutputLabel + id + "' row count differs: " + expected.RowCount + " vs " + rows.Count + ".");
+                    issues.Add(RecipeSupport.OutputLabel + id + "' row count differs: " + expected.RowCount + " vs " + rows.Count + ".");
                 }
 
                 if (!string.Equals(expected.Hash, actualHash, StringComparison.Ordinal))
                 {
-                    issues.Add(OutputLabel + id + "' content hash differs.");
+                    issues.Add(RecipeSupport.OutputLabel + id + "' content hash differs.");
                 }
             }
         }
@@ -906,7 +905,7 @@ namespace AnointedAutomation.ETL.Recipes
             string[] resultOutputIds = result.Outputs.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray();
             foreach (string id in resultOutputIds.Where(id => !Outputs.ContainsKey(id)))
             {
-                issues.Add(OutputLabel + id + "' is not in the manifest.");
+                issues.Add(RecipeSupport.OutputLabel + id + "' is not in the manifest.");
             }
         }
 
@@ -977,34 +976,6 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 throw new ArgumentException(message, parameterName);
             }
-        }
-
-        private static string[] SortedKeys(IReadOnlyDictionary<string, string> values)
-        {
-            string[] keys = new string[values.Count];
-            int index = 0;
-            foreach (string key in values.Keys)
-            {
-                keys[index] = key;
-                index++;
-            }
-
-            Array.Sort(keys, StringComparer.Ordinal);
-            return keys;
-        }
-
-        private static string[] SortedKeys(IReadOnlyDictionary<string, OutputFingerprint> values)
-        {
-            string[] keys = new string[values.Count];
-            int index = 0;
-            foreach (string key in values.Keys)
-            {
-                keys[index] = key;
-                index++;
-            }
-
-            Array.Sort(keys, StringComparer.Ordinal);
-            return keys;
         }
     }
 
@@ -1229,8 +1200,9 @@ namespace AnointedAutomation.ETL.Recipes
     }
 
     /// <summary>
-    /// A persistent incremental watermark. It is written only after a run's manifest verifies, and a new plan
-    /// fingerprint or input set invalidates the watermark rather than silently extending it.
+    /// A persistent incremental watermark. It is written only after a run's manifest verifies. The watermark is
+    /// bound to the recipe hash plus parameters, so fresh input data is processed from the watermark, while a
+    /// changed recipe or parameter set requires a full preview and apply.
     /// </summary>
     public sealed class RecipeIncrementalState
     {
@@ -1239,10 +1211,30 @@ namespace AnointedAutomation.ETL.Recipes
         /// </summary>
         /// <param name="recipeId">The recipe id.</param>
         /// <param name="version">The recipe version.</param>
-        /// <param name="planFingerprint">The plan fingerprint.</param>
+        /// <param name="planFingerprint">The plan fingerprint of the last run.</param>
         /// <param name="lastRunUtc">The last successful run time in UTC.</param>
         /// <param name="watermark">The watermark to use for the next incremental run.</param>
         public RecipeIncrementalState(string recipeId, string version, string planFingerprint, DateTimeOffset lastRunUtc, string watermark)
+            : this(recipeId, version, planFingerprint, planFingerprint, lastRunUtc, watermark)
+        {
+        }
+
+        /// <summary>
+        /// Creates a state value bound to a recipe hash plus parameters rather than input contents.
+        /// </summary>
+        /// <param name="recipeId">The recipe id.</param>
+        /// <param name="version">The recipe version.</param>
+        /// <param name="planFingerprint">The plan fingerprint of the last run.</param>
+        /// <param name="stateFingerprint">The recipe hash plus parameters fingerprint.</param>
+        /// <param name="lastRunUtc">The last successful run time in UTC.</param>
+        /// <param name="watermark">The watermark to use for the next incremental run.</param>
+        public RecipeIncrementalState(
+            string recipeId,
+            string version,
+            string planFingerprint,
+            string stateFingerprint,
+            DateTimeOffset lastRunUtc,
+            string watermark)
         {
             if (string.IsNullOrWhiteSpace(recipeId))
             {
@@ -1259,6 +1251,11 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentException("The plan fingerprint must not be empty.", nameof(planFingerprint));
             }
 
+            if (string.IsNullOrWhiteSpace(stateFingerprint))
+            {
+                throw new ArgumentException("The state fingerprint must not be empty.", nameof(stateFingerprint));
+            }
+
             if (watermark == null)
             {
                 throw new ArgumentNullException(nameof(watermark));
@@ -1267,6 +1264,7 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeId = recipeId;
             Version = version;
             PlanFingerprint = planFingerprint;
+            StateFingerprint = stateFingerprint;
             LastRunUtc = lastRunUtc;
             Watermark = watermark;
         }
@@ -1274,11 +1272,14 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the last successful run time in UTC.</summary>
         public DateTimeOffset LastRunUtc { get; }
 
-        /// <summary>Gets the plan fingerprint.</summary>
+        /// <summary>Gets the plan fingerprint of the last run.</summary>
         public string PlanFingerprint { get; }
 
         /// <summary>Gets the recipe id.</summary>
         public string RecipeId { get; }
+
+        /// <summary>Gets the recipe hash plus parameters fingerprint that must match to reuse the watermark.</summary>
+        public string StateFingerprint { get; }
 
         /// <summary>Gets the recipe version.</summary>
         public string Version { get; }
@@ -1287,7 +1288,7 @@ namespace AnointedAutomation.ETL.Recipes
         public string Watermark { get; }
 
         /// <summary>
-        /// Loads a state file, rejecting malformed JSON with a clear error.
+        /// Loads a state file, rejecting malformed JSON, missing fields or invalid dates with RecipeStateException.
         /// </summary>
         /// <param name="path">The state file path.</param>
         /// <returns>The state.</returns>
@@ -1304,15 +1305,45 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new RecipeStateException("The incremental state file '" + path + "' does not exist.");
             }
 
-            string json = File.ReadAllText(path);
-            JsonNode root = JsonNode.Parse(json) ?? throw new JsonException("The state root is not an object.");
-            JsonObject state = root.AsObject();
-            string recipeId = GetRequiredString(state, "recipeId");
-            string version = GetRequiredString(state, "version");
-            string planFingerprint = GetRequiredString(state, "planFingerprint");
-            DateTimeOffset lastRunUtc = DateTimeOffset.Parse(GetRequiredString(state, "lastRunUtc"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-            string watermark = GetRequiredString(state, "watermark");
-            return new RecipeIncrementalState(recipeId, version, planFingerprint, lastRunUtc, watermark);
+            try
+            {
+                string json = File.ReadAllText(path);
+                JsonNode root = JsonNode.Parse(json) ?? throw new JsonException("The state root is not an object.");
+                JsonObject state = root.AsObject();
+                string recipeId = GetRequiredString(state, "recipeId");
+                string version = GetRequiredString(state, "version");
+                string planFingerprint = GetRequiredString(state, "planFingerprint");
+                string stateFingerprint;
+                string? optionalStateFingerprint = GetOptionalString(state, "stateFingerprint");
+                if (optionalStateFingerprint == null)
+                {
+                    stateFingerprint = planFingerprint;
+                }
+                else
+                {
+                    stateFingerprint = optionalStateFingerprint;
+                }
+                DateTimeOffset lastRunUtc = DateTimeOffset.Parse(
+                    GetRequiredString(state, "lastRunUtc"),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind);
+                string watermark = GetRequiredString(state, "watermark");
+                return new RecipeIncrementalState(recipeId, version, planFingerprint, stateFingerprint, lastRunUtc, watermark);
+            }
+            catch (RecipeStateException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (
+                exception is JsonException or FormatException or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                LogMessage.Warning(
+                    "ETL.Recipes.RecipeIncrementalState.Load: the incremental state is invalid.",
+                    exception,
+                    ("path", path),
+                    ("exceptionType", exception.GetType().Name));
+                throw new RecipeStateException("The incremental state '" + path + "' is invalid: " + exception.Message, exception);
+            }
         }
 
         /// <summary>
@@ -1348,8 +1379,26 @@ namespace AnointedAutomation.ETL.Recipes
             return "{\"recipeId\":" + JsonString(RecipeId) +
                 ",\"version\":" + JsonString(Version) +
                 ",\"planFingerprint\":" + JsonString(PlanFingerprint) +
+                ",\"stateFingerprint\":" + JsonString(StateFingerprint) +
                 ",\"lastRunUtc\":" + JsonString(LastRunUtc.ToString("O", CultureInfo.InvariantCulture)) +
                 ",\"watermark\":" + JsonString(Watermark) + "}";
+        }
+
+        private static string? GetOptionalString(JsonObject root, string propertyName)
+        {
+            JsonNode? node = root[propertyName];
+            if (node == null)
+            {
+                return null;
+            }
+
+            string value = node.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new JsonException(propertyName + " is empty.");
+            }
+
+            return value;
         }
 
         private static string GetRequiredString(JsonObject root, string propertyName)

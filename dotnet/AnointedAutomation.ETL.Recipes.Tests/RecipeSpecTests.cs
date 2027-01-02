@@ -78,7 +78,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             try
             {
                 string catalogPath = Path.Combine(root, "catalog.csv");
-                await File.WriteAllTextAsync(catalogPath, "sku,referencePrice\nSKU-001,not-a-price\n");
+                await File.WriteAllTextAsync(catalogPath, "sku,referencePrice,currency\nSKU-001,not-a-price,USD\n");
                 RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
                 RecipeRunRequest request = new RecipeRunRequest(
                     "supplier-price-cleanup",

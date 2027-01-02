@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Matching;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -15,6 +16,8 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private const string ContactIdColumn = "contactId";
         private const string EmailColumn = "email";
+        private const string LinkedReason = "linked";
+        private const string LinkedToColumn = "linkedTo";
         private const string PhoneColumn = "phone";
 
         private readonly RecipeSpec spec;
@@ -63,13 +66,14 @@ namespace AnointedAutomation.ETL.Recipes
             SortedDictionary<int, List<int>> groups = GroupCandidates(candidates);
             List<IReadOnlyDictionary<string, object?>> uniqueRows = new List<IReadOnlyDictionary<string, object?>>();
             List<IReadOnlyDictionary<string, object?>> duplicateRows = new List<IReadOnlyDictionary<string, object?>>();
-            BuildOutputRows(candidates, groups, uniqueOutput, duplicateOutput, uniqueRows, duplicateRows, out long matchedByEmail, out long matchedByPhone);
+            BuildOutputRows(candidates, groups, uniqueOutput, duplicateOutput, uniqueRows, duplicateRows, out long matchedByEmail, out long matchedByPhone, out long linkedCount);
             Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
             {
                 ["duplicates"] = duplicateRows.Count,
                 ["matchedByEmail"] = matchedByEmail,
                 ["matchedByPhone"] = matchedByPhone,
                 ["quarantine"] = quarantineRows.Count,
+                ["linked"] = linkedCount,
                 ["total"] = total,
                 ["unique"] = uniqueRows.Count
             };
@@ -91,25 +95,39 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeOutput duplicateOutput,
             List<IReadOnlyDictionary<string, object?>> duplicateRows,
             ref long matchedByEmail,
-            ref long matchedByPhone)
+            ref long matchedByPhone,
+            ref long linkedCount)
         {
             for (int memberIndex = 1; memberIndex < members.Count; memberIndex++)
             {
                 ContactCandidate duplicate = candidates[members[memberIndex]];
                 bool emailMatches = survivorEmail.Length > 0 && string.Equals(RecipeSupport.NormalizeEmail(duplicate.Email), survivorEmail, StringComparison.Ordinal);
                 bool phoneMatches = survivorPhone.Length > 0 && string.Equals(RecipeSupport.NormalizePhone(duplicate.Phone), survivorPhone, StringComparison.Ordinal);
-                string matchedBy = MatchReason(emailMatches, phoneMatches);
-                if (emailMatches)
+                string matchedBy;
+                string linkedTo;
+                if (emailMatches || phoneMatches)
                 {
-                    matchedByEmail++;
+                    matchedBy = MatchReason(emailMatches, phoneMatches);
+                    linkedTo = survivor.ContactId;
+                    if (emailMatches)
+                    {
+                        matchedByEmail++;
+                    }
+
+                    if (phoneMatches)
+                    {
+                        matchedByPhone++;
+                    }
+                }
+                else
+                {
+                    ContactCandidate linking = FindLinkingContact(candidates, members, duplicate);
+                    matchedBy = LinkedReason;
+                    linkedTo = linking?.ContactId ?? survivor.ContactId;
+                    linkedCount++;
                 }
 
-                if (phoneMatches)
-                {
-                    matchedByPhone++;
-                }
-
-                duplicateRows.Add(DuplicateRow(duplicateOutput, duplicate, survivor.ContactId, matchedBy));
+                duplicateRows.Add(DuplicateRow(duplicateOutput, duplicate, survivor.ContactId, matchedBy, linkedTo));
             }
         }
 
@@ -133,10 +151,12 @@ namespace AnointedAutomation.ETL.Recipes
             List<IReadOnlyDictionary<string, object?>> uniqueRows,
             List<IReadOnlyDictionary<string, object?>> duplicateRows,
             out long matchedByEmail,
-            out long matchedByPhone)
+            out long matchedByPhone,
+            out long linkedCount)
         {
             matchedByEmail = 0;
             matchedByPhone = 0;
+            linkedCount = 0;
             foreach (List<int> members in groups.Values)
             {
                 members.Sort();
@@ -153,7 +173,8 @@ namespace AnointedAutomation.ETL.Recipes
                     duplicateOutput,
                     duplicateRows,
                     ref matchedByEmail,
-                    ref matchedByPhone);
+                    ref matchedByPhone,
+                    ref linkedCount);
             }
         }
 
@@ -179,17 +200,33 @@ namespace AnointedAutomation.ETL.Recipes
             return parent;
         }
 
+        private static MatchScorer<ContactCandidate> CreateScorer()
+        {
+            return new MatchScorer<ContactCandidate>(
+                new MatchField<ContactCandidate>[]
+                {
+                    new MatchField<ContactCandidate>("email", 1.0, candidate => NormalizeEmailOrNull(candidate.Email)),
+                    new MatchField<ContactCandidate>("phone", 1.0, candidate => NormalizePhoneOrNull(candidate.Phone))
+                },
+                candidate => candidate.ContactId,
+                0.0,
+                0.0,
+                true);
+        }
+
         private static IReadOnlyDictionary<string, object?> DuplicateRow(
             RecipeOutput output,
             ContactCandidate duplicate,
             string duplicateOf,
-            string matchedBy)
+            string matchedBy,
+            string linkedTo)
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 [ContactIdColumn] = duplicate.ContactId,
                 ["duplicateOf"] = duplicateOf,
                 ["matchedBy"] = matchedBy,
+                [LinkedToColumn] = linkedTo,
                 [EmailColumn] = duplicate.Email,
                 [PhoneColumn] = duplicate.Phone
             };
@@ -206,6 +243,49 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return current;
+        }
+
+        private static ContactCandidate? FindLinkingContact(
+            List<ContactCandidate> candidates,
+            List<int> members,
+            ContactCandidate duplicate)
+        {
+            MatchScorer<ContactCandidate> scorer = CreateScorer();
+            ContactCandidate? best = null;
+            double bestScore = -1.0;
+            foreach (int memberIndex in members)
+            {
+                ContactCandidate candidate = candidates[memberIndex];
+                if (ReferenceEquals(candidate, duplicate))
+                {
+                    continue;
+                }
+
+                bool sharesEmail = RecipeSupport.NormalizeEmail(duplicate.Email).Length > 0 &&
+                    string.Equals(RecipeSupport.NormalizeEmail(duplicate.Email), RecipeSupport.NormalizeEmail(candidate.Email), StringComparison.Ordinal);
+                bool sharesPhone = RecipeSupport.NormalizePhone(duplicate.Phone).Length > 0 &&
+                    string.Equals(RecipeSupport.NormalizePhone(duplicate.Phone), RecipeSupport.NormalizePhone(candidate.Phone), StringComparison.Ordinal);
+                if (!sharesEmail && !sharesPhone)
+                {
+                    continue;
+                }
+
+                MatchCandidate<ContactCandidate> scored = scorer.Score(duplicate, candidate);
+                if (!scored.Score.HasValue)
+                {
+                    continue;
+                }
+
+                if (best == null ||
+                    scored.Score.Value > bestScore ||
+                    (scored.Score.Value == bestScore && string.CompareOrdinal(candidate.ContactId, best.ContactId) < 0))
+                {
+                    best = candidate;
+                    bestScore = scored.Score.Value;
+                }
+            }
+
+            return best;
         }
 
         private static SortedDictionary<int, List<int>> GroupCandidates(List<ContactCandidate> candidates)
@@ -243,6 +323,18 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return "phone";
+        }
+
+        private static string? NormalizeEmailOrNull(string email)
+        {
+            string value = RecipeSupport.NormalizeEmail(email);
+            return value.Length == 0 ? null : value;
+        }
+
+        private static string? NormalizePhoneOrNull(string phone)
+        {
+            string value = RecipeSupport.NormalizePhone(phone);
+            return value.Length == 0 ? null : value;
         }
 
         private static IReadOnlyDictionary<string, object?> QuarantineRow(
