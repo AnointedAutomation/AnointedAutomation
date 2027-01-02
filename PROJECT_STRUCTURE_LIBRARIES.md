@@ -1235,6 +1235,34 @@ AnointedAutomation.Optimization
 └── (no internal dependencies; external MongoDB.Bson only)
 ```
 
+## Library Details
+
+### 41. AnointedAutomation.Filtering v1.0.0
+
+**Purpose & Functionality:**
+- Typed filter trees and multi-column sort expressions for .NET with no dependencies
+- Register fields by name with selector expressions; only `string`, `int`, `long`, `decimal`, `double`, `bool`, `DateTime`, `DateTimeOffset`, `Guid`, enums and their `Nullable<>` are supported
+- Build and validate filter trees, rejecting unknown fields, duplicates, and excessive depth
+- Apply stable multi-key sorting to `IQueryable<T>` sources using `OrderBy`/`ThenBy` expression trees
+
+**Key Classes:**
+- `FieldRegistry<T>` - Registers sortable/filterable fields by name with selector expressions
+- `SortKey` - One sort key: a registered field name and a `SortDirection`
+- `SortApplier<T>` - `Apply(source, keys)` orders an `IQueryable<T>` by registered fields; ties keep source order
+- `FilterValidationException` - Thrown when a sort tree references an unknown field; carries every error found
+- `ValidationError` - One error: `Path`, `Field`, `Kind` and `Message`
+
+**Dependencies:**
+- **Internal:** AnointedAutomation.Enums (for `SortDirection`)
+- **External:** none (.NET 10.0 framework only)
+
+**Public API Surface:**
+- `FieldRegistry<T>.Register<TField>(string name, Expression<Func<T, TField>> selector)`
+- `SortKey(string field, SortDirection direction)`
+- `SortApplier<T>.Apply(IQueryable<T> source, IReadOnlyList<SortKey> keys)` → `IOrderedQueryable<T>`
+
+**Tests:** `AnointedAutomation.Filtering.Tests` (xunit): `SortApplierTests` covering ordered sorting, stable ties, empty keys, and unknown fields.
+
 ## Key Architectural Notes
 
 1. **Namespace Structure**: Libraries use `AnointedAutomation.{Feature}` pattern with sub-namespaces

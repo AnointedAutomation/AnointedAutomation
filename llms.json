@@ -1330,6 +1330,32 @@
       "notes": "OffsetPageRequest computes Offset as (long)(pageNumber - 1) * pageSize and Limit equals PageSize; a page past the end is valid and empty. KeysetPager.Page validates strict (sort key, id) ordering in the page direction and returns NextCursor null on the last page. CursorCodec uses padded-free base64url JSON and throws CursorFormatException while logging a Warning with token length and the exception."
     },
     {
+      "id": "AnointedAutomation.Filtering",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Typed filter trees and multi-column sort expressions for .NET with no dependencies: register fields by name with selector expressions, build and validate filter trees, and apply stable multi-key sorting to `IQueryable` sources.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Filtering",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Filtering",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Filtering/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Enums"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Filtering"
+      ],
+      "keyTypes": [
+        "FieldRegistry<T>",
+        "SortKey",
+        "SortApplier<T>",
+        "FilterValidationException",
+        "ValidationError"
+      ],
+      "notes": "FieldRegistry<T> registers sortable/filterable fields by name with selector expressions; only string, int, long, decimal, double, bool, DateTime, DateTimeOffset, Guid, enums and their Nullable<> are supported. SortApplier<T>.Apply orders an IQueryable<T> by registered SortKey values using OrderBy/ThenBy expression trees; ties keep source order. Unknown fields throw FilterValidationException with kind UnknownField; duplicate fields throw ArgumentException."
+    },
+    {
       "id": "AnointedAutomation.Imaging",
       "version": "2.0.1",
       "targetFramework": "net10.0",

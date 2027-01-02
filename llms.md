@@ -1586,6 +1586,46 @@ string token = CursorCodec.Encode(cursor);
 KeysetCursor<int, int> decoded = CursorCodec.Decode<int, int>(token, SortDirection.Ascending);
 ```
 
+### AnointedAutomation.Filtering 1.0.0
+
+Typed filter trees and multi-column sort expressions for .NET with no dependencies: register fields by name with selector expressions, build and validate filter trees, and apply stable multi-key sorting to `IQueryable` sources.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums
+- Namespaces: `AnointedAutomation.Filtering`
+- Key types: `FieldRegistry<T>`, `SortKey`, `SortApplier<T>`, `FilterValidationException`, `ValidationError`
+- Notes: `FieldRegistry<T>` registers sortable/filterable fields by name with selector expressions; only `string`, `int`, `long`, `decimal`, `double`, `bool`, `DateTime`, `DateTimeOffset`, `Guid`, enums and their `Nullable<>` are supported. `SortApplier<T>.Apply` orders an `IQueryable<T>` by registered `SortKey` values using `OrderBy`/`ThenBy` expression trees; ties keep source order. Unknown fields throw `FilterValidationException` with kind `UnknownField`; duplicate fields throw `ArgumentException`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Filtering (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Filtering/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Filtering
+```
+
+```csharp
+using AnointedAutomation.Enums;
+using AnointedAutomation.Filtering;
+
+public sealed class Person
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+FieldRegistry<Person> registry = new FieldRegistry<Person>();
+registry.Register("id", person => person.Id);
+registry.Register("name", person => person.Name);
+registry.Register("age", person => person.Age);
+
+SortApplier<Person> applier = new SortApplier<Person>(registry);
+IOrderedQueryable<Person> ordered = applier.Apply(
+    people.AsQueryable(),
+    new List<SortKey>
+    {
+        new SortKey("age", SortDirection.Descending),
+        new SortKey("name", SortDirection.Ascending)
+    });
+```
+
 ### AnointedAutomation.Webhooks 1.0.1
 
 Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.
