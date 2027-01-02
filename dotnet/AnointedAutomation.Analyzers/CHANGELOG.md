@@ -4,6 +4,12 @@
 
 - The shipped `build/AnointedAutomation.Analyzers.globalconfig` turns off eight more third-party rules (SonarAnalyzer S1172, S1144, S1481, S1854, S4487; Roslynator RCS1213, RCS1163; Meziantou MA0046) and enables their Microsoft replacements as errors: IDE0060, IDE0051, IDE0052, IDE0059 and CA1003. It also sets `dotnet_code_quality_unused_parameters = all` and `dotnet_code_quality.CA1003.api_surface = all`.
 - `build/AnointedAutomation.Analyzers.props` sets `EnforceCodeStyleInBuild` to true so the IDE rules run during a build.
+- Add AA0027 (Error): report empty blocks in control statements and standalone nested blocks; catch blocks are left to AA0006. Replaces Sonar S108.
+- Add AA0028 (Error): report nested `if` statements that can be merged with `&&`. Replaces Sonar S1066.
+- Add AA0029 (Error): report reflection calls that request non-public members or use `Activator.CreateInstance` with `nonPublic: true`. Replaces Sonar S3011.
+- Add AA0030 (Error): report comparisons of an unconstrained generic type parameter to `null`. Replaces Sonar S2955.
+- Add AA0031 (Error): report `foreach` loops whose body is only an `if` filter over the loop variable. Replaces Sonar S3267.
+- The package globalconfig sets S108, S1066, S3011, S2955 and S3267 to `none` for consumers.
 
 ## 1.2.1
 

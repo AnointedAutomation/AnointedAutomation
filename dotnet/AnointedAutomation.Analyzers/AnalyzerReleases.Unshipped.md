@@ -22,3 +22,8 @@ AA0016  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0017  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0018  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
 AA0019  | AnointedAutomation.Rules | Error | ParameterCountAnalyzer
+AA0027  | AnointedAutomation.Rules | Error | EmptyBlockAnalyzer
+AA0028  | AnointedAutomation.Rules | Error | MergeableIfAnalyzer
+AA0029  | AnointedAutomation.Rules | Error | ReflectionAccessibilityAnalyzer
+AA0030  | AnointedAutomation.Rules | Error | GenericNullComparisonAnalyzer
+AA0031  | AnointedAutomation.Rules | Error | LoopWhereAnalyzer

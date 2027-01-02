@@ -33,6 +33,11 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0017 | Keep overloads together within each accessibility group | Info, code fix | [Ordering](#member-ordering) |
 | AA0018 | Alphabetize nested types | Info, code fix | [Ordering](#member-ordering) |
 | AA0019 | Keep a method, constructor, local function or delegate to 7 parameters unless a smaller overload exists | Error, no fix | [AA0019](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0019.md) |
+| AA0027 | Empty block | Error, no fix | [AA0027](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0027.md) |
+| AA0028 | Merge nested if statements | Error, no fix | [AA0028](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0028.md) |
+| AA0029 | Reflection bypasses accessibility | Error, no fix | [AA0029](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0029.md) |
+| AA0030 | Unconstrained generic compared to null | Error, no fix | [AA0030](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0030.md) |
+| AA0031 | Filter with Where instead of an if inside the loop | Error, no fix | [AA0031](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0031.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
 

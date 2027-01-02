@@ -21,5 +21,6 @@ namespace AnointedAutomation.Analyzers
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
             description: "An Anointed Automation analyzer option is set to a value it cannot read. The setting is not ignored: the rule uses its declared default and reports this error with the key and the value.");
+
     }
 }
