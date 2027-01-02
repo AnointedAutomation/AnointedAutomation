@@ -310,21 +310,25 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// same on every run.
         /// </summary>
         /// <returns>The concepts.</returns>
+        /// <summary>
+        /// Whether a type is a concrete moral concept to index directly. The fruit leaves are skipped
+        /// because their catalogued virtue entries already index those concepts.
+        /// </summary>
+        /// <param name="type">The type.</param>
+        /// <returns>True when the type is indexed from reflection.</returns>
+        private static bool IsReflectedConcept(Type type)
+        {
+            return type.IsClass
+                && !type.IsAbstract
+                && typeof(MoralConcept).IsAssignableFrom(type)
+                && !typeof(FruitOfTheSpirit).IsAssignableFrom(type)
+                && type != typeof(CataloguedSin)
+                && type.GetConstructor(Type.EmptyTypes) != null;
+        }
+
         private static List<MoralConcept> MoralConceptTypes()
         {
-            List<Type> types = new List<Type>();
-            foreach (Type type in typeof(MoralConcept).Assembly.GetExportedTypes())
-            {
-                if (type.IsClass
-                    && !type.IsAbstract
-                    && typeof(MoralConcept).IsAssignableFrom(type)
-                    && type != typeof(CataloguedSin)
-                    && type.GetConstructor(Type.EmptyTypes) != null)
-                {
-                    types.Add(type);
-                }
-            }
-
+            List<Type> types = typeof(MoralConcept).Assembly.GetExportedTypes().Where(IsReflectedConcept).ToList();
             types.Sort((left, right) => string.CompareOrdinal(left.FullName, right.FullName));
             List<MoralConcept> concepts = new List<MoralConcept>(types.Count);
             foreach (Type type in types)

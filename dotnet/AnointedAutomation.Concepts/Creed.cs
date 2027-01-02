@@ -360,6 +360,12 @@ namespace AnointedAutomation.Concepts
                     continue;
                 }
 
+                // The concrete fruit leaves mirror their catalog entries, which are added explicitly below.
+                if (typeof(FruitOfTheSpirit).IsAssignableFrom(type))
+                {
+                    continue;
+                }
+
                 object? created = System.Activator.CreateInstance(type);
                 if (created == null)
                 {

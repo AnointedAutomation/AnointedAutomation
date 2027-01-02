@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts
     /// love still acts — patiently and kindly (1 Corinthians 13:4).
     /// </para>
     /// </summary>
-    public class Agape : Love
+    public class Agape : Love, IFruitOfTheSpirit
     {
         private const string LeastOfTheseVerse = "Whatever you did for one of the least of these, you did for Me.";
 
@@ -56,6 +56,11 @@ namespace AnointedAutomation.Concepts
             neverFails = true;
             sacrificial = true;
         }
+
+        /// <summary>
+        /// Gets the fruit of the Spirit this love is: <see cref="VirtueId.Love"/>.
+        /// </summary>
+        VirtueId IFruitOfTheSpirit.Fruit => VirtueId.Love;
 
         /// <summary>
         /// Builds agape's repertoire as a behavior tree: the highest-priority applicable response

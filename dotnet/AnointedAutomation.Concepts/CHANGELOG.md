@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.4.0
+One abstract class per fruit of the Spirit (#2075). Additive; `VirtueCatalog` data, `CataloguedVirtue`'s public surface and `SinVirtueMap` are unchanged.
+
+- New `IFruitOfTheSpirit` with `VirtueId Fruit { get; }`, and abstract `FruitOfTheSpirit : MoralConcept, IFruitOfTheSpirit`. Its protected constructor takes a `VirtueId` and reads the entry from `VirtueCatalog`, so `Name`, `Restoration`, `Scripture` and `Upholds(DivineAttribute)` match `CataloguedVirtue` for the same id. `Fruit` is abstract and `[JsonIgnore]`. The shared reading lives in one internal helper used by both classes.
+- New abstract `Joy`, `Peace`, `Patience`, `Kindness`, `Goodness`, `Fidelity`, `Gentleness` and `SelfControl`, each fixing `Fruit` to its own id and naming its Greek word from Galatians 5:22-23 in its XML docs. Twenty-two sealed leaves (`Thankfulness`, `Worship`, `Peacemaking`, `Contentment`, `Comfort`, `Endurance`, `Compassion`, `Forgiveness`, `Generosity`, `Hospitality`, `Righteousness`, `JustRecompense`, `Integrity`, `Trust`, `ObedienceToGod`, `CourageousFaith`, `Diligence`, `Humility`, `Repentance`, `Reverence`, `Purity`, `Wisdom`) inherit the matching fruit (folder `Reality/Morals/Virtues/Fruits/`).
+- `Agape` implements `IFruitOfTheSpirit` explicitly and returns `VirtueId.Love`; `SacrificialLove` inherits it. `Love` and `SelfSeekingLove` are not fruits.
+- `Creed.MoralConcepts()` and `CanonFacts` skip the fruit leaves in reflection, because the catalog entries already supply those virtues; the creed and canon content is unchanged.
+
 ## 5.3.0
 Scripture-first grounding and evidence verification (#1903). Additive; existing prompts, prompt ids and public constructors are unchanged.
 
