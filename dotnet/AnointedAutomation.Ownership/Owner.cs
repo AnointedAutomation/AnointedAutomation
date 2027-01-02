@@ -90,6 +90,95 @@ namespace AnointedAutomation.Ownership
         }
 
         /// <summary>
+        /// Opens a shared read lease over a projection of the payload. Any number of read leases may overlap while
+        /// no write lease is open. The lease lives until <see cref="ReadLease{TView}.Dispose"/>, not until its last
+        /// use, and move and release are rejected while any lease is live.
+        /// </summary>
+        /// <typeparam name="TView">The projected view type.</typeparam>
+        /// <param name="project">Projects the payload to a view. Must not be null.</param>
+        /// <returns>A read lease whose <see cref="ReadLease{TView}.Value"/> returns the projection.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
+        /// <exception cref="OwnershipViolationException">A write lease is open
+        /// (<see cref="OwnershipResult.ExclusiveLeaseActive"/>), or the owner was moved or released.</exception>
+        public ReadLease<TView> BorrowRead<TView>(Func<T, TView> project)
+        {
+            if (project == null)
+            {
+                throw new ArgumentNullException(nameof(project));
+            }
+
+            OwnershipResult result;
+            uint leaseGeneration;
+            lock (gate)
+            {
+                result = cell.BeginShared(out leaseGeneration);
+                if (result != OwnershipResult.Success)
+                {
+                    throw new OwnershipViolationException(result);
+                }
+            }
+
+            return new ReadLease<TView>(
+                (generation, exclusiveLease) =>
+                {
+                    lock (gate)
+                    {
+                        return cell.CheckLease(generation, exclusiveLease);
+                    }
+                },
+                generation =>
+                {
+                    lock (gate)
+                    {
+                        return cell.EndShared(generation);
+                    }
+                },
+                () => project(value),
+                leaseGeneration);
+        }
+
+        /// <summary>
+        /// Opens an exclusive write lease on the payload. One write lease may be open while no shared lease is
+        /// open. The lease lives until <see cref="WriteLease{T}.Dispose"/>, not until its last use, and move and
+        /// release are rejected while the lease is live.
+        /// </summary>
+        /// <returns>A write lease whose <see cref="WriteLease{T}.Value"/> returns the payload.</returns>
+        /// <exception cref="OwnershipViolationException">A shared or exclusive lease is open
+        /// (<see cref="OwnershipResult.SharedLeaseActive"/> or <see cref="OwnershipResult.ExclusiveLeaseActive"/>),
+        /// or the owner was moved or released.</exception>
+        public WriteLease<T> BorrowWrite()
+        {
+            OwnershipResult result;
+            uint leaseGeneration;
+            lock (gate)
+            {
+                result = cell.BeginExclusive(out leaseGeneration);
+                if (result != OwnershipResult.Success)
+                {
+                    throw new OwnershipViolationException(result);
+                }
+            }
+
+            return new WriteLease<T>(
+                (generation, exclusiveLease) =>
+                {
+                    lock (gate)
+                    {
+                        return cell.CheckLease(generation, exclusiveLease);
+                    }
+                },
+                generation =>
+                {
+                    lock (gate)
+                    {
+                        return cell.EndExclusive(generation);
+                    }
+                },
+                () => value,
+                leaseGeneration);
+        }
+
+        /// <summary>
         /// Creates the payload and takes exclusive ownership of it.
         /// </summary>
         /// <param name="factory">The exclusive factory. Must not be null and must not return null.</param>
