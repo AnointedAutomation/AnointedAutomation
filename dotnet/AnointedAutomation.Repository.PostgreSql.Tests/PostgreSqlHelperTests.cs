@@ -25,16 +25,23 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         }
 
         [Fact]
-        public void PostgreSqlHelper_ImplementsIAsyncDisposable()
+        public async Task PostgreSqlHelper_ImplementsIAsyncDisposable()
         {
-            PostgreSqlHelper helper = new PostgreSqlHelper("Host=localhost;Database=test;");
+            await using PostgreSqlHelper helper = new PostgreSqlHelper("Host=localhost;Database=test;");
             Assert.IsAssignableFrom<IAsyncDisposable>(helper);
         }
 
         [Fact]
-        public void QuoteIdentifier_WrapsSegmentInDoubleQuotes()
+        public async Task QuoteIdentifier_DoublesEmbeddedQuotes()
         {
-            PostgreSqlHelper helper = new PostgreSqlHelper("Host=localhost;Database=test;");
+            await using PostgreSqlHelper helper = new PostgreSqlHelper("Host=localhost;Database=test;");
+            Assert.Equal("\"a\"\"b\"", helper.QuoteIdentifier("a\"b"));
+        }
+
+        [Fact]
+        public async Task QuoteIdentifier_WrapsSegmentInDoubleQuotes()
+        {
+            await using PostgreSqlHelper helper = new PostgreSqlHelper("Host=localhost;Database=test;");
             string quoted = helper.QuoteIdentifier("Table");
             Assert.Equal("\"Table\"", quoted);
         }
