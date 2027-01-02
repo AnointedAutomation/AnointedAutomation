@@ -143,7 +143,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(34, lines.Length);
+            Assert.Equal(36, lines.Length);
             Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -155,6 +155,8 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
                 lines);
             Assert.Contains("median-absolute-deviation\t", result.Output);
             Assert.Contains("robust-outlier-indices\t", result.Output);
+            Assert.Contains(lines, line => line.StartsWith("period-index\t", StringComparison.Ordinal));
+            Assert.Contains(lines, line => line.StartsWith("next-occurrence\t", StringComparison.Ordinal));
         }
 
         /// <summary>
