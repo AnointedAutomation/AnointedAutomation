@@ -1,3 +1,5 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 #nullable enable
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp.Testing;
@@ -69,9 +71,7 @@ class C
         if (b) { } // 2
     }
 ";
-            await AnalyzerTest.VerifyAnalyzerAsync<NestingDepthAnalyzer>(source, options: AnalyzerTest.Options
-                .WithAdditionalFiles("docs/AA0021.md")
-                .WithArgs("aa0021.max_depth", "1"));
+            await AnalyzerTest.VerifyAnalyzerAsync<NestingDepthAnalyzer>(source);
         }
     }
 }

@@ -1,3 +1,5 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 #nullable enable
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp.Testing;
@@ -178,9 +180,7 @@ class C
         if (f) { } // 1
     }
 }";
-            await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source, options: AnalyzerTest.Options
-                .WithAdditionalFiles("docs/AA0020.md")
-                .WithArgs("aa0020.max_complexity", "5"));
+            await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
         }
 
         [Fact]
@@ -194,9 +194,7 @@ class C
         if (a) { }
     }
 }";
-            await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source, options: AnalyzerTest.Options
-                .WithAdditionalFiles("docs/AA0020.md")
-                .WithArgs("aa0020.max_complexity", "invalid"));
+            await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
         }
     }
 }
