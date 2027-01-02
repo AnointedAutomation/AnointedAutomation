@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.IO;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
@@ -49,14 +50,27 @@ namespace AnointedAutomation.Analyzers
 
         private static void Analyze(SyntaxNodeAnalysisContext context)
         {
-            var declaration = (TypeDeclarationSyntax)context.Node;
+            TypeDeclarationSyntax declaration = (TypeDeclarationSyntax)context.Node;
             if (GeneratedCode.IsGenerated(declaration.SyntaxTree))
+            {
+                return;
+            }
+
+            // Only check top-level types: a nested type cannot match the file name by design.
+            if (declaration.Parent is TypeDeclarationSyntax)
             {
                 return;
             }
 
             string fileName = Path.GetFileNameWithoutExtension(context.Node.SyntaxTree.FilePath);
             string typeName = declaration.Identifier.ValueText;
+
+            // Partial-class files use a dotted name (Type.Part.cs); the leading segment is the type name.
+            string baseName = fileName.Split('.')[0];
+            if (string.Equals(baseName, typeName, StringComparison.Ordinal))
+            {
+                return;
+            }
 
             if (!string.Equals(fileName, typeName, StringComparison.Ordinal))
             {

@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -45,13 +47,19 @@ namespace AnointedAutomation.Analyzers
 
         private static void Analyze(SyntaxNodeAnalysisContext context)
         {
-            var creation = (ObjectCreationExpressionSyntax)context.Node;
+            // Skip net472 targets where System.Threading.Lock is not available.
+            if (context.Node.SyntaxTree.Options is CSharpParseOptions parseOpts && parseOpts.PreprocessorSymbolNames.Contains("NET472"))
+            {
+                return;
+            }
+
+            ObjectCreationExpressionSyntax creation = (ObjectCreationExpressionSyntax)context.Node;
             if (GeneratedCode.IsGenerated(creation.SyntaxTree))
             {
                 return;
             }
 
-            if (creation.Type is not PredefinedTypeSyntax pt || pt.Keyword.ValueText != "object")
+            if (creation.Type is not PredefinedTypeSyntax pt || !string.Equals(pt.Keyword.ValueText, "object", StringComparison.Ordinal))
             {
                 return;
             }
