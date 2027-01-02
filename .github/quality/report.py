@@ -6,8 +6,6 @@ from collections import Counter
 from pathlib import Path
 import subprocess
 
-import lizard
-
 root = Path.cwd()
 tools = Path(__file__).resolve().parent
 sources = [p for p in root.rglob('*') if p.is_file() and not p.is_symlink()]
@@ -15,10 +13,8 @@ counts = Counter()
 report = (tools / 'quality.tsv').open('w', encoding='utf-8')
 report.write('Path\tLine\tMetric\tFinding\n')
 
-
 def escape(value):
     return str(value).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-
 
 def warn(path, line, metric, message):
     counts[metric] += 1
@@ -26,19 +22,20 @@ def warn(path, line, metric, message):
     print(f'::warning file={location},line={int(line)},title={metric}::{escape(message)}')
     report.write(f'{path}\t{line}\t{metric}\t{message}\n')
 
-
 def diagnostics(lines):
     for row in lines.splitlines():
         path, line, rule, message = row.split('\t', 3)
         metric = {'CA1502': 'Cyclomatic', 'complexity': 'Cyclomatic',
                   'S3776': 'Cognitive', 'sonar/cognitive-complexity': 'Cognitive',
+                  'AA0020': 'Cognitive', 'AA0021': 'Nesting', 'AA0022': 'Length',
                   'Parameters': 'Parameters', 'max-params': 'Parameters', 'Scan': 'Scan'}[rule]
         warn(path, line, metric, f'{rule} - {message}')
-
 
 def files(extensions):
     return sorted(str(p.relative_to(root)) for p in sources if p.suffix.lower() in extensions.split())
 
+def files(extensions):
+    return sorted(str(p.relative_to(root)) for p in sources if p.suffix.lower() in extensions.split())
 
 web = files('.js .jsx .mjs .cjs .ts .tsx .html .htm')
 if web:
@@ -55,8 +52,8 @@ other = files('.cpp .cc .cxx .c .h .hpp .py .swift .kt .php .java')
 for source in lizard.analyze_files(other, exts=lizard.get_extensions(['cognitive'])):
     for fn in source.function_list:
         for metric, value, limit in [('Cyclomatic', fn.cyclomatic_complexity, 10),
-                                     ('Cognitive', fn.cognitive_complexity, 15),
-                                     ('Parameters', fn.parameter_count, 7)]:
+                                      ('Cognitive', fn.cognitive_complexity, 15),
+                                      ('Parameters', fn.parameter_count, 7)]:
             if value > limit:
                 warn(source.filename, fn.start_line, metric, f'{fn.name} - {value} (limit {limit})')
 
@@ -71,13 +68,13 @@ for pair in pairs['duplicates']:
 report.close()
 summary = ['## Code quality warnings', '', '| Metric | Threshold | Findings |', '|---|---|---:|']
 for metric, threshold in [('Cyclomatic', '> 10'), ('Cognitive', '> 15'),
-                          ('Parameters', '> 7'), ('Duplication', '5 lines and 50 tokens')]:
+                           ('Parameters', '> 7'), ('Duplication', '5 lines and 50 tokens')]:
     summary.append(f'| {metric} | {threshold} | {counts[metric]} |')
 summary.extend(['', 'Full list in the quality-report artifact. GitHub limits inline annotations.',
                 'Includes tests. C# uses source analysis without project builds or generators.',
                 'ESLint and SonarJS cover web code. Lizard covers other supported languages.'])
 if counts['Scan']:
-    summary.append(f"**Incomplete scan** - {counts['Scan']} parser warnings. See the report.")
+    summary.append(f'**Incomplete scan** - {counts['Scan']} parser warnings. See the report.')
 with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
     print('\n'.join(summary), file=stream)
 print('\n'.join(summary))

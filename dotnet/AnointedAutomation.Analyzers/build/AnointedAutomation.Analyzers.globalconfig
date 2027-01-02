@@ -11,10 +11,20 @@
 # .globalconfig defaults to 100 and any other global file to 0, so this file sets 1000 to beat a consumer's own global
 # config that sets S107 to warning or error. An .editorconfig entry beats every global config regardless of level, and
 # a command line -warnaserror or -nowarn beats both; a consumer must not set S107 there.
+
 is_global = true
 global_level = 1000
 
 dotnet_diagnostic.S107.severity = none
+
+# AA0020 replaces S3776 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+dotnet_diagnostic.S3776.severity = none
+
+# AA0021 replaces S134 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+dotnet_diagnostic.S134.severity = none
+
+# AA0022 replaces S138 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
+dotnet_diagnostic.S138.severity = none
 
 # Microsoft rule replaces S1172, RCS1163 (epic https://github.com/AnointedAutomation/AnointedAutomation/issues/1748)
 dotnet_diagnostic.S1172.severity = none
