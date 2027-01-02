@@ -2170,7 +2170,6 @@ Global
 		{B8C965A6-B827-4E0F-827D-6AD64C422EE6}.Release|x86.ActiveCfg = Release|x86
 		{B8C965A6-B827-4E0F-827D-6AD64C422EE6}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
-	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection

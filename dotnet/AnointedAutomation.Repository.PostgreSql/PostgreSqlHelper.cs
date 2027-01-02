@@ -362,7 +362,6 @@ namespace AnointedAutomation.Repository.PostgreSql
         {
             NpgsqlCommand command = connection.CreateCommand();
             command.CommandText = sql;
-            command.CommandTimeout = 30;
             if (transaction != null)
             {
                 command.Transaction = transaction;
@@ -434,9 +433,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return normalized;
             }
 
-            if (value is Enum enumValue)
+            if (value != null && value.GetType().IsEnum)
             {
-                return Convert.ChangeType(enumValue, Enum.GetUnderlyingType(enumValue.GetType()), CultureInfo.InvariantCulture);
+                return Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture);
             }
 
             return value;
@@ -444,19 +443,24 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object? NormalizeTemporalValue(object value, NpgsqlDbType dbType)
         {
-            if (value is DateTime dateTime && dbType == NpgsqlDbType.TimestampTz && dateTime.Kind == DateTimeKind.Unspecified)
+            if (value != null && value.GetType() == typeof(DateTime) && dbType == NpgsqlDbType.TimestampTz)
             {
-                return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
+                DateTime dateTime = (DateTime)value;
+                if (dateTime.Kind == DateTimeKind.Unspecified || dateTime.Kind == DateTimeKind.Local)
+                {
+                    return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
+                }
+                return dateTime;
             }
 
-            if (value is DateTime dateTime2 && dbType == NpgsqlDbType.Timestamp && dateTime2.Kind != DateTimeKind.Unspecified)
+            if (value != null && value.GetType() == typeof(DateTime) && dbType == NpgsqlDbType.Timestamp && ((DateTime)value).Kind != DateTimeKind.Unspecified)
             {
-                return DateTime.SpecifyKind(dateTime2, DateTimeKind.Unspecified);
+                return DateTime.SpecifyKind((DateTime)value, DateTimeKind.Unspecified);
             }
 
-            if (value is DateTimeOffset dateTimeOffset && dbType == NpgsqlDbType.TimestampTz)
+            if (value != null && value.GetType() == typeof(DateTimeOffset) && dbType == NpgsqlDbType.TimestampTz)
             {
-                return dateTimeOffset.ToUniversalTime();
+                return ((DateTimeOffset)value).ToUniversalTime();
             }
 
             return null;
@@ -492,7 +496,6 @@ namespace AnointedAutomation.Repository.PostgreSql
                 cancellationToken.ThrowIfCancellationRequested();
                 await using NpgsqlCommand command = usedConnection.CreateCommand();
                 command.CommandText = sql;
-                command.CommandTimeout = 30;
                 if (transaction != null)
                 {
                     command.Transaction = transaction;
@@ -593,10 +596,15 @@ namespace AnointedAutomation.Repository.PostgreSql
                     return;
                 }
 
-                _completed = true;
                 try
                 {
                     await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    _completed = true;
+                }
+                catch
+                {
+                    _completed = false;
+                    throw;
                 }
                 finally
                 {
@@ -698,7 +706,6 @@ namespace AnointedAutomation.Repository.PostgreSql
                 await using NpgsqlCommand command = connection.CreateCommand();
                 command.Transaction = transaction;
                 command.CommandText = sql;
-                command.CommandTimeout = 30;
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
         }

@@ -76,12 +76,14 @@ namespace AnointedAutomation.Repository.PostgreSql
             [typeof(byte)] = NpgsqlDbType.Smallint,
             [typeof(sbyte)] = NpgsqlDbType.Smallint,
             [typeof(bool)] = NpgsqlDbType.Boolean,
-            [typeof(DateTime)] = NpgsqlDbType.Timestamp,
+            [typeof(DateOnly)] = NpgsqlDbType.Date,
+            [typeof(DateTime)] = NpgsqlDbType.TimestampTz,
             [typeof(DateTimeOffset)] = NpgsqlDbType.TimestampTz,
             [typeof(TimeSpan)] = NpgsqlDbType.Interval,
             [typeof(Guid)] = NpgsqlDbType.Uuid,
             [typeof(decimal)] = NpgsqlDbType.Numeric,
             [typeof(double)] = NpgsqlDbType.Double,
+            [typeof(string[])] = NpgsqlDbType.Jsonb,
             [typeof(float)] = NpgsqlDbType.Real,
             [typeof(byte[])] = NpgsqlDbType.Bytea
         };
@@ -415,8 +417,9 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object ConvertDateTimeOffset(object value)
         {
-            if (value is DateTime dateTime)
+            if (value != null && value.GetType() == typeof(DateTime))
             {
+                DateTime dateTime = (DateTime)value;
                 if (dateTime.Kind == DateTimeKind.Unspecified)
                 {
                     dateTime = DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
@@ -425,9 +428,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return new DateTimeOffset(dateTime);
             }
 
-            if (value is string dateString)
+            if (value != null && value.GetType() == typeof(string))
             {
-                return DateTimeOffset.Parse(dateString, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                return DateTimeOffset.Parse(value as string, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
             }
 
             return (DateTimeOffset)Convert.ChangeType(value, typeof(DateTimeOffset), CultureInfo.InvariantCulture);
@@ -435,9 +438,9 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object ConvertEnum(object value, Type underlying)
         {
-            if (value is string enumString)
+            if (value != null && value.GetType() == typeof(string))
             {
-                return Enum.Parse(underlying, enumString, true);
+                return Enum.Parse(underlying, value as string, true);
             }
 
             return Enum.ToObject(underlying, value);
@@ -456,6 +459,16 @@ namespace AnointedAutomation.Repository.PostgreSql
                 underlying = nullableUnderlying;
             }
 
+            if (value == null || value == DBNull.Value)
+            {
+                if (nullableUnderlying != null)
+                {
+                    return null;
+                }
+
+                throw new InvalidOperationException($"Column value is NULL but property '{targetType.Name}' is non-nullable.");
+            }
+
             if (underlying.IsInstanceOfType(value))
             {
                 return value;
@@ -466,9 +479,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return ConvertEnum(value, underlying);
             }
 
-            if (underlying == typeof(Guid) && value is string guidString)
+            if (underlying == typeof(Guid) && value != null && value.GetType() == typeof(string))
             {
-                return Guid.Parse(guidString);
+                return Guid.Parse(value as string);
             }
 
             if (underlying == typeof(DateTimeOffset))
@@ -476,9 +489,9 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return ConvertDateTimeOffset(value);
             }
 
-            if (underlying == typeof(DateTime) && value is DateTimeOffset dateTimeOffset)
+            if (underlying == typeof(DateTime) && value != null && value.GetType() == typeof(DateTimeOffset))
             {
-                return dateTimeOffset.UtcDateTime;
+                return ConvertDateTimeOffset(value);
             }
 
             return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
@@ -593,8 +606,14 @@ namespace AnointedAutomation.Repository.PostgreSql
             for (int i = 0; i < _columns.Count; i++)
             {
                 int ordinal = ordinals[i];
-                if (ordinal < 0 || reader.IsDBNull(ordinal))
+                if (ordinal < 0)
                 {
+                    throw new InvalidOperationException($"Column at ordinal {i} was not found in the result set. Ensure the query includes all required columns.");
+                }
+
+                if (reader.IsDBNull(ordinal))
+                {
+                    _columns[i].SetValue(entity, null);
                     continue;
                 }
 
