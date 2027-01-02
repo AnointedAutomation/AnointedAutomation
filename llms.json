@@ -916,7 +916,7 @@
       "id": "AnointedAutomation.Ownership.Analyzers",
       "version": "1.0.0",
       "targetFramework": "netstandard2.0",
-      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).",
+      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move) and AA1013 (conflicting captures in concurrent operations).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
       "dependencies": {
