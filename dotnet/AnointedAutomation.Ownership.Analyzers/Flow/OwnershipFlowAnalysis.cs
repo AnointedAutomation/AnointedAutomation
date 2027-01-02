@@ -410,7 +410,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 Owned = first.Owned || second.Owned,
                 LiveLeases = first.LiveLeases.Union(second.LiveLeases),
                 OwnerResourceId = first.OwnerResourceId == second.OwnerResourceId ? first.OwnerResourceId : null,
-                LiveLeaseResourceIds = first.LiveLeaseResourceIds.Union(second.LiveLeaseResourceIds)
+                LiveLeaseResourceIds = first.LiveLeaseResourceIds.Intersect(second.LiveLeaseResourceIds)
             };
         }
         private static void MergeBindings(
@@ -514,6 +514,11 @@ namespace AnointedAutomation.Ownership.Analyzers
             bool collectUses)
         {
             IMethodSymbol method = invocation.TargetMethod;
+            if (TryProcessDisposeInvocation(invocation, method, state, analysisContext, collectUses))
+            {
+                return -1;
+            }
+
             if (analysisContext.Symbols.IsOwnerType(method.ContainingType))
             {
                 int ownerResult = ProcessOwnerInvocation(invocation, method, state, analysisContext, collectUses);
