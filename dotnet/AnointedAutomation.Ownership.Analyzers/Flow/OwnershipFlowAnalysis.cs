@@ -192,7 +192,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             int binding = state.GetBinding(checkedSymbol);
             state.SetResource(binding, new ResourceFacts
             {
-                Flags = facts.Flags & ~OwnerStates.Live,
+                Flags = (facts.Flags & ~OwnerStates.Live) | OwnerStates.Released,
                 Owned = facts.Owned,
                 LiveLeases = facts.LiveLeases,
                 Location = facts.Location
@@ -265,7 +265,8 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
         private static IOperation? ResolveFlowCapture(IOperation? operation, ControlFlowGraph cfg)
         {
-            if (operation is not IFlowCaptureReferenceOperation reference)
+            IFlowCaptureReferenceOperation? reference = operation as IFlowCaptureReferenceOperation;
+            if (reference == null)
             {
                 return operation;
             }
@@ -274,7 +275,8 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 foreach (IOperation candidate in block.Operations)
                 {
-                    if (candidate is IFlowCaptureOperation capture && capture.Id.Equals(reference.Id))
+                    IFlowCaptureOperation? capture = candidate as IFlowCaptureOperation;
+                    if (capture != null && capture.Id.Equals(reference.Id))
                     {
                         return capture.Value;
                     }
@@ -619,6 +621,12 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
             if (expression == null)
             {
                 return -1;
+            }
+
+            IOperation? current = Unwrap(expression);
+            if (current is IFlowCaptureReferenceOperation flowCaptureReference)
+            {
+                return state.GetCapture(flowCaptureReference.Id);
             }
 
             if (TryGetReferencedSymbol(expression, out ISymbol? symbol))
@@ -1026,7 +1034,9 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
                 or IParameterReferenceOperation
                 or IConversionOperation
                 or IParenthesizedOperation
-                or IArgumentOperation)
+                or IArgumentOperation
+                or IFlowCaptureOperation
+                or IFlowCaptureReferenceOperation)
             {
                 return ProcessReference(operation, state, analysisContext, collectUses);
             }
@@ -1064,6 +1074,41 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
 
             return int.MinValue;
         }
+        private static int ProcessPropertyReference(
+            IPropertyReferenceOperation propertyReference,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (propertyReference.Instance != null)
+            {
+                ProcessOperation(propertyReference.Instance, state, analysisContext, collectUses);
+            }
+
+            foreach (IArgumentOperation argument in propertyReference.Arguments)
+            {
+                ProcessOperation(argument, state, analysisContext, collectUses);
+            }
+
+            return -1;
+        }
+
+        private static int ProcessFlowCapture(
+            IFlowCaptureOperation flowCapture,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            int valueResource = ProcessOperation(flowCapture.Value, state, analysisContext, collectUses);
+            if (valueResource < 0)
+            {
+                valueResource = analysisContext.GetOrCreateCaptureResource(flowCapture.Id);
+            }
+
+            state.SetCapture(flowCapture.Id, valueResource);
+            return valueResource;
+        }
+
         private static int ProcessReference(
             IOperation operation,
             StateBuilder state,
@@ -1073,15 +1118,7 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
             switch (operation)
             {
                 case IPropertyReferenceOperation propertyReference:
-                    if (propertyReference.Instance != null)
-                    {
-                        ProcessOperation(propertyReference.Instance, state, analysisContext, collectUses);
-                    }
-                    foreach (IArgumentOperation argument in propertyReference.Arguments)
-                    {
-                        ProcessOperation(argument, state, analysisContext, collectUses);
-                    }
-                    return -1;
+                    return ProcessPropertyReference(propertyReference, state, analysisContext, collectUses);
 
                 case ILocalReferenceOperation localReference:
                     return ProcessSymbolReference(localReference, localReference.Local, state, analysisContext, collectUses);
@@ -1097,6 +1134,12 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
 
                 case IArgumentOperation argument:
                     return ProcessOperation(argument.Value, state, analysisContext, collectUses);
+
+                case IFlowCaptureOperation flowCapture:
+                    return ProcessFlowCapture(flowCapture, state, analysisContext, collectUses);
+
+                case IFlowCaptureReferenceOperation flowCaptureReference:
+                    return state.GetCapture(flowCaptureReference.Id);
 
                 default:
                     return -1;
@@ -1320,6 +1363,7 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
         }
         private sealed class AnalysisContext
         {
+            private readonly Dictionary<CaptureId, int> _captureResources = new Dictionary<CaptureId, int>();
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
@@ -1365,6 +1409,28 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
                 };
             }
 
+            internal int GetOrCreateCaptureResource(CaptureId captureId)
+            {
+                if (_captureResources.TryGetValue(captureId, out int resourceId))
+                {
+                    return resourceId;
+                }
+
+                resourceId = AllocateResourceId();
+                _captureResources.Add(captureId, resourceId);
+                return resourceId;
+            }
+
+            internal int GetCaptureResource(CaptureId captureId)
+            {
+                if (_captureResources.TryGetValue(captureId, out int resourceId))
+                {
+                    return resourceId;
+                }
+
+                return -1;
+            }
+
             internal int GetOrCreateOperationResource(IOperation operation)
             {
                 if (_operationResources.TryGetValue(operation, out int resourceId))
@@ -1391,6 +1457,7 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
         private sealed class StateBuilder
         {
             private readonly Dictionary<ISymbol, int> _bindings;
+            private readonly Dictionary<CaptureId, int> _captures;
             private readonly Dictionary<int, ResourceFacts> _resources;
 
             internal StateBuilder(OwnershipState state)
@@ -1406,11 +1473,22 @@ private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperati
                 {
                     _resources.Add(pair.Key, pair.Value);
                 }
+
+                _captures = new Dictionary<CaptureId, int>();
             }
 
-internal int GetBinding(ISymbol symbol)
+            internal int GetBinding(ISymbol symbol)
             {
                 if (_bindings.TryGetValue(symbol, out int resourceId))
+                {
+                    return resourceId;
+                }
+                return -1;
+            }
+
+            internal int GetCapture(CaptureId captureId)
+            {
+                if (_captures.TryGetValue(captureId, out int resourceId))
                 {
                     return resourceId;
                 }
@@ -1429,6 +1507,11 @@ internal int GetBinding(ISymbol symbol)
             internal void SetBinding(ISymbol symbol, int resourceId)
             {
                 _bindings[symbol] = resourceId;
+            }
+
+            internal void SetCapture(CaptureId captureId, int resourceId)
+            {
+                _captures[captureId] = resourceId;
             }
 
             internal void SetResource(int resourceId, ResourceFacts facts)
