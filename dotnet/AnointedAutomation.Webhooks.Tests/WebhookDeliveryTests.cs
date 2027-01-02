@@ -12,6 +12,8 @@ namespace AnointedAutomation.Webhooks.Tests
     /// </summary>
     public class WebhookDeliveryTests
     {
+
+        private const string AaDuplicateLiteral1 = "evt_1";
         /// <summary>
         /// Proves that an empty payload is accepted by the constructor, because it is data intake reports as a
         /// problem rather than a misuse of the envelope type.
@@ -43,11 +45,11 @@ namespace AnointedAutomation.Webhooks.Tests
             DateTimeOffset receivedAt = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero);
 
             Assert.Throws<ArgumentNullException>(
-                () => new WebhookDelivery(null!, "evt_1", receivedAt, null, new byte[] { 1 }, Headers()));
+                () => new WebhookDelivery(null!, AaDuplicateLiteral1, receivedAt, null, new byte[] { 1 }, Headers()));
             Assert.Throws<ArgumentNullException>(
                 () => new WebhookDelivery("acme", null!, receivedAt, null, new byte[] { 1 }, Headers()));
             Assert.Throws<ArgumentNullException>(
-                () => new WebhookDelivery("acme", "evt_1", receivedAt, null, new byte[] { 1 }, null!));
+                () => new WebhookDelivery("acme", AaDuplicateLiteral1, receivedAt, null, new byte[] { 1 }, null!));
         }
 
         /// <summary>
@@ -64,14 +66,14 @@ namespace AnointedAutomation.Webhooks.Tests
 
             WebhookDelivery delivery = new WebhookDelivery(
                 "acme",
-                "evt_1",
+                AaDuplicateLiteral1,
                 receivedAt,
                 null,
                 new ReadOnlyMemory<byte>(backing, 1, 3),
                 headers);
 
             Assert.Equal("acme", delivery.Source);
-            Assert.Equal("evt_1", delivery.DeliveryId);
+            Assert.Equal(AaDuplicateLiteral1, delivery.DeliveryId);
             Assert.Equal(receivedAt, delivery.ReceivedAt);
             Assert.Null(delivery.SentAt);
             Assert.Equal(new byte[] { 1, 2, 3 }, delivery.Payload.ToArray());

@@ -275,6 +275,8 @@ namespace AnointedAutomation.SSO.Tests
     public partial class AnointedClaimsTests
     {
 
+        private const string AaDuplicateLiteral1 = "a@b.c";
+
         [Fact]
         public void EmailVerified_Missing_False()
         {
@@ -292,7 +294,7 @@ namespace AnointedAutomation.SSO.Tests
         [Fact]
         public void MissingSub_Throws()
         {
-            Assert.Throws<InvalidOperationException>(() => Principal(new Claim("email", "a@b.c")).GetAnointedSubject());
+            Assert.Throws<InvalidOperationException>(() => Principal(new Claim("email", AaDuplicateLiteral1)).GetAnointedSubject());
         }
 
         [Fact]

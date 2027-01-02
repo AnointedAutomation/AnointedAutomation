@@ -15,6 +15,9 @@ namespace AnointedAutomation.Firecrawl.Tests
     /// <summary>Tests for <see cref="FirecrawlClient.SearchAsync"/>.</summary>
     public sealed class FirecrawlSearchTests
     {
+
+        private const string AaDuplicateLiteral1 = "fc-test";
+        private const string AaDuplicateLiteral2 = "bakery";
         private const string TwoResults = "{\"success\":true,\"data\":{\"web\":["
             + "{\"url\":\"https://a.example\",\"title\":\"A\",\"description\":\"da\",\"markdown\":\"# A\"},"
             + "{\"url\":\"https://b.example\",\"title\":\"B\",\"markdown\":\"# B\"}]}}";
@@ -26,7 +29,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             CapturingHandler handler = new CapturingHandler(HttpStatusCode.OK, TwoResults);
             using HttpClient http = new HttpClient(handler);
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-                () => new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 0, false, CancellationToken.None));
+                () => new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 0, false, CancellationToken.None));
             Assert.Null(handler.Method);
         }
 
@@ -35,7 +38,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         public async Task SearchAsync_MapsWebResults()
         {
             using HttpClient http = new HttpClient(new CapturingHandler(HttpStatusCode.OK, TwoResults));
-            IReadOnlyList<FirecrawlSearchResult> results = await new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 2, true, CancellationToken.None);
+            IReadOnlyList<FirecrawlSearchResult> results = await new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 2, true, CancellationToken.None);
 
             Assert.Equal(2, results.Count);
             Assert.Equal(new FirecrawlSearchResult("https://a.example", "A", "da", "# A"), results[0]);
@@ -48,7 +51,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             CapturingHandler handler = new CapturingHandler(HttpStatusCode.OK, TwoResults);
             using HttpClient http = new HttpClient(handler);
-            await new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 3, true, CancellationToken.None);
+            await new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 3, true, CancellationToken.None);
 
             using JsonDocument body = JsonDocument.Parse(handler.Body!);
             JsonElement formats = body.RootElement.GetProperty("scrapeOptions").GetProperty("formats");
@@ -62,13 +65,13 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             CapturingHandler handler = new CapturingHandler(HttpStatusCode.OK, TwoResults);
             using HttpClient http = new HttpClient(handler);
-            await new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 3, false, CancellationToken.None);
+            await new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 3, false, CancellationToken.None);
 
             Assert.Equal(HttpMethod.Post, handler.Method);
             Assert.Equal(FirecrawlClient.SearchEndpoint, handler.RequestUri);
             Assert.Equal("Bearer fc-test", handler.Authorization);
             using JsonDocument body = JsonDocument.Parse(handler.Body!);
-            Assert.Equal("bakery", body.RootElement.GetProperty("query").GetString());
+            Assert.Equal(AaDuplicateLiteral2, body.RootElement.GetProperty("query").GetString());
             Assert.Equal(3, body.RootElement.GetProperty("limit").GetInt32());
             Assert.False(body.RootElement.TryGetProperty("scrapeOptions", out _));
         }
@@ -80,7 +83,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             CapturingHandler handler = new CapturingHandler(HttpStatusCode.OK, TwoResults);
             using HttpClient http = new HttpClient(handler);
             await Assert.ThrowsAsync<ArgumentException>(
-                () => new FirecrawlClient(http, "fc-test").SearchAsync(new string('q', 501), 2, false, CancellationToken.None));
+                () => new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(new string('q', 501), 2, false, CancellationToken.None));
             Assert.Null(handler.Method);
         }
 
@@ -90,7 +93,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             using HttpClient http = new HttpClient(new CapturingHandler(HttpStatusCode.TooManyRequests, "{}"));
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(
-                () => new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 2, false, CancellationToken.None));
+                () => new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 2, false, CancellationToken.None));
             Assert.Equal(FirecrawlFailure.RateLimited, error.kind);
         }
 
@@ -100,7 +103,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             string json = "{\"success\":true,\"data\":{\"web\":[{\"title\":\"No url\"},{\"url\":\"https://b.example\",\"title\":\"B\"}]}}";
             using HttpClient http = new HttpClient(new CapturingHandler(HttpStatusCode.OK, json));
-            IReadOnlyList<FirecrawlSearchResult> results = await new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 2, false, CancellationToken.None);
+            IReadOnlyList<FirecrawlSearchResult> results = await new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 2, false, CancellationToken.None);
 
             FirecrawlSearchResult only = Assert.Single(results);
             Assert.Equal("https://b.example", only.Url);
@@ -112,7 +115,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             using HttpClient http = new HttpClient(new CapturingHandler(HttpStatusCode.OK, "{\"success\":false,\"data\":{\"web\":[]}}"));
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(
-                () => new FirecrawlClient(http, "fc-test").SearchAsync("bakery", 2, false, CancellationToken.None));
+                () => new FirecrawlClient(http, AaDuplicateLiteral1).SearchAsync(AaDuplicateLiteral2, 2, false, CancellationToken.None));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
         }
 

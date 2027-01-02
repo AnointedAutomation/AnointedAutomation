@@ -11,12 +11,13 @@ namespace AnointedAutomation.Scheduling.Tests
 {
     public class RecurrenceCalculatorTests
     {
+        private const string NewYorkTimeZone = "America/New_York";
 
         /// <summary>Proves Between returns all occurrences when exactly MaxOccurrences fall in the window.</summary>
         [Fact]
         public void Between_ExactlyMaxOccurrences_ReturnsAll()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -35,7 +36,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Between_MoreThanMaxOccurrences_Throws()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -53,7 +54,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Between_StartExclusiveEndInclusive()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -74,7 +75,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Between_UntilBeforeAfter_Throws()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -92,7 +93,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Next_EqualsFirstOfTake()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
 
             RecurrenceRule daily = new RecurrenceRule(
                 new DateTime(2027, 6, 1, 10, 0, 0, DateTimeKind.Unspecified),
@@ -121,7 +122,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void ReadmeExample_Compiles_AndRuns()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 anchorLocal: new DateTime(2027, 1, 31, 10, 0, 0, DateTimeKind.Unspecified),
                 timeZone: ny,
@@ -138,7 +139,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Take_AfterFarFromAnchor_UsesArithmeticStart()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2000, 1, 1, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -158,7 +159,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Take_BiweeklyAcrossYearBoundary_ReturnsJan4()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2026, 12, 21, 9, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -176,7 +177,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Take_CountAboveMax_Throws()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -191,7 +192,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Take_Monthly31st_ClampsFebruaryAndReturnsToMarch31()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2027, 1, 31, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,
@@ -208,7 +209,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Take_Monthly31st_LeapYearFebruary29()
         {
-            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             RecurrenceRule rule = new RecurrenceRule(
                 new DateTime(2028, 1, 31, 10, 0, 0, DateTimeKind.Unspecified),
                 ny,

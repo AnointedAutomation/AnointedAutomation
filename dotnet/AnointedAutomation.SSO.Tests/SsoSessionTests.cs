@@ -79,7 +79,7 @@ namespace AnointedAutomation.SSO.Tests
             using (JsonDocument body = JsonDocument.Parse(exchangeBody))
             {
                 Assert.Equal(_partnerKey, body.RootElement.GetProperty("apiKey").GetString());
-                Assert.Equal("Test App", body.RootElement.GetProperty("name").GetString());
+                Assert.Equal(AaDuplicateLiteral1, body.RootElement.GetProperty("name").GetString());
             }
             Uri? statusUri = _http.Requests[1].RequestUri;
             Assert.NotNull(statusUri);
@@ -114,7 +114,7 @@ namespace AnointedAutomation.SSO.Tests
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
                 ApiKey = Guid.NewGuid().ToString("N"),
-                AppName = "Test App",
+                AppName = AaDuplicateLiteral1,
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = TimeSpan.FromSeconds(3),
             };
@@ -269,7 +269,7 @@ namespace AnointedAutomation.SSO.Tests
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
                 ApiKey = _partnerKey,
-                AppName = "Test App",
+                AppName = AaDuplicateLiteral1,
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = timeout,
             };

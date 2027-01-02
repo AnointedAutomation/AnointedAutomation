@@ -15,6 +15,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
 {
     public class AnointedBackchannelLogoutTests
     {
+
+        private const string AaDuplicateLiteral1 = "application/x-www-form-urlencoded";
         private const string Path = "/auth/anointed/backchannel-logout";
         private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
         private readonly List<AnointedLogout> _calls = new List<AnointedLogout>();
@@ -78,7 +80,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [Fact]
         public async Task MissingToken_400()
         {
-            IOwinContext context = await SendAsync("POST", Path, "application/x-www-form-urlencoded", "other=1");
+            IOwinContext context = await SendAsync("POST", Path, AaDuplicateLiteral1, "other=1");
             Assert.Equal(400, context.Response.StatusCode);
         }
 
@@ -92,7 +94,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [Fact]
         public async Task OtherPath_PassesThrough()
         {
-            IOwinContext context = await SendAsync("POST", "/elsewhere", "application/x-www-form-urlencoded", "logout_token=x");
+            IOwinContext context = await SendAsync("POST", "/elsewhere", AaDuplicateLiteral1, "logout_token=x");
             Assert.True(_nextCalled);
             Assert.Equal(404, context.Response.StatusCode);
         }
@@ -101,7 +103,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public async Task RepeatedToken_400()
         {
             string token = Uri.EscapeDataString(ValidToken());
-            IOwinContext context = await SendAsync("POST", Path, "application/x-www-form-urlencoded", "logout_token=" + token + "&logout_token=" + token);
+            IOwinContext context = await SendAsync("POST", Path, AaDuplicateLiteral1, "logout_token=" + token + "&logout_token=" + token);
             Assert.Equal(400, context.Response.StatusCode);
             Assert.Empty(_calls);
         }
@@ -143,7 +145,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <returns>The response status.</returns>
         private async Task<int> PostAsync(string token)
         {
-            IOwinContext context = await SendAsync("POST", Path, "application/x-www-form-urlencoded", "logout_token=" + Uri.EscapeDataString(token));
+            IOwinContext context = await SendAsync("POST", Path, AaDuplicateLiteral1, "logout_token=" + Uri.EscapeDataString(token));
             Assert.Equal("no-store", context.Response.Headers.Get("Cache-Control"));
             return context.Response.StatusCode;
         }

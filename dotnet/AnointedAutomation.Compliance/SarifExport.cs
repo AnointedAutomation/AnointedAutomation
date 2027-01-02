@@ -17,6 +17,8 @@ namespace AnointedAutomation.Compliance
     public static class SarifExport
     {
 
+        private const string AaDuplicateLiteral1 = "file://";
+
         /// <summary>
         /// The driver name reported in the log.
         /// </summary>
@@ -134,11 +136,11 @@ namespace AnointedAutomation.Compliance
                 int slash = rest.IndexOf('/');
                 if (slash < 0)
                 {
-                    return "file://" + rest;
+                    return AaDuplicateLiteral1 + rest;
                 }
                 string authority = rest.Substring(0, slash);
                 string path = rest.Substring(slash + 1);
-                return "file://" + authority + "/" + EncodeSegments(path);
+                return AaDuplicateLiteral1 + authority + "/" + EncodeSegments(path);
             }
 
             if (normalizedPath.Length >= 3 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':' && normalizedPath[2] == '/')
@@ -148,7 +150,7 @@ namespace AnointedAutomation.Compliance
                 return "file:///" + drive + "/" + EncodeSegments(path);
             }
 
-            return "file://" + EncodeSegments(normalizedPath);
+            return AaDuplicateLiteral1 + EncodeSegments(normalizedPath);
         }
 
         /// <summary>

@@ -182,6 +182,8 @@ namespace AnointedAutomation.Shopify.Operations
     /// <summary>The builders and their pinned query texts.</summary>
     public static class ShopifyCatalogOperations
     {
+
+        private const string AaDuplicateLiteral1 = "input";
         /// <summary>One customer.</summary>
         public const string CustomerByIdQuery =
             "query CustomerById($id: ID!) { customer(id: $id) { id firstName lastName email phone note tags numberOfOrders amountSpent { amount currencyCode } createdAt updatedAt } }";
@@ -256,7 +258,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentException("A customer id is required.", nameof(input));
             }
-            return Op<ShopifyCustomerPayload>(CustomerUpdateMutation, "customerUpdate", new Dictionary<string, object?> { ["input"] = input });
+            return Op<ShopifyCustomerPayload>(CustomerUpdateMutation, "customerUpdate", new Dictionary<string, object?> { [AaDuplicateLiteral1] = input });
         }
 
         /// <summary>Every customer matching <paramref name="search"/> (null = all), page by page.</summary>
@@ -321,7 +323,7 @@ namespace AnointedAutomation.Shopify.Operations
             Require(idempotencyKey, nameof(idempotencyKey));
             return Op<ShopifyUserErrorsPayload>(InventorySetQuantitiesMutation, "inventorySetQuantities", new Dictionary<string, object?>
             {
-                ["input"] = input,
+                [AaDuplicateLiteral1] = input,
                 [ShopifyIdempotency.KeyVariable] = idempotencyKey,
             });
         }
@@ -360,7 +362,7 @@ namespace AnointedAutomation.Shopify.Operations
             }
             return Op<ShopifyProductPayload>(ProductSetMutation, "productSet", new Dictionary<string, object?>
             {
-                ["input"] = input,
+                [AaDuplicateLiteral1] = input,
                 ["sync"] = synchronous,
             });
         }
@@ -372,7 +374,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentException("A product id is required.", nameof(input));
             }
-            return Op<ShopifyProductPayload>(ProductUpdateMutation, "productUpdate", new Dictionary<string, object?> { ["input"] = input });
+            return Op<ShopifyProductPayload>(ProductUpdateMutation, "productUpdate", new Dictionary<string, object?> { [AaDuplicateLiteral1] = input });
         }
 
         /// <summary>Update variants of one product.</summary>

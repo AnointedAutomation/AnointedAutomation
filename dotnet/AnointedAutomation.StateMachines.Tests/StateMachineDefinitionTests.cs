@@ -14,6 +14,9 @@ namespace AnointedAutomation.StateMachines.Tests
     public class StateMachineDefinitionTests
     {
 
+        private const string AaDuplicateLiteral1 = "Closed";
+        private const string AaDuplicateLiteral2 = "Locked";
+
         /// <summary>
         /// Proves a guard that returns false returns <c>GuardRejected</c> and keeps the state unchanged.
         /// </summary>
@@ -148,25 +151,25 @@ namespace AnointedAutomation.StateMachines.Tests
             bool keyInLock = true;
 
             StateMachineDefinition<string, string> door = new StateMachineBuilder<string, string>()
-                .AddState("Closed", false)
+                .AddState(AaDuplicateLiteral1, false)
                 .AddState("Open", false)
-                .AddState("Locked", true)
-                .AddTransition("open", "Closed", "Open", "Open")
-                .AddTransition("close", "Open", "Close", "Closed")
-                .AddTransition("lock", "Closed", "Lock", "Locked", (state, trigger) => keyInLock)
+                .AddState(AaDuplicateLiteral2, true)
+                .AddTransition("open", AaDuplicateLiteral1, "Open", "Open")
+                .AddTransition("close", "Open", "Close", AaDuplicateLiteral1)
+                .AddTransition("lock", AaDuplicateLiteral1, "Lock", AaDuplicateLiteral2, (state, trigger) => keyInLock)
                 .Build();
 
-            TransitionResult<string, string> opened = door.Fire("Closed", "Open");
+            TransitionResult<string, string> opened = door.Fire(AaDuplicateLiteral1, "Open");
             Assert.Equal(TransitionOutcome.Accepted, opened.Outcome);
             Assert.Equal("Open", opened.ResultingState);
 
-            TransitionResult<string, string> locked = door.Fire("Closed", "Lock");
+            TransitionResult<string, string> locked = door.Fire(AaDuplicateLiteral1, "Lock");
             Assert.Equal(TransitionOutcome.Accepted, locked.Outcome);
-            Assert.Equal("Locked", locked.ResultingState);
+            Assert.Equal(AaDuplicateLiteral2, locked.ResultingState);
 
-            TransitionResult<string, string> afterLock = door.Fire("Locked", "Open");
+            TransitionResult<string, string> afterLock = door.Fire(AaDuplicateLiteral2, "Open");
             Assert.Equal(TransitionOutcome.TerminalState, afterLock.Outcome);
-            Assert.Equal("Locked", afterLock.ResultingState);
+            Assert.Equal(AaDuplicateLiteral2, afterLock.ResultingState);
         }
 
         /// <summary>

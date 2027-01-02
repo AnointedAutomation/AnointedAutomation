@@ -13,6 +13,7 @@ namespace AnointedAutomation.Matching.Tests
     /// </summary>
     public sealed class MatchScorerTests
     {
+        private const string Alpha = "alpha";
         /// <summary>
         /// Two fields with the same ordinal name are rejected because contributions could not be told apart.
         /// </summary>
@@ -108,7 +109,7 @@ namespace AnointedAutomation.Matching.Tests
         public void Rank_BelowThreshold_Excluded()
         {
             MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
+            Record query = new Record("q", Alpha, null);
             Record[] candidates = new Record[] { new Record("c", "zzzzz", null) };
 
             MatchResult<Record> result = scorer.Rank(query, candidates);
@@ -127,10 +128,10 @@ namespace AnointedAutomation.Matching.Tests
         public void Rank_ClearWinner_BestSet()
         {
             MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
+            Record query = new Record("q", Alpha, null);
             Record[] candidates = new Record[]
             {
-                new Record("a", "alpha", null),
+                new Record("a", Alpha, null),
                 new Record("b", "alpxa", null),
             };
 
@@ -172,11 +173,11 @@ namespace AnointedAutomation.Matching.Tests
         public void Rank_DuplicateIds_Throws()
         {
             MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
+            Record query = new Record("q", Alpha, null);
             Record[] candidates = new Record[]
             {
-                new Record("x", "alpha", null),
-                new Record("x", "alpha", null),
+                new Record("x", Alpha, null),
+                new Record("x", Alpha, null),
             };
 
             ArgumentException exception = Assert.Throws<ArgumentException>(() => scorer.Rank(query, candidates));
@@ -191,11 +192,11 @@ namespace AnointedAutomation.Matching.Tests
         public void Rank_TiedScores_OrderedById()
         {
             MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
+            Record query = new Record("q", Alpha, null);
             Record[] candidates = new Record[]
             {
-                new Record("b", "alpha", null),
-                new Record("a", "alpha", null),
+                new Record("b", Alpha, null),
+                new Record("a", Alpha, null),
             };
 
             MatchResult<Record> result = scorer.Rank(query, candidates);
@@ -222,7 +223,7 @@ namespace AnointedAutomation.Matching.Tests
                 0.1,
                 false);
 
-            Record query = new Record("q", "alpha", "abc");
+            Record query = new Record("q", Alpha, "abc");
             Record candidate = new Record("c", null, null);
             MatchCandidate<Record> scored = scorer.Score(query, candidate);
             MatchResult<Record> result = scorer.Rank(query, new Record[] { candidate });
@@ -253,8 +254,8 @@ namespace AnointedAutomation.Matching.Tests
                 0.1,
                 false);
 
-            Record query = new Record("q", "alpha", "abc");
-            Record candidate = new Record("c", "alpha", null);
+            Record query = new Record("q", Alpha, "abc");
+            Record candidate = new Record("c", Alpha, null);
 
             MatchCandidate<Record> scored = scorer.Score(query, candidate);
 
@@ -283,8 +284,8 @@ namespace AnointedAutomation.Matching.Tests
                 0.1,
                 false);
 
-            Record query = new Record("q", "alpha", "abc");
-            Record candidate = new Record("c", "alpha", "xyz");
+            Record query = new Record("q", Alpha, "abc");
+            Record candidate = new Record("c", Alpha, "xyz");
 
             MatchCandidate<Record> scored = scorer.Score(query, candidate);
 

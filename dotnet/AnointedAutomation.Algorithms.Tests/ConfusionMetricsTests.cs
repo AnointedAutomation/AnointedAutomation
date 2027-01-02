@@ -12,6 +12,9 @@ namespace AnointedAutomation.Algorithms.Tests
     /// </summary>
     public class ConfusionMetricsTests
     {
+        private const string FalseNegatives = "falseNegatives";
+        private const string FalsePositives = "falsePositives";
+        private const string TruePositives = "truePositives";
         /// <summary>
         /// Proves that the largest possible counts still give the right ratio, because the denominator is summed in a
         /// long and cannot overflow the int parameters.
@@ -57,7 +60,7 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(
                 () => ConfusionMetrics.F1(0, 0, 0));
 
-            Assert.Equal("falseNegatives", error.ParamName);
+            Assert.Equal(FalseNegatives, error.ParamName);
         }
 
         /// <summary>
@@ -74,9 +77,9 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentOutOfRangeException falseNegatives = Assert.Throws<ArgumentOutOfRangeException>(
                 () => ConfusionMetrics.F1(0, 0, -1));
 
-            Assert.Equal("truePositives", truePositives.ParamName);
-            Assert.Equal("falsePositives", falsePositives.ParamName);
-            Assert.Equal("falseNegatives", falseNegatives.ParamName);
+            Assert.Equal(TruePositives, truePositives.ParamName);
+            Assert.Equal(FalsePositives, falsePositives.ParamName);
+            Assert.Equal(FalseNegatives, falseNegatives.ParamName);
         }
 
         /// <summary>
@@ -112,8 +115,8 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentOutOfRangeException falsePositives = Assert.Throws<ArgumentOutOfRangeException>(
                 () => ConfusionMetrics.Precision(0, -1));
 
-            Assert.Equal("truePositives", truePositives.ParamName);
-            Assert.Equal("falsePositives", falsePositives.ParamName);
+            Assert.Equal(TruePositives, truePositives.ParamName);
+            Assert.Equal(FalsePositives, falsePositives.ParamName);
         }
 
         /// <summary>
@@ -126,7 +129,7 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(
                 () => ConfusionMetrics.Precision(0, 0));
 
-            Assert.Equal("falsePositives", error.ParamName);
+            Assert.Equal(FalsePositives, error.ParamName);
         }
 
         /// <summary>
@@ -141,8 +144,8 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentOutOfRangeException falseNegatives = Assert.Throws<ArgumentOutOfRangeException>(
                 () => ConfusionMetrics.Recall(0, -1));
 
-            Assert.Equal("truePositives", truePositives.ParamName);
-            Assert.Equal("falseNegatives", falseNegatives.ParamName);
+            Assert.Equal(TruePositives, truePositives.ParamName);
+            Assert.Equal(FalseNegatives, falseNegatives.ParamName);
         }
 
         /// <summary>
@@ -155,7 +158,7 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(
                 () => ConfusionMetrics.Recall(0, 0));
 
-            Assert.Equal("falseNegatives", error.ParamName);
+            Assert.Equal(FalseNegatives, error.ParamName);
         }
 
         private static void AssertClose(double expected, double actual)

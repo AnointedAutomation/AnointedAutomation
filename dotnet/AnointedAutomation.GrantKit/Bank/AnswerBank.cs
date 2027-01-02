@@ -20,6 +20,8 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     public sealed class AnswerBank
     {
+
+        private const string AaDuplicateLiteral1 = "The answer '";
         /// <summary>The schema version of the JSON that <see cref="ToJson"/> writes.</summary>
         public const int SchemaVersion = 1;
 
@@ -99,7 +101,7 @@ namespace AnointedAutomation.GrantKit.Bank
             Answer answer = Require(id);
             if (answer.retired)
             {
-                throw new InvalidOperationException("The answer '" + id + "' is retired, so it takes no new version.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + id + "' is retired, so it takes no new version.");
             }
             int next = answer.Versions[answer.Versions.Count - 1].version + 1;
             List<AnswerVersion> versions = new List<AnswerVersion>(answer.Versions);
@@ -177,7 +179,7 @@ namespace AnointedAutomation.GrantKit.Bank
             if (number < 1 || number > answer.Versions.Count)
             {
                 throw new KeyNotFoundException(
-                    "The answer '" + id + "' has no version " + number.ToString(CultureInfo.InvariantCulture) + ".");
+                    AaDuplicateLiteral1 + id + "' has no version " + number.ToString(CultureInfo.InvariantCulture) + ".");
             }
             return answer.Versions[number - 1];
         }
@@ -288,7 +290,7 @@ namespace AnointedAutomation.GrantKit.Bank
             if (version < 1 || version > answer.Versions.Count)
             {
                 throw new ArgumentException(
-                    "The answer '" + id + "' has no version " + version.ToString(CultureInfo.InvariantCulture) + ".",
+                    AaDuplicateLiteral1 + id + "' has no version " + version.ToString(CultureInfo.InvariantCulture) + ".",
                     nameof(version));
             }
             if (version >= answer.latestVersion)

@@ -9,6 +9,8 @@ namespace AnointedAutomation.SolutionChecks.Tests;
 
 public sealed class DeclarationTests
 {
+    private const string ResultReplacement = "result";
+
     private const string Source = """
         public class Example
         {
@@ -26,6 +28,8 @@ public sealed class DeclarationTests
         }
         """;
 
+    private const string TotalReplacement = "total";
+
     [Fact]
     public void CopiedStatementsWithDifferentSurroundingsFail()
     {
@@ -42,7 +46,7 @@ public sealed class DeclarationTests
             }
             """;
         Scanner scanner = new Scanner(Console.Out, Console.Error);
-        string copy = body.Replace("total = 0", "total = 7").Replace("return total", "return total * 2").Replace("total", "result");
+        string copy = body.Replace("total = 0", "total = 7").Replace("return total", "return total * 2").Replace(TotalReplacement, ResultReplacement);
         scanner.AddSource("A", "A.cs", body, CSharpParseOptions.Default);
         scanner.AddSource("B", "B.cs", copy, CSharpParseOptions.Default);
         Assert.Equal(1, scanner.Check());
@@ -52,7 +56,7 @@ public sealed class DeclarationTests
     public void CopiesWithRenamedLocalsAndParametersFail()
     {
         string copy = Source.Replace("Example", "Another").Replace("Calculate", "Sum")
-            .Replace("input", "amount").Replace("result", "total");
+            .Replace("input", "amount").Replace(ResultReplacement, TotalReplacement);
         Assert.Equal(1, Compare("B", "B.cs", copy));
     }
 
@@ -80,7 +84,7 @@ public sealed class DeclarationTests
     {
         const string method = "int Sum(int x) { int total = x + 1; total += x * 2; total -= x / 3; total *= x + 4; total += x * 5; return total + x; }";
         Scanner scanner = new Scanner(Console.Out, Console.Error);
-        string copy = method.Replace("Sum", "Calculate").Replace("total", "result");
+        string copy = method.Replace("Sum", "Calculate").Replace(TotalReplacement, ResultReplacement);
         scanner.AddSource("A", "A.cs", "class A {" + method + copy + "}", CSharpParseOptions.Default);
         Assert.Equal(1, scanner.Check());
     }

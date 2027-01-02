@@ -11,6 +11,7 @@ namespace AnointedAutomation.RulesEngine.Tests
     /// </summary>
     public sealed class ComparisonTests
     {
+        private const string Value = "value";
         /// <summary>
         /// Proves a double comparison value is refused at construction: money and other fractional numbers belong in
         /// decimal, so a double never becomes a fact problem later.
@@ -21,7 +22,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => new Comparison("c", "amount", ComparisonOperator.Equal, 1.5d));
 
-            Assert.Equal("value", exception.ParamName);
+            Assert.Equal(Value, exception.ParamName);
             Assert.Contains("double", exception.Message, StringComparison.Ordinal);
         }
 
@@ -34,7 +35,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => new Comparison("c", "amount", ComparisonOperator.Equal, 1.5f));
 
-            Assert.Equal("value", exception.ParamName);
+            Assert.Equal(Value, exception.ParamName);
         }
 
         /// <summary>
@@ -94,7 +95,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => new Comparison("c", "identifier", ComparisonOperator.Equal, Guid.NewGuid()));
 
-            Assert.Equal("value", exception.ParamName);
+            Assert.Equal(Value, exception.ParamName);
             Assert.Contains("Guid", exception.Message, StringComparison.Ordinal);
         }
     }

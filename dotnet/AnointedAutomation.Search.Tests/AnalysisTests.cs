@@ -13,6 +13,8 @@ namespace AnointedAutomation.Search.Tests
 {
     public class AnalysisTests
     {
+        private const string Abcde = "abcde";
+        private const string Swimsuit = "swimsuit";
 
         private static readonly WordDelimiterOptions LuceneOffsetsFlags = new WordDelimiterOptions
         {
@@ -60,10 +62,10 @@ namespace AnointedAutomation.Search.Tests
         [Fact]
         public void EdgeNGram_LuceneFrontRange()
         {
-            Assert.Equal(new[] { "a" }, Terms(new EdgeNGramTokenFilter(1, 1, false).Apply(Tokens("abcde"))));
-            Assert.Equal(new[] { "a", "ab", "abc" }, Terms(new EdgeNGramTokenFilter(1, 3, false).Apply(Tokens("abcde"))));
-            Assert.Empty(new EdgeNGramTokenFilter(6, 6, false).Apply(Tokens("abcde")));
-            Assert.Equal(new[] { "a", "ab", "abc", "abcde" }, Terms(new EdgeNGramTokenFilter(1, 3, true).Apply(Tokens("abcde"))));
+            Assert.Equal(new[] { "a" }, Terms(new EdgeNGramTokenFilter(1, 1, false).Apply(Tokens(Abcde))));
+            Assert.Equal(new[] { "a", "ab", "abc" }, Terms(new EdgeNGramTokenFilter(1, 3, false).Apply(Tokens(Abcde))));
+            Assert.Empty(new EdgeNGramTokenFilter(6, 6, false).Apply(Tokens(Abcde)));
+            Assert.Equal(new[] { "a", "ab", "abc", Abcde }, Terms(new EdgeNGramTokenFilter(1, 3, true).Apply(Tokens(Abcde))));
         }
 
 
@@ -198,7 +200,7 @@ namespace AnointedAutomation.Search.Tests
         {
             SynonymGraphFilter filter = new SynonymGraphFilter(Synonyms());
             List<Token> output = filter.Apply(Tokens("red", "swim", "suit"));
-            Assert.Equal(new[] { "red", "swim", "swimsuit", "suit" }, Terms(output));
+            Assert.Equal(new[] { "red", "swim", Swimsuit, "suit" }, Terms(output));
             Assert.Equal(1, output[2].Position);
             Assert.Equal(2, output[2].PositionLength);
         }
@@ -207,8 +209,8 @@ namespace AnointedAutomation.Search.Tests
         public void SynonymGraph_MultiWordOutputLaysWordsOut()
         {
             SynonymGraphFilter filter = new SynonymGraphFilter(Synonyms());
-            List<Token> output = filter.Apply(Tokens("swimsuit"));
-            Assert.Equal(new[] { "swimsuit", "swim", "suit" }, Terms(output));
+            List<Token> output = filter.Apply(Tokens(Swimsuit));
+            Assert.Equal(new[] { Swimsuit, "swim", "suit" }, Terms(output));
             Assert.Equal(new[] { 0, 0, 1 }, output.Select(t => t.Position).ToArray());
         }
 
@@ -311,7 +313,7 @@ namespace AnointedAutomation.Search.Tests
                 new List<IReadOnlyList<string>>
                 {
                     new[] { "pajamas", "pjs" },
-                    new[] { "swim suit", "swimsuit" },
+                    new[] { "swim suit", Swimsuit },
                 },
                 new List<KeyValuePair<string, IReadOnlyList<string>>>
                 {

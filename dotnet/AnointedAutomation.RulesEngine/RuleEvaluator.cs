@@ -13,6 +13,8 @@ namespace AnointedAutomation.RulesEngine
     /// </summary>
     public static class RuleEvaluator
     {
+        private const string FactPrefix = "The fact \"";
+
         /// <summary>
         /// Evaluates one rule against the supplied facts.
         /// </summary>
@@ -355,7 +357,7 @@ namespace AnointedAutomation.RulesEngine
                 expressionId,
                 factName,
                 "missing-fact",
-                "The fact \"" + factName + "\" is not in the fact set.");
+                FactPrefix + factName + "\" is not in the fact set.");
         }
 
         /// <summary>
@@ -370,7 +372,7 @@ namespace AnointedAutomation.RulesEngine
                 expressionId,
                 factName,
                 "null-fact",
-                "The fact \"" + factName + "\" is present but null.");
+                FactPrefix + factName + "\" is present but null.");
         }
 
         private static RuleDecision ToDecision(bool value)
@@ -396,7 +398,7 @@ namespace AnointedAutomation.RulesEngine
                 expressionId,
                 factName,
                 "type-mismatch",
-                "The fact \"" + factName + "\" is of type " + factType.Name + ", but the comparison value is of type "
+                FactPrefix + factName + "\" is of type " + factType.Name + ", but the comparison value is of type "
                 + valueType.Name + ".");
         }
     }

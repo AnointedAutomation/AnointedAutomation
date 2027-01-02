@@ -16,13 +16,21 @@ namespace AnointedAutomation.Serialization.Tests
 {
     public class NamingRulesTests
     {
+
+        private const string AaDuplicateLiteral1 = "address1";
+        private const string AaDuplicateLiteral2 = "line_items";
+        private const string AaDuplicateLiteral3 = "_Private";
+        private const string AaDuplicateLiteral4 = "__Double";
+        private const string AaDuplicateLiteral5 = "snake_case";
+        private const string AaDuplicateLiteral6 = "Order.Name";
+        private const string AaDuplicateLiteral7 = "url_value";
         public static readonly string?[] Names =
         {
             null, "", "a", "A", "_", "_id", "Id", "id", "ID", "URL", "URLValue", "UrlValue", "urlValue", "IOStream",
-            "HTTPServerURL", "XMLHttpRequest", "ABC123Def", "Line2", "Address1", "address1", "A1", "a1", "1st", "123",
-            "LineItems", "lineItems", "line_items", "Line_Items", "_Private", "__Double", "Already_snake_Case", "snake_case",
+            "HTTPServerURL", "XMLHttpRequest", "ABC123Def", "Line2", "Address1", AaDuplicateLiteral1, "A1", "a1", "1st", "123",
+            "LineItems", "lineItems", AaDuplicateLiteral2, "Line_Items", AaDuplicateLiteral3, AaDuplicateLiteral4, "Already_snake_Case", AaDuplicateLiteral5,
             "camelCase", "PascalCase", "SKU", "SkuId", "SKUId", "MyID", "MyIDs", "IDs", "iPhone", "IPhone", "eBay",
-            "Order.Name", "a.B", "ÄpfelSaft", "élan", "X", "x", "XY", "xY", "Xy", "V2Api", "ApiV2", "GoogleTokenInfo",
+            AaDuplicateLiteral6, "a.B", "ÄpfelSaft", "élan", "X", "x", "XY", "xY", "Xy", "V2Api", "ApiV2", "GoogleTokenInfo",
             "IsPrivateEmail", "has Space", "Has-Dash", "Δelta", "ÉCOLE", "TaxID2023Value",
         };
 
@@ -37,28 +45,28 @@ namespace AnointedAutomation.Serialization.Tests
             ["id"] = "id",
             ["ID"] = "id",
             ["URL"] = "url",
-            ["URLValue"] = "url_value",
-            ["UrlValue"] = "url_value",
-            ["urlValue"] = "url_value",
+            ["URLValue"] = AaDuplicateLiteral7,
+            ["UrlValue"] = AaDuplicateLiteral7,
+            ["urlValue"] = AaDuplicateLiteral7,
             ["IOStream"] = "io_stream",
             ["HTTPServerURL"] = "http_server_url",
             ["XMLHttpRequest"] = "xml_http_request",
             ["ABC123Def"] = "abc123_def",
             ["Line2"] = "line2",
-            ["Address1"] = "address1",
-            ["address1"] = "address1",
+            ["Address1"] = AaDuplicateLiteral1,
+            [AaDuplicateLiteral1] = AaDuplicateLiteral1,
             ["A1"] = "a1",
             ["a1"] = "a1",
             ["1st"] = "1st",
             ["123"] = "123",
-            ["LineItems"] = "line_items",
-            ["lineItems"] = "line_items",
-            ["line_items"] = "line_items",
-            ["Line_Items"] = "line_items",
-            ["_Private"] = "_Private",
-            ["__Double"] = "__Double",
+            ["LineItems"] = AaDuplicateLiteral2,
+            ["lineItems"] = AaDuplicateLiteral2,
+            [AaDuplicateLiteral2] = AaDuplicateLiteral2,
+            ["Line_Items"] = AaDuplicateLiteral2,
+            [AaDuplicateLiteral3] = AaDuplicateLiteral3,
+            [AaDuplicateLiteral4] = AaDuplicateLiteral4,
             ["Already_snake_Case"] = "already_snake_case",
-            ["snake_case"] = "snake_case",
+            [AaDuplicateLiteral5] = AaDuplicateLiteral5,
             ["camelCase"] = "camel_case",
             ["PascalCase"] = "pascal_case",
             ["SKU"] = "sku",
@@ -70,7 +78,7 @@ namespace AnointedAutomation.Serialization.Tests
             ["iPhone"] = "i_phone",
             ["IPhone"] = "i_phone",
             ["eBay"] = "e_bay",
-            ["Order.Name"] = "Order.Name",
+            [AaDuplicateLiteral6] = AaDuplicateLiteral6,
             ["a.B"] = "a.B",
             ["ÄpfelSaft"] = "äpfel_saft",
             ["élan"] = "élan",

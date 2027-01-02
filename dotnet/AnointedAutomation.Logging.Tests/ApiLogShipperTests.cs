@@ -18,6 +18,8 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class ApiLogShipperTests
     {
+
+        private const string AaDuplicateLiteral1 = "message";
         private const string BaseUrl = "https://api.example.test";
 
         private const string Key = "test-key";
@@ -111,7 +113,7 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(Key, request.Headers.GetValues(ApiLogShipper.ApiKeyHeader).Single());
             JsonElement first = handler.Bodies.Single().RootElement.GetProperty("logs")[0];
             Assert.Equal("Informational", first.GetProperty("level").GetString());
-            Assert.Equal("one", first.GetProperty("message").GetString());
+            Assert.Equal("one", first.GetProperty(AaDuplicateLiteral1).GetString());
             Assert.Equal("Test.Op:1", first.GetProperty("operation").GetString());
             Assert.Equal("2026-12-15T01:02:03.0000000Z", first.GetProperty("timestamp").GetString());
         }
@@ -248,8 +250,8 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(options.flushInterval, shipper.NextRetryDelay());
             Assert.Equal(0, shipper.queuedCount);
             JsonElement logs = handler.Bodies.Last().RootElement.GetProperty("logs");
-            Assert.Equal("first", logs[0].GetProperty("message").GetString());
-            Assert.Equal("second", logs[1].GetProperty("message").GetString());
+            Assert.Equal("first", logs[0].GetProperty(AaDuplicateLiteral1).GetString());
+            Assert.Equal("second", logs[1].GetProperty(AaDuplicateLiteral1).GetString());
         }
 
         [Fact]

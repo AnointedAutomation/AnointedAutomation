@@ -17,6 +17,8 @@ namespace AnointedAutomation.Repository.SqlServer
     /// <typeparam name="T">The entity type.</typeparam>
     public sealed class SqlServerRepository<T> : IGenericSqlServerRepository<T> where T : class
     {
+
+        private const string AaDuplicateLiteral1 = " ORDER BY ";
         private const string AndSeparator = " AND ";
         private const string WhereSeparator = " WHERE ";
         private readonly ISqlServerHelper _helper;
@@ -181,7 +183,7 @@ namespace AnointedAutomation.Repository.SqlServer
             int lastValueIndex = values.Count;
             sql += conjunction + SqlServerIdentifier.Quote(orderBy) + (descending ? " < " : " > ") + "@p" + lastValueIndex.ToString(CultureInfo.InvariantCulture);
             values.Add(lastValue);
-            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy) + directionText;
+            sql += AaDuplicateLiteral1 + SqlServerIdentifier.Quote(orderBy) + directionText;
             string keysetTieBreakers = string.Join(", ", TieBreakerColumns(orderBy).Select(column => SqlServerIdentifier.Quote(column) + directionText));
             if (!string.IsNullOrEmpty(keysetTieBreakers))
             {
@@ -231,7 +233,7 @@ namespace AnointedAutomation.Repository.SqlServer
             }
 
             string pagedDirectionText = descending ? " DESC" : " ASC";
-            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy) + pagedDirectionText;
+            sql += AaDuplicateLiteral1 + SqlServerIdentifier.Quote(orderBy) + pagedDirectionText;
             string pagedTieBreakers = string.Join(", ", TieBreakerColumns(orderBy).Select(column => SqlServerIdentifier.Quote(column) + pagedDirectionText));
             if (!string.IsNullOrEmpty(pagedTieBreakers))
             {
@@ -311,7 +313,7 @@ namespace AnointedAutomation.Repository.SqlServer
                 sql += WhereSeparator + whereSql;
             }
 
-            sql += " ORDER BY " + SqlServerIdentifier.Quote(orderBy);
+            sql += AaDuplicateLiteral1 + SqlServerIdentifier.Quote(orderBy);
             List<object?> values = new List<object?>(parameters.Length);
             values.AddRange(parameters);
             return _helper.StreamAsync<T>(

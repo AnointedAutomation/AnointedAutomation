@@ -17,6 +17,12 @@ namespace AnointedAutomation.Logging.Tests
     public class LogStructuredTests
     {
 
+        private const string AaDuplicateLiteral1 = "failed";
+        private const string AaDuplicateLiteral2 = "orderId";
+        private const string AaDuplicateLiteral3 = "Sdk.Client";
+        private const string AaDuplicateLiteral4 = "outer only";
+        private const string AaDuplicateLiteral5 = "store";
+
         [Fact]
         public void DebugAndTrace_FactoriesSetLevelAndFileCategory()
         {
@@ -52,8 +58,8 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(42, Props(entry)["id"]);
             Assert.StartsWith("LogStructuredTests.For_SinglePropertyKeepsCallerAndCategory:", entry.LocalOperationName);
 
-            InvalidOperationException failure = new InvalidOperationException("failed");
-            LogMessage failed = source.Error<int>("failed", failure, ("id", 42));
+            InvalidOperationException failure = new InvalidOperationException(AaDuplicateLiteral1);
+            LogMessage failed = source.Error<int>(AaDuplicateLiteral1, failure, ("id", 42));
             Assert.Equal(failure.GetType().FullName, failed.ExceptionType);
             Assert.Equal(42, Props(failed)["id"]);
             Assert.Equal(nameof(For_SinglePropertyKeepsCallerAndCategory), failed.CallerMemberName);
@@ -64,12 +70,12 @@ namespace AnointedAutomation.Logging.Tests
         {
             LogSource log = LogMessage.For<LogStructuredTests>();
 
-            LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
+            LogMessage message = log.Warning("late", new TimeoutException("t"), (AaDuplicateLiteral2, 5));
 
             Assert.Equal(typeof(LogStructuredTests).FullName, message.Category);
             Assert.Equal(MessageType.Warning, message.messageType);
             Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
-            Assert.Equal(5, Props(message)["orderId"]);
+            Assert.Equal(5, Props(message)[AaDuplicateLiteral2]);
             Assert.StartsWith("LogStructuredTests.", message.LocalOperationName);
             Assert.Equal("Custom", LogMessage.For("Custom").Debug("x").Category);
             Assert.Throws<ArgumentException>(() => LogMessage.For(""));
@@ -128,7 +134,7 @@ namespace AnointedAutomation.Logging.Tests
             using (logger.BeginScope(new Dictionary<string, object> { ["jobId"] = "j1" }))
             using (logger.BeginScope("plain text"))
             {
-                logger.LogError("failed");
+                logger.LogError(AaDuplicateLiteral1);
             }
 
             LogMessage log = Assert.Single(capture.Entries);
@@ -140,15 +146,15 @@ namespace AnointedAutomation.Logging.Tests
         public void LogMessageLogger_MapsLevelsStateEventIdAndException()
         {
             using LogStoreCapture capture = LogStoreCapture.Start();
-            LogMessageLogger logger = new LogMessageLogger("Sdk.Client", LogLevel.Information);
+            LogMessageLogger logger = new LogMessageLogger(AaDuplicateLiteral3, LogLevel.Information);
 
             logger.LogWarning(new EventId(12), new InvalidOperationException("x"), "Retry {Attempt} for {Url}", 3, "https://a");
             logger.LogDebug("dropped");
 
             LogMessage log = Assert.Single(capture.Entries);
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Equal("Sdk.Client", log.Category);
-            Assert.Equal("Sdk.Client", log.LocalOperationName);
+            Assert.Equal(AaDuplicateLiteral3, log.Category);
+            Assert.Equal(AaDuplicateLiteral3, log.LocalOperationName);
             Assert.StartsWith("Retry 3 for https://a", log.Message);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
             Assert.Equal(3, Props(log)["Attempt"]);
@@ -181,12 +187,12 @@ namespace AnointedAutomation.Logging.Tests
             LogStoreCapture inner = LogStoreCapture.Start();
             LogMessage.Error("both");
             inner.Dispose();
-            LogMessage.Error("outer only");
+            LogMessage.Error(AaDuplicateLiteral4);
 
             Assert.Single(inner.Entries);
             Assert.Equal(2, outer.Entries.Count);
-            Assert.True(outer.Contains(MessageType.Error, "outer only"));
-            Assert.False(inner.Contains(MessageType.Error, "outer only"));
+            Assert.True(outer.Contains(MessageType.Error, AaDuplicateLiteral4));
+            Assert.False(inner.Contains(MessageType.Error, AaDuplicateLiteral4));
             Assert.Equal(2, outer.OfLevel(MessageType.Error).Count);
             Assert.Empty(outer.OfLevel(MessageType.Warning));
         }
@@ -259,13 +265,13 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void Scope_MergesOuterFirstAndCallSiteWins()
         {
-            using (LogMessage.Scope(("orderId", 1), ("store", "outer")))
-            using (LogMessage.Scope(("store", "inner")))
+            using (LogMessage.Scope((AaDuplicateLiteral2, 1), (AaDuplicateLiteral5, "outer")))
+            using (LogMessage.Scope((AaDuplicateLiteral5, "inner")))
             {
-                LogMessage log = LogMessage.Info("scoped", ("orderId", 2));
+                LogMessage log = LogMessage.Info("scoped", (AaDuplicateLiteral2, 2));
 
-                Assert.Equal(2, Props(log)["orderId"]);
-                Assert.Equal("inner", Props(log)["store"]);
+                Assert.Equal(2, Props(log)[AaDuplicateLiteral2]);
+                Assert.Equal("inner", Props(log)[AaDuplicateLiteral5]);
             }
 
             Assert.Null(LogMessage.Info("after").StructuredProperties);
@@ -276,13 +282,13 @@ namespace AnointedAutomation.Logging.Tests
         {
             InvalidOperationException ex = new InvalidOperationException("boom");
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
+            LogMessage log = LogMessage.Warning("Refund failed", ex, (AaDuplicateLiteral2, 42L), (AaDuplicateLiteral5, "aaa"));
 
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
             Assert.Contains("boom", log.Message);
-            Assert.Equal(42L, Props(log)["orderId"]);
-            Assert.Equal("aaa", Props(log)["store"]);
+            Assert.Equal(42L, Props(log)[AaDuplicateLiteral2]);
+            Assert.Equal("aaa", Props(log)[AaDuplicateLiteral5]);
             Assert.Equal("{\"orderId\":42,\"store\":\"aaa\"}", log.Properties);
         }
 

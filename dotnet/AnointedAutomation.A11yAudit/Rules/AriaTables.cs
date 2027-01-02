@@ -50,6 +50,27 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal static class AriaTables
     {
+
+        private const string AaDuplicateLiteral1 = "aria-autocomplete";
+        private const string AaDuplicateLiteral10 = "aria-live";
+        private const string AaDuplicateLiteral11 = "aria-orientation";
+        private const string AaDuplicateLiteral12 = "aria-relevant";
+        private const string AaDuplicateLiteral13 = "combobox";
+        private const string AaDuplicateLiteral14 = "aria-sort";
+        private const string AaDuplicateLiteral15 = "slider";
+        private const string AaDuplicateLiteral16 = "search";
+        private const string AaDuplicateLiteral17 = "group";
+        private const string AaDuplicateLiteral18 = "menuitem";
+        private const string AaDuplicateLiteral19 = "region";
+        private const string AaDuplicateLiteral2 = "aria-controls";
+        private const string AaDuplicateLiteral20 = "false";
+        private const string AaDuplicateLiteral3 = "aria-current";
+        private const string AaDuplicateLiteral4 = "aria-dropeffect";
+        private const string AaDuplicateLiteral5 = "aria-expanded";
+        private const string AaDuplicateLiteral6 = "email";
+        private const string AaDuplicateLiteral7 = "aria-haspopup";
+        private const string AaDuplicateLiteral8 = "aria-invalid";
+        private const string AaDuplicateLiteral9 = "aria-level";
         /// <summary>The <c>aria-checked</c> attribute name.</summary>
         private const string AriaChecked = "aria-checked";
 
@@ -83,16 +104,16 @@ namespace AnointedAutomation.A11yAudit.Rules
         /// <summary>Every <c>aria-*</c> state and property of WAI-ARIA 1.2 section 6.6, deprecated ones included.</summary>
         internal static readonly IReadOnlyList<string> AllAttributes = new string[]
         {
-            "aria-activedescendant", "aria-atomic", "aria-autocomplete", "aria-braillelabel",
+            "aria-activedescendant", "aria-atomic", AaDuplicateLiteral1, "aria-braillelabel",
             "aria-brailleroledescription", "aria-busy", AriaChecked, "aria-colcount", "aria-colindex",
-            "aria-colindextext", "aria-colspan", "aria-controls", "aria-current", "aria-describedby",
-            "aria-description", "aria-details", "aria-disabled", "aria-dropeffect", "aria-errormessage",
-            "aria-expanded", "aria-flowto", "aria-grabbed", "aria-haspopup", "aria-hidden", "aria-invalid",
-            "aria-keyshortcuts", "aria-label", "aria-labelledby", "aria-level", "aria-live", "aria-modal",
-            "aria-multiline", "aria-multiselectable", "aria-orientation", "aria-owns", "aria-placeholder",
-            "aria-posinset", "aria-pressed", "aria-readonly", "aria-relevant", "aria-required",
+            "aria-colindextext", "aria-colspan", AaDuplicateLiteral2, AaDuplicateLiteral3, "aria-describedby",
+            "aria-description", "aria-details", "aria-disabled", AaDuplicateLiteral4, "aria-errormessage",
+            AaDuplicateLiteral5, "aria-flowto", "aria-grabbed", AaDuplicateLiteral7, "aria-hidden", AaDuplicateLiteral8,
+            "aria-keyshortcuts", "aria-label", "aria-labelledby", AaDuplicateLiteral9, AaDuplicateLiteral10, "aria-modal",
+            "aria-multiline", "aria-multiselectable", AaDuplicateLiteral11, "aria-owns", "aria-placeholder",
+            "aria-posinset", "aria-pressed", "aria-readonly", AaDuplicateLiteral12, "aria-required",
             "aria-roledescription", "aria-rowcount", "aria-rowindex", "aria-rowindextext", "aria-rowspan",
-            "aria-selected", "aria-setsize", "aria-sort", "aria-valuemax", "aria-valuemin", AriaValueNow,
+            "aria-selected", "aria-setsize", AaDuplicateLiteral14, "aria-valuemax", "aria-valuemin", AriaValueNow,
             "aria-valuetext"
         };
 
@@ -107,31 +128,31 @@ namespace AnointedAutomation.A11yAudit.Rules
             "cc-exp-month", "cc-exp-year", "cc-csc", "cc-type", "transaction-currency", "transaction-amount",
             "language", "bday", "bday-day", "bday-month", "bday-year", "sex", "url", "photo", "tel",
             "tel-country-code", "tel-national", "tel-area-code", "tel-local", "tel-local-prefix",
-            "tel-local-suffix", "tel-extension", "email", "impp", "webauthn"
+            "tel-local-suffix", "tel-extension", AaDuplicateLiteral6, "impp", "webauthn"
         };
 
         /// <summary>The field names a home, work, mobile, fax or pager token may precede: the phone and email family.</summary>
         internal static readonly IReadOnlyList<string> ContactFieldNames = new string[]
         {
             "tel", "tel-country-code", "tel-national", "tel-area-code", "tel-local", "tel-local-prefix",
-            "tel-local-suffix", "tel-extension", "email", "impp"
+            "tel-local-suffix", "tel-extension", AaDuplicateLiteral6, "impp"
         };
 
         /// <summary>The roles a heading element from <c>h1</c> to <c>h6</c> may take.</summary>
         private static readonly IReadOnlyList<string> HeadingRoles = new string[] { "heading", "tab", "none", RolePresentation };
 
         /// <summary>The roles the text-like <c>input</c> types may take.</summary>
-        private static readonly IReadOnlyList<string> InputTextRoles = new string[] { "combobox", "searchbox", "spinbutton", "textbox" };
+        private static readonly IReadOnlyList<string> InputTextRoles = new string[] { AaDuplicateLiteral13, "searchbox", "spinbutton", "textbox" };
 
         /// <summary>The roles a native HTML <c>input</c> may take for each type.</summary>
         private static readonly Dictionary<string, IReadOnlyList<string>> InputTypeRoles = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             { "checkbox", new string[] { RoleCheckbox, RoleMenuItemCheckbox, RoleOption, RoleSwitch } },
             { "radio", new string[] { RoleMenuItemRadio, RoleRadio } },
-            { "range", new string[] { "slider" } },
+            { "range", new string[] { AaDuplicateLiteral15 } },
             { "number", new string[] { "spinbutton" } },
-            { "search", new string[] { "searchbox" } },
-            { "email", InputTextRoles },
+            { AaDuplicateLiteral16, new string[] { "searchbox" } },
+            { AaDuplicateLiteral6, InputTextRoles },
             { "tel", InputTextRoles },
             { "url", InputTextRoles },
             { "text", InputTextRoles },
@@ -148,7 +169,7 @@ namespace AnointedAutomation.A11yAudit.Rules
         /// <summary>The roles <c>ul</c> and <c>ol</c> elements may take.</summary>
         private static readonly IReadOnlyList<string> ListRoles = new string[]
         {
-            "list", "group", "listbox", "menu", "menubar", "none", RolePresentation, "radiogroup", "tablist", "toolbar", "tree"
+            "list", AaDuplicateLiteral17, "listbox", "menu", "menubar", "none", RolePresentation, "radiogroup", "tablist", "toolbar", "tree"
         };
 
         /// <summary>The attributes a role requires, as WAI-ARIA 1.2 lists them; a role absent here requires none.</summary>
@@ -157,19 +178,19 @@ namespace AnointedAutomation.A11yAudit.Rules
         /// <summary>The roles each simple HTML element may take.</summary>
         private static readonly Dictionary<string, IReadOnlyList<string>> SimpleTagRoles = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
-            { "button", new string[] { RoleButton, RoleCheckbox, "combobox", "link", "menuitem", RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio, "slider", RoleSwitch, "tab" } },
+            { "button", new string[] { RoleButton, RoleCheckbox, AaDuplicateLiteral13, "link", AaDuplicateLiteral18, RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio, AaDuplicateLiteral15, RoleSwitch, "tab" } },
             { "ul", ListRoles },
             { "ol", ListRoles },
-            { "li", new string[] { "listitem", "menuitem", RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio, "tab", "treeitem", "none", RolePresentation } },
+            { "li", new string[] { "listitem", AaDuplicateLiteral18, RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio, "tab", "treeitem", "none", RolePresentation } },
             { "nav", new string[] { "navigation", "none", RolePresentation } },
             { "main", new string[] { "main" } },
-            { "header", new string[] { "banner", "group", "none", RolePresentation } },
-            { "footer", new string[] { "contentinfo", "group", "none", RolePresentation } },
-            { "section", new string[] { "region", "none", RolePresentation } },
-            { "article", new string[] { "article", "feed", "main", "none", RolePresentation, "region" } },
-            { "aside", new string[] { "complementary", "feed", "note", "none", RolePresentation, "region", "search" } },
+            { "header", new string[] { "banner", AaDuplicateLiteral17, "none", RolePresentation } },
+            { "footer", new string[] { "contentinfo", AaDuplicateLiteral17, "none", RolePresentation } },
+            { "section", new string[] { AaDuplicateLiteral19, "none", RolePresentation } },
+            { "article", new string[] { "article", "feed", "main", "none", RolePresentation, AaDuplicateLiteral19 } },
+            { "aside", new string[] { "complementary", "feed", "note", "none", RolePresentation, AaDuplicateLiteral19, AaDuplicateLiteral16 } },
             { "table", new string[] { "table", "grid", "treegrid", "none", RolePresentation } },
-            { "form", new string[] { "form", "none", RolePresentation, "search" } }
+            { "form", new string[] { "form", "none", RolePresentation, AaDuplicateLiteral16 } }
         };
 
         /// <summary>The allowed tokens of a token-typed state or property.</summary>
@@ -286,7 +307,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return new string[]
             {
-                "link", RoleButton, RoleCheckbox, "menuitem", RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio,
+                "link", RoleButton, RoleCheckbox, AaDuplicateLiteral18, RoleMenuItemCheckbox, RoleMenuItemRadio, RoleOption, RoleRadio,
                 RoleSwitch, "tab", "treeitem", "none", RolePresentation
             };
         }
@@ -314,12 +335,12 @@ namespace AnointedAutomation.A11yAudit.Rules
                 "aria-atomic", "aria-busy", "aria-disabled", "aria-modal", "aria-multiline", "aria-multiselectable",
                 "aria-readonly", "aria-required");
             Add(kinds, AriaValueKind.Tristate, AriaChecked, "aria-pressed");
-            Add(kinds, AriaValueKind.BooleanUndefined, "aria-expanded", "aria-grabbed", "aria-hidden", "aria-selected");
+            Add(kinds, AriaValueKind.BooleanUndefined, AaDuplicateLiteral5, "aria-grabbed", "aria-hidden", "aria-selected");
             Add(kinds, AriaValueKind.IdReference, "aria-activedescendant", "aria-details", "aria-errormessage");
             Add(kinds, AriaValueKind.IdReferenceList,
-                "aria-controls", "aria-describedby", "aria-flowto", "aria-labelledby", "aria-owns");
+                AaDuplicateLiteral2, "aria-describedby", "aria-flowto", "aria-labelledby", "aria-owns");
             Add(kinds, AriaValueKind.Integer,
-                "aria-colcount", "aria-colindex", "aria-colspan", "aria-level", "aria-posinset", "aria-rowcount",
+                "aria-colcount", "aria-colindex", "aria-colspan", AaDuplicateLiteral9, "aria-posinset", "aria-rowcount",
                 "aria-rowindex", "aria-rowspan", "aria-setsize");
             Add(kinds, AriaValueKind.Number, "aria-valuemax", "aria-valuemin", AriaValueNow);
             Add(kinds, AriaValueKind.String,
@@ -327,9 +348,9 @@ namespace AnointedAutomation.A11yAudit.Rules
                 "aria-keyshortcuts", "aria-label", "aria-placeholder", "aria-roledescription", "aria-rowindextext",
                 "aria-valuetext");
             Add(kinds, AriaValueKind.Token,
-                "aria-autocomplete", "aria-current", "aria-dropeffect", "aria-haspopup", "aria-invalid", "aria-live",
-                "aria-orientation", "aria-sort");
-            Add(kinds, AriaValueKind.TokenList, "aria-relevant");
+                AaDuplicateLiteral1, AaDuplicateLiteral3, AaDuplicateLiteral4, AaDuplicateLiteral7, AaDuplicateLiteral8, AaDuplicateLiteral10,
+                AaDuplicateLiteral11, AaDuplicateLiteral14);
+            Add(kinds, AriaValueKind.TokenList, AaDuplicateLiteral12);
             return kinds;
         }
 
@@ -340,14 +361,14 @@ namespace AnointedAutomation.A11yAudit.Rules
             Dictionary<string, string[]> required = new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
                 { RoleCheckbox, new string[] { AriaChecked } },
-                { "combobox", new string[] { "aria-expanded" } },
-                { "heading", new string[] { "aria-level" } },
+                { AaDuplicateLiteral13, new string[] { AaDuplicateLiteral5 } },
+                { "heading", new string[] { AaDuplicateLiteral9 } },
                 { RoleMenuItemCheckbox, new string[] { AriaChecked } },
                 { RoleMenuItemRadio, new string[] { AriaChecked } },
                 { "meter", new string[] { AriaValueNow } },
                 { RoleRadio, new string[] { AriaChecked } },
-                { "scrollbar", new string[] { "aria-controls", AriaValueNow } },
-                { "slider", new string[] { AriaValueNow } },
+                { "scrollbar", new string[] { AaDuplicateLiteral2, AriaValueNow } },
+                { AaDuplicateLiteral15, new string[] { AriaValueNow } },
                 { RoleSwitch, new string[] { AriaChecked } }
             };
             return required;
@@ -358,15 +379,15 @@ namespace AnointedAutomation.A11yAudit.Rules
         private static Dictionary<string, string[]> CreateTokens()
         {
             Dictionary<string, string[]> tokens = new Dictionary<string, string[]>(StringComparer.Ordinal);
-            tokens.Add("aria-autocomplete", new string[] { "none", "inline", "list", "both" });
-            tokens.Add("aria-current", new string[] { "page", "step", "location", "date", "time", "true", "false" });
-            tokens.Add("aria-dropeffect", new string[] { "none", "copy", "execute", "link", "move", "popup" });
-            tokens.Add("aria-haspopup", new string[] { "false", "true", "menu", "listbox", "tree", "grid", "dialog" });
-            tokens.Add("aria-invalid", new string[] { "false", "true", "grammar", "spelling" });
-            tokens.Add("aria-live", new string[] { "off", "assertive", "polite" });
-            tokens.Add("aria-orientation", new string[] { "horizontal", "vertical", "undefined" });
-            tokens.Add("aria-sort", new string[] { "none", "ascending", "descending", "other" });
-            tokens.Add("aria-relevant", new string[] { "additions", "removals", "text", "all" });
+            tokens.Add(AaDuplicateLiteral1, new string[] { "none", "inline", "list", "both" });
+            tokens.Add(AaDuplicateLiteral3, new string[] { "page", "step", "location", "date", "time", "true", AaDuplicateLiteral20 });
+            tokens.Add(AaDuplicateLiteral4, new string[] { "none", "copy", "execute", "link", "move", "popup" });
+            tokens.Add(AaDuplicateLiteral7, new string[] { AaDuplicateLiteral20, "true", "menu", "listbox", "tree", "grid", "dialog" });
+            tokens.Add(AaDuplicateLiteral8, new string[] { AaDuplicateLiteral20, "true", "grammar", "spelling" });
+            tokens.Add(AaDuplicateLiteral10, new string[] { "off", "assertive", "polite" });
+            tokens.Add(AaDuplicateLiteral11, new string[] { "horizontal", "vertical", "undefined" });
+            tokens.Add(AaDuplicateLiteral14, new string[] { "none", "ascending", "descending", "other" });
+            tokens.Add(AaDuplicateLiteral12, new string[] { "additions", "removals", "text", "all" });
             return tokens;
         }
 

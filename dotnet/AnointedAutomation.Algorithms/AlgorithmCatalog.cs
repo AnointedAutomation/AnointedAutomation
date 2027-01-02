@@ -15,6 +15,8 @@ namespace AnointedAutomation.Algorithms
     /// </remarks>
     public static class AlgorithmCatalog
     {
+        private const string AlgorithmNamePrefix = "The algorithm '";
+
         /// <summary>
         /// The catalog of this assembly, read once on first use.
         /// </summary>
@@ -182,7 +184,7 @@ namespace AnointedAutomation.Algorithms
             if (!method.IsPublic || !method.IsStatic)
             {
                 throw new InvalidOperationException(
-                    "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
+                    AlgorithmNamePrefix + attribute.Name + "' is on " + type.FullName + "." + method.Name
                     + ", which must be a public static method so a caller can run it.");
             }
 
@@ -194,7 +196,7 @@ namespace AnointedAutomation.Algorithms
             if (!IsSupported(method.ReturnType))
             {
                 throw new InvalidOperationException(
-                    "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
+                    AlgorithmNamePrefix + attribute.Name + "' returns " + method.ReturnType.Name
                     + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], double[], IReadOnlyList<> or IEqualityComparer<>.");
             }
 
@@ -204,7 +206,7 @@ namespace AnointedAutomation.Algorithms
                 if (!IsSupported(parameters[p].ParameterType))
                 {
                     throw new InvalidOperationException(
-                        "The algorithm '" + attribute.Name + "' takes a parameter of type "
+                        AlgorithmNamePrefix + attribute.Name + "' takes a parameter of type "
                         + parameters[p].ParameterType.Name
                         + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], double[], IReadOnlyList<> or IEqualityComparer<>.");
                 }

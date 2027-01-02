@@ -15,6 +15,11 @@ namespace AnointedAutomation.Search.Tests
 {
     public class FuzzyTests
     {
+        private const string Abcdef = "abcdef";
+        private const string Abdcef = "abdcef";
+        private const string Hoodie = "hoodie";
+        private const string Underwear = "underwear";
+        private const string Underwire = "underwire";
 
 
         [Fact]
@@ -29,8 +34,8 @@ namespace AnointedAutomation.Search.Tests
             LevenshteinAutomatonBuilder builder = new LevenshteinAutomatonBuilder(2, true);
             Assert.Equal(LevenshteinDistance.Exact(0), builder.BuildDfa("abc").Eval("abc"));
             Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa("abc").Eval("abcd"));
-            Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa("abcdef").Eval("abddef"));
-            Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa("abcdef").Eval("abdcef"));
+            Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa(Abcdef).Eval("abddef"));
+            Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa(Abcdef).Eval(Abdcef));
         }
 
         [Fact]
@@ -49,19 +54,19 @@ namespace AnointedAutomation.Search.Tests
         [Fact]
         public void Enumerator_FindsTermsWithinBudgetHonoringPrefix()
         {
-            TermDictionary dictionary = new TermDictionary(new[] { "underwear", "underwire", "undershirt", "hoodie", "hoodies", "wonder", "kunderwear" });
+            TermDictionary dictionary = new TermDictionary(new[] { Underwear, Underwire, "undershirt", Hoodie, "hoodies", "wonder", "kunderwear" });
             List<FuzzyMatch> matches = FuzzyTermEnumerator.Enumerate(dictionary, "underware", 2, true, 1);
             string[] terms = matches.Select(m => m.Term).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            Assert.Equal(new[] { "underwear", "underwire" }, terms);
-            Assert.Equal(2, matches.Single(m => string.Equals(m.Term, "underwear", StringComparison.Ordinal)).Distance);
-            Assert.Equal(1, matches.Single(m => string.Equals(m.Term, "underwire", StringComparison.Ordinal)).Distance);
+            Assert.Equal(new[] { Underwear, Underwire }, terms);
+            Assert.Equal(2, matches.Single(m => string.Equals(m.Term, Underwear, StringComparison.Ordinal)).Distance);
+            Assert.Equal(1, matches.Single(m => string.Equals(m.Term, Underwire, StringComparison.Ordinal)).Distance);
 
             List<FuzzyMatch> transposed = FuzzyTermEnumerator.Enumerate(dictionary, "hoodei", 1, true, 1);
-            Assert.Equal(new[] { "hoodie" }, transposed.Select(m => m.Term).ToArray());
+            Assert.Equal(new[] { Hoodie }, transposed.Select(m => m.Term).ToArray());
 
             // Without the fixed prefix, a first letter change is allowed.
             List<FuzzyMatch> free = FuzzyTermEnumerator.Enumerate(dictionary, "xoodie", 1, true, 0);
-            Assert.Equal(new[] { "hoodie" }, free.Select(m => m.Term).ToArray());
+            Assert.Equal(new[] { Hoodie }, free.Select(m => m.Term).ToArray());
             Assert.Empty(FuzzyTermEnumerator.Enumerate(dictionary, "xoodie", 1, true, 1));
         }
 
@@ -127,8 +132,8 @@ namespace AnointedAutomation.Search.Tests
         [Fact]
         public void Simple_TantivyCases()
         {
-            LevenshteinDfa dfa = new LevenshteinAutomatonBuilder(2, false).BuildDfa("abcdef");
-            Assert.Equal(LevenshteinDistance.Exact(0), dfa.Eval("abcdef"));
+            LevenshteinDfa dfa = new LevenshteinAutomatonBuilder(2, false).BuildDfa(Abcdef);
+            Assert.Equal(LevenshteinDistance.Exact(0), dfa.Eval(Abcdef));
             Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abcdf"));
             Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abcdgf"));
             Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abccdef"));
@@ -150,8 +155,8 @@ namespace AnointedAutomation.Search.Tests
         [Fact]
         public void TranspositionCostsTwoWithoutDamerau()
         {
-            Assert.Equal(LevenshteinDistance.Exact(2), new LevenshteinAutomatonBuilder(2, false).BuildDfa("abcdef").Eval("abdcef"));
-            Assert.False(new LevenshteinAutomatonBuilder(1, false).BuildDfa("abcdef").Eval("abdcef").IsExact);
+            Assert.Equal(LevenshteinDistance.Exact(2), new LevenshteinAutomatonBuilder(2, false).BuildDfa(Abcdef).Eval(Abdcef));
+            Assert.False(new LevenshteinAutomatonBuilder(1, false).BuildDfa(Abcdef).Eval(Abdcef).IsExact);
         }
 
         private static List<string> BuildCandidateWords()

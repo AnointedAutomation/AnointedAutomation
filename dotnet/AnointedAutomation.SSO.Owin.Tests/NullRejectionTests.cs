@@ -18,6 +18,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
     /// </summary>
     public class NullRejectionTests
     {
+
+        private const string AaDuplicateLiteral1 = "jti-1";
         private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
 
         [Theory]
@@ -31,8 +33,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [Fact]
         public void AnointedLogout_KeepsJti()
         {
-            AnointedLogout logout = new AnointedLogout("jti-1") { Sid = "grant-1" };
-            Assert.Equal("jti-1", logout.Jti);
+            AnointedLogout logout = new AnointedLogout(AaDuplicateLiteral1) { Sid = "grant-1" };
+            Assert.Equal(AaDuplicateLiteral1, logout.Jti);
             Assert.Null(logout.Sub);
             Assert.Equal("grant-1", logout.Sid);
         }
@@ -122,7 +124,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [Fact]
         public void ValidationResult_SuccessCarriesLogout_FailureCarriesError()
         {
-            AnointedLogout logout = new AnointedLogout("jti-1") { Sub = "u1" };
+            AnointedLogout logout = new AnointedLogout(AaDuplicateLiteral1) { Sub = "u1" };
             AnointedLogoutValidationResult success = AnointedLogoutValidationResult.Success(logout);
             Assert.True(success.IsValid);
             Assert.Same(logout, success.Logout);

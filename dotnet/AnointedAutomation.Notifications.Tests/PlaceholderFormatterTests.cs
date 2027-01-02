@@ -9,13 +9,17 @@ namespace AnointedAutomation.Notifications.Tests
 {
     public class PlaceholderFormatterTests
     {
+        private const string EmailChannel = "email";
+        private const string MessageId = "msg-1";
+        private const string RecipientId = "recipient-1";
+        private const string WelcomeTemplate = "welcome";
         /// <summary>
         /// Proves a template with an unclosed {{ makes the constructor throw.
         /// </summary>
         [Fact]
         public void Ctor_UnclosedPlaceholder_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new PlaceholderFormatter("email", "Hi {{name"));
+            Assert.Throws<ArgumentException>(() => new PlaceholderFormatter(EmailChannel, "Hi {{name"));
         }
 
         /// <summary>
@@ -24,10 +28,10 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Format_EmailAndSmsChannels_ProduceTheirTexts()
         {
-            NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+            NotificationMessage message = new NotificationMessage(MessageId, RecipientId, WelcomeTemplate,
                 new Dictionary<string, string> { { "name", "Ada" } }, new Dictionary<string, string>());
 
-            INotificationFormatter email = new PlaceholderFormatter("email", "Hi {{name}}, welcome!");
+            INotificationFormatter email = new PlaceholderFormatter(EmailChannel, "Hi {{name}}, welcome!");
             INotificationFormatter sms = new PlaceholderFormatter("sms", "Hi {{name}}!");
 
             FormatResult emailResult = email.Format(message);
@@ -37,7 +41,7 @@ namespace AnointedAutomation.Notifications.Tests
             Assert.Equal("Hi Ada, welcome!", emailResult.Text);
             Assert.True(smsResult.Succeeded);
             Assert.Equal("Hi Ada!", smsResult.Text);
-            Assert.Equal("email", email.Channel);
+            Assert.Equal(EmailChannel, email.Channel);
             Assert.Equal("sms", sms.Channel);
         }
 
@@ -47,10 +51,10 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Format_MissingValue_FailsWithNameAndNullText()
         {
-            NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+            NotificationMessage message = new NotificationMessage(MessageId, RecipientId, WelcomeTemplate,
                 new Dictionary<string, string>(), new Dictionary<string, string>());
 
-            PlaceholderFormatter formatter = new PlaceholderFormatter("email", "Hi {{name}}, welcome!");
+            PlaceholderFormatter formatter = new PlaceholderFormatter(EmailChannel, "Hi {{name}}, welcome!");
             FormatResult result = formatter.Format(message);
 
             Assert.False(result.Succeeded);
@@ -65,10 +69,10 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Format_ValueContainingPlaceholder_IsNotRescanned()
         {
-            NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+            NotificationMessage message = new NotificationMessage(MessageId, RecipientId, WelcomeTemplate,
                 new Dictionary<string, string> { { "name", "{{code}}" } }, new Dictionary<string, string>());
 
-            PlaceholderFormatter formatter = new PlaceholderFormatter("email", "Hi {{name}}!");
+            PlaceholderFormatter formatter = new PlaceholderFormatter(EmailChannel, "Hi {{name}}!");
             FormatResult result = formatter.Format(message);
 
             Assert.True(result.Succeeded);

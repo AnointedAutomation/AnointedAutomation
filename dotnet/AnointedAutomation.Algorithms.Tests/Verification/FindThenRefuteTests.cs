@@ -16,6 +16,10 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
     /// </summary>
     public class FindThenRefuteTests
     {
+        private const string AuxBroke = "aux broke";
+        private const string Evidence = "evidence";
+        private const string Prediction = "prediction";
+        private const string Warrant = "warrant";
         private static readonly Action<Finding, Exception> NoErrorExpected =
             (finding, error) => throw new InvalidOperationException("Unexpected refuter error for " + finding.Claim, error);
 
@@ -51,7 +55,7 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
         public void Finding_NoRefutedIf_Throws()
         {
             Assert.Throws<ArgumentException>(() =>
-                new Finding("claim", new string[0], "evidence", "warrant", "prediction", " ", null));
+                new Finding("claim", new string[0], Evidence, Warrant, Prediction, " ", null));
         }
 
         /// <summary>Proves an auxiliary-only break is Weakened, and repeated rescues past the limit refute it.</summary>
@@ -59,7 +63,7 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
         public async Task RunAsync_AuxiliaryOnly_IsWeakenedThenRefutedAfterRepeatedRescues()
         {
             Finding finding = Make("a");
-            StubRefuter refuter = new StubRefuter(f => new RefutationResult(RefutationVerdict.Weakened, "aux broke", "aux"));
+            StubRefuter refuter = new StubRefuter(f => new RefutationResult(RefutationVerdict.Weakened, AuxBroke, "aux"));
             List<Finding> one = new List<Finding> { finding };
 
             FindThenRefuteResult<Finding> first =
@@ -221,7 +225,7 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
                 {
                     case 's': return new RefutationResult(RefutationVerdict.Survived, "test ran, held", null);
                     case 'r': return new RefutationResult(RefutationVerdict.Refuted, "test ran, failed", null);
-                    case 'w': return new RefutationResult(RefutationVerdict.Weakened, "aux broke", "aux");
+                    case 'w': return new RefutationResult(RefutationVerdict.Weakened, AuxBroke, "aux");
                     default: return new RefutationResult(RefutationVerdict.Untestable, "could not run", null);
                 }
             });
@@ -419,7 +423,7 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
         [Fact]
         public async Task RunAsync_WeakenedUnknownAuxiliary_IsUntestable()
         {
-            StubRefuter refuter = new StubRefuter(f => new RefutationResult(RefutationVerdict.Weakened, "aux broke", "other"));
+            StubRefuter refuter = new StubRefuter(f => new RefutationResult(RefutationVerdict.Weakened, AuxBroke, "other"));
 
             FindThenRefuteResult<Finding> result = await FindThenRefute.RunAsync(
                 new List<Finding> { Make("a") }, refuter, 1, 5, NoErrorExpected, CancellationToken.None);
@@ -440,13 +444,13 @@ namespace AnointedAutomation.Algorithms.Tests.Verification
 
         private static Finding Make(string claim)
         {
-            return new Finding(claim, new[] { "aux" }, "evidence", "warrant", "prediction", "refuted if", null);
+            return new Finding(claim, new[] { "aux" }, Evidence, Warrant, Prediction, "refuted if", null);
         }
 
         private static Finding Stat(string claim, double pValue)
         {
             return new Finding(
-                claim, new string[0], "evidence", "warrant", "prediction", "refuted if",
+                claim, new string[0], Evidence, Warrant, Prediction, "refuted if",
                 new StatisticalTest("no anomaly", 0.05, pValue));
         }
 

@@ -12,6 +12,8 @@ namespace AnointedAutomation.Search.Index
     /// <summary>How a text field is indexed and scored. Every property is required.</summary>
     public sealed class TextFieldOptions
     {
+        private const string FieldPrefix = "Field ";
+
         /// <summary>BM25 length normalization, 0 to 1 (Lucene/tantivy default 0.75).</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public required decimal B { get; init; }
@@ -34,15 +36,15 @@ namespace AnointedAutomation.Search.Index
         {
             if (Boost <= 0m)
             {
-                throw new ArgumentOutOfRangeException(nameof(Boost), "Field " + field + ": Boost must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(Boost), FieldPrefix + field + ": Boost must be positive.");
             }
             if (K1 <= 0m)
             {
-                throw new ArgumentOutOfRangeException(nameof(K1), "Field " + field + ": K1 must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(K1), FieldPrefix + field + ": K1 must be positive.");
             }
             if (B < 0m || B > 1m)
             {
-                throw new ArgumentOutOfRangeException(nameof(B), "Field " + field + ": B must be between 0 and 1.");
+                throw new ArgumentOutOfRangeException(nameof(B), FieldPrefix + field + ": B must be between 0 and 1.");
             }
         }
     }

@@ -22,6 +22,8 @@ namespace AnointedAutomation.SSO.Tests
 {
     public partial class AnointedSessionStatusClientTests
     {
+
+        private const string AaDuplicateLiteral1 = "Test App";
         private readonly AnointedSessionStatusCache _cache = new AnointedSessionStatusCache();
         private readonly MutableTimeProvider _clock = new MutableTimeProvider(new DateTimeOffset(2026, 10, 7, 12, 0, 0, TimeSpan.Zero));
         private readonly FakeHttpHandler _http;
@@ -79,7 +81,7 @@ namespace AnointedAutomation.SSO.Tests
             services.AddAnointedSessionStatus(options =>
             {
                 options.ApiKey = _partnerKey;
-                options.AppName = "Test App";
+                options.AppName = AaDuplicateLiteral1;
                 options.BaseAddress = new Uri("https://api.test/");
             }).ConfigurePrimaryHttpMessageHandler(() => _http);
             ServiceProvider provider = services.BuildServiceProvider();

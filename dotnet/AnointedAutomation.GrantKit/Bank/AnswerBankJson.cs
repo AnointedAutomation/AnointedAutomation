@@ -16,6 +16,8 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     public static class AnswerBankJson
     {
+
+        private const string AaDuplicateLiteral1 = ".createdAt";
         private const string PropertyPrefix = "The property at ";
 
         private static readonly string[] AnswerProperties = { "id", "title", "tags", "latestVersion", "retired", "versions" };
@@ -271,7 +273,7 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 throw Error("The authorLabel at " + path + ".authorLabel is blank.", path + ".authorLabel", spots);
             }
-            string createdAtText = ReadString(Required(element, "createdAt", path, spots), path + ".createdAt", spots);
+            string createdAtText = ReadString(Required(element, "createdAt", path, spots), path + AaDuplicateLiteral1, spots);
             DateTimeOffset createdDate;
             if (!DateTimeOffset.TryParseExact(
                     createdAtText,
@@ -282,14 +284,14 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 throw Error(
                     "The createdAt at " + path + ".createdAt must be an ISO 8601 instant written by ToJson.",
-                    path + ".createdAt",
+                    path + AaDuplicateLiteral1,
                     spots);
             }
             if (createdDate.Offset != TimeSpan.Zero)
             {
                 throw Error(
                     "The createdAt at " + path + ".createdAt must use a zero offset.",
-                    path + ".createdAt",
+                    path + AaDuplicateLiteral1,
                     spots);
             }
             string? usedForNote = ReadNullableString(

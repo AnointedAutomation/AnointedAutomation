@@ -17,6 +17,10 @@ namespace AnointedAutomation.A11yAudit.Report
     /// </summary>
     public static class A11yReportWriter
     {
+
+        private const string AaDuplicateLiteral1 = "</p>\n";
+        private const string AaDuplicateLiteral2 = " place): ";
+        private const string AaDuplicateLiteral3 = " places): ";
         /// <summary>How many rule groups "what to fix first" lists.</summary>
         private const int TopRuleCount = 5;
 
@@ -38,7 +42,7 @@ namespace AnointedAutomation.A11yAudit.Report
                 + ".impact-moderate{color:#664d00}.impact-minor{color:#444}.limitation{border-top:1px solid #999;margin-top:2rem;padding-top:1rem}</style>\n");
             html.Append("</head>\n<body>\n");
             html.Append("<h1>Accessibility report for ").Append(Encode(site.SiteUrl)).Append("</h1>\n");
-            html.Append("<p>").Append(Encode(Summary(site))).Append("</p>\n");
+            html.Append("<p>").Append(Encode(Summary(site))).Append(AaDuplicateLiteral1);
 
             html.Append("<table>\n<caption>Problems by how much they block a visitor</caption>\n");
             html.Append("<tr><th scope=\"col\">How much it blocks</th><th scope=\"col\">Problems</th></tr>\n");
@@ -58,7 +62,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     shown++;
                     html.Append("<li><code>").Append(Encode(groups[i].ruleId)).Append("</code> (")
                         .Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(groups[i].count == 1 ? AaDuplicateLiteral2 : AaDuplicateLiteral3)
                         .Append(Encode(groups[i].help)).Append(" <a href=\"").Append(Encode(groups[i].helpUrl))
                         .Append("\">How to fix</a></li>\n");
                 }
@@ -80,7 +84,7 @@ namespace AnointedAutomation.A11yAudit.Report
                 html.Append("</ul>\n");
             }
 
-            html.Append("<p class=\"limitation\">").Append(Encode(Limitation())).Append("</p>\n");
+            html.Append("<p class=\"limitation\">").Append(Encode(Limitation())).Append(AaDuplicateLiteral1);
             html.Append("</body>\n</html>\n");
             return html.ToString();
         }
@@ -115,7 +119,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     shown++;
                     text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
                         .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(groups[i].count == 1 ? AaDuplicateLiteral2 : AaDuplicateLiteral3)
                         .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
                 }
                 text.Append('\n');
@@ -164,7 +168,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     shown++;
                     text.Append("  ").Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". ")
                         .Append(groups[i].ruleId).Append(" (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(groups[i].count == 1 ? AaDuplicateLiteral2 : AaDuplicateLiteral3)
                         .Append(groups[i].help).Append('\n');
                     text.Append("     ").Append(groups[i].helpUrl).Append('\n');
                 }
@@ -224,7 +228,7 @@ namespace AnointedAutomation.A11yAudit.Report
                 html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
                 if (page.Failure != null)
                 {
-                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
+                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append(AaDuplicateLiteral1);
                     continue;
                 }
 

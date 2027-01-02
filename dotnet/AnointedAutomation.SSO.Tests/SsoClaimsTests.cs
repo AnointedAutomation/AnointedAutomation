@@ -24,10 +24,10 @@ namespace AnointedAutomation.SSO.Tests
         [Fact]
         public void Reads_Sub_Sid_Email()
         {
-            ClaimsPrincipal principal = Principal(new Claim("sub", "u1"), new Claim("sid", "g1"), new Claim("email", "a@b.c"));
+            ClaimsPrincipal principal = Principal(new Claim("sub", "u1"), new Claim("sid", "g1"), new Claim("email", AaDuplicateLiteral1));
             Assert.Equal("u1", principal.GetAnointedSubject());
             Assert.Equal("g1", principal.GetAnointedSessionId());
-            Assert.Equal("a@b.c", principal.GetAnointedEmail());
+            Assert.Equal(AaDuplicateLiteral1, principal.GetAnointedEmail());
         }
     }
 }

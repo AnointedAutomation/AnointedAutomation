@@ -12,6 +12,7 @@ namespace AnointedAutomation.RulesEngine.Tests
     /// </summary>
     public sealed class FactSetTests
     {
+        private const string Country = "country";
 
         /// <summary>
         /// Proves the fact set is a copy: changing the caller's dictionary after construction does not change what a
@@ -20,12 +21,12 @@ namespace AnointedAutomation.RulesEngine.Tests
         [Fact]
         public void Ctor_CopiesSource_LaterChangesDoNotShow()
         {
-            Dictionary<string, object?> source = new Dictionary<string, object?> { { "country", "US" } };
+            Dictionary<string, object?> source = new Dictionary<string, object?> { { Country, "US" } };
             FactSet facts = new FactSet(source);
-            source["country"] = "CA";
+            source[Country] = "CA";
             source.Add("age", 30L);
 
-            Assert.True(facts.TryGet("country", out object? country));
+            Assert.True(facts.TryGet(Country, out object? country));
             Assert.Equal("US", country);
             Assert.False(facts.TryGet("age", out object? age));
             Assert.Null(age);

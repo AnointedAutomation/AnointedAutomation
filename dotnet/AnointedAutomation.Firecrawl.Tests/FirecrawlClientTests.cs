@@ -16,6 +16,9 @@ namespace AnointedAutomation.Firecrawl.Tests
     /// <summary>Tests for <see cref="FirecrawlClient"/>.</summary>
     public sealed class FirecrawlClientTests
     {
+
+        private const string AaDuplicateLiteral1 = "fc-test";
+        private const string AaDuplicateLiteral2 = "https://example.org/p";
         /// <summary>The shorter constructor keeps default values and the JSON constructor reads all fields.</summary>
         [Fact]
         public void BasicVariantMatchesFullConstructorAndReadsOptionalFields()
@@ -36,7 +39,7 @@ namespace AnointedAutomation.Firecrawl.Tests
                 ct.ThrowIfCancellationRequested();
                 return Task.FromResult(Json(HttpStatusCode.OK, "{\"success\":true,\"data\":{\"remainingCredits\":1}}"));
             }));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
             using CancellationTokenSource cts = new CancellationTokenSource();
             await cts.CancelAsync();
 
@@ -49,7 +52,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, "{\"success\":true,\"data\":{}}"))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
@@ -62,7 +65,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":true,\"data\":{\"remainingCredits\":420,\"planCredits\":1000,\"billingPeriodStart\":\"2026-12-01T00:00:00Z\",\"billingPeriodEnd\":\"2027-01-01T00:00:00Z\"}}";
             StubHandler handler = new StubHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, response)));
             using HttpClient http = new HttpClient(handler);
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlCreditUsage usage = await client.GetCreditUsageAsync();
 
@@ -88,7 +91,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             HttpResponseMessage response = new HttpResponseMessage(status);
             response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(5));
             using HttpClient http = new HttpClient(new StubHandler((_, _) => Task.FromResult(response)));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(expected, error.kind);
@@ -102,9 +105,9 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":true,\"data\":{\"product\":{\"title\":\"Widget\",\"variants\":[]}}}";
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, response))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
-            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync("https://example.org/p"));
+            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync(AaDuplicateLiteral2));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
         }
 
@@ -115,9 +118,9 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":true,\"data\":{\"metadata\":{\"creditsUsed\":1}}}";
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, response))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
-            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync("https://example.org/p"));
+            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync(AaDuplicateLiteral2));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
         }
 
@@ -128,9 +131,9 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":true,\"data\":{\"metadata\":{\"creditsUsed\":1},\"product\":{\"title\":\"Widget\"}}}";
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, response))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
-            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync("https://example.org/p"));
+            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync(AaDuplicateLiteral2));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
         }
 
@@ -141,7 +144,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string secret = "sensitive-handler-detail";
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromException<HttpResponseMessage>(new HttpRequestException(secret))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
             LogMessage? warning = null;
             void Capture(object sender, LogMessageEventArgs args) => warning = args.Log;
 
@@ -156,7 +159,7 @@ namespace AnointedAutomation.Firecrawl.Tests
                 Assert.Contains(FirecrawlClient.CreditUsageEndpoint, warning.Message);
                 Assert.Contains("Transient", warning.Message);
                 Assert.DoesNotContain(secret, warning.Message);
-                Assert.DoesNotContain("fc-test", warning.Message);
+                Assert.DoesNotContain(AaDuplicateLiteral1, warning.Message);
             }
             finally
             {
@@ -170,7 +173,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromException<HttpResponseMessage>(new HttpRequestException("network"))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(FirecrawlFailure.Transient, error.kind);
@@ -183,7 +186,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, "[1,2,3]"))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
@@ -197,7 +200,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             HttpResponseMessage response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
             response.Headers.RetryAfter = new RetryConditionHeaderValue(when);
             using HttpClient http = new HttpClient(new StubHandler((_, _) => Task.FromResult(response)));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(FirecrawlFailure.RateLimited, error.kind);
@@ -213,7 +216,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             HttpResponseMessage response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
             response.Headers.RetryAfter = new RetryConditionHeaderValue(when);
             using HttpClient http = new HttpClient(new StubHandler((_, _) => Task.FromResult(response)));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(FirecrawlFailure.RateLimited, error.kind);
@@ -232,7 +235,7 @@ namespace AnointedAutomation.Firecrawl.Tests
         {
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 throw new InvalidOperationException("The URL was not rejected.")));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             await Assert.ThrowsAsync<ArgumentException>(() => client.ScrapeProductAsync(url));
         }
@@ -244,7 +247,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":true,\"data\":{\"metadata\":{\"creditsUsed\":12},\"product\":{\"title\":\"Widget\",\"variants\":[{\"id\":\"v1\",\"sku\":\"SKU-1\",\"price\":{\"amount\":19.99,\"currency\":\"usd\"},\"sale\":{\"originalPrice\":{\"amount\":24.99,\"currency\":\"usd\"}},\"availability\":{\"inStock\":true}}]}}}";
             StubHandler handler = new StubHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, response)));
             using HttpClient http = new HttpClient(handler);
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
             FirecrawlProductResult result = await client.ScrapeProductAsync("https://example.org/p/1");
 
@@ -272,9 +275,9 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":false,\"data\":{\"metadata\":{\"creditsUsed\":1},\"product\":{\"title\":\"Widget\",\"variants\":[]}}}";
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, response))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
-            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync("https://example.org/p"));
+            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync(AaDuplicateLiteral2));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
         }
 
@@ -287,7 +290,7 @@ namespace AnointedAutomation.Firecrawl.Tests
                 await Task.Delay(Timeout.InfiniteTimeSpan, ct);
                 return new HttpResponseMessage(HttpStatusCode.OK);
             }));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test", TimeSpan.FromMilliseconds(25));
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1, TimeSpan.FromMilliseconds(25));
 
             FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
             Assert.Equal(FirecrawlFailure.Transient, error.kind);
@@ -301,9 +304,9 @@ namespace AnointedAutomation.Firecrawl.Tests
             const string response = "{\"success\":true,\"data\":{\"metadata\":{\"creditsUsed\":1},\"product\":{\"title\":\"Widget\",\"variants\":[{\"price\":{\"amount\":\"not a number\"}}]}}}";
             using HttpClient http = new HttpClient(new StubHandler((_, _) =>
                 Task.FromResult(Json(HttpStatusCode.OK, response))));
-            FirecrawlClient client = new FirecrawlClient(http, "fc-test");
+            FirecrawlClient client = new FirecrawlClient(http, AaDuplicateLiteral1);
 
-            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync("https://example.org/p"));
+            FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.ScrapeProductAsync(AaDuplicateLiteral2));
             Assert.Equal(FirecrawlFailure.Permanent, error.kind);
             Assert.IsType<JsonException>(error.InnerException);
         }

@@ -14,6 +14,8 @@ namespace AnointedAutomation.Pipelines.Tests
     public class PipelineBuilderTests
     {
 
+        private const string AaDuplicateLiteral1 = "stageId";
+
         /// <summary>
         /// Proves an asynchronous stage with an already used stage id throws ArgumentException naming the stage id
         /// parameter.
@@ -29,7 +31,7 @@ namespace AnointedAutomation.Pipelines.Tests
                 () => builder.ThenAsync("s1", (value, context, cancellationToken) =>
                     new ValueTask<StageResult<string>>(StageResult<string>.Continue(value))));
 
-            Assert.Equal("stageId", exception.ParamName);
+            Assert.Equal(AaDuplicateLiteral1, exception.ParamName);
         }
 
         /// <summary>
@@ -47,7 +49,7 @@ namespace AnointedAutomation.Pipelines.Tests
                 () => Pipeline.Start<string>().Then(null!, (value, context) => StageResult<string>.Continue(value)));
 
             Assert.Equal("stage", delegateException.ParamName);
-            Assert.Equal("stageId", idException.ParamName);
+            Assert.Equal(AaDuplicateLiteral1, idException.ParamName);
         }
 
         /// <summary>
@@ -59,7 +61,7 @@ namespace AnointedAutomation.Pipelines.Tests
             ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => Pipeline.Start<string>().Then(" ", (value, context) => StageResult<string>.Continue(value)));
 
-            Assert.Equal("stageId", exception.ParamName);
+            Assert.Equal(AaDuplicateLiteral1, exception.ParamName);
         }
         /// <summary>
         /// Proves adding a stage whose id is already used throws ArgumentException and leaves the original builder

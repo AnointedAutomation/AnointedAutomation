@@ -12,6 +12,19 @@ namespace AnointedAutomation.DataMapper.Tests
     /// </summary>
     public sealed class RecordMapperTests
     {
+        private const string FullName = "fullName";
+        private const string ItemsQty = "items[].qty";
+        private const string ItemsSku = "items[].sku";
+        private const string Lines = "lines";
+        private const string LinesCode = "lines[].code";
+        private const string LinesQuantity = "lines[].quantity";
+        private const string Missing = "missing";
+        private const string MissingField = "missingField";
+        private const string NullField = "nullField";
+        private const string Output = "output";
+        private const string Quantity = "quantity";
+        private const string ShapeMismatch = "shape-mismatch";
+        private const string Value = "value";
 
         /// <summary>
         /// MapBatch_SecondRowFails_RowIndexOneOthersMapped: proves batch continues after failure and reports row index.
@@ -22,7 +35,7 @@ namespace AnointedAutomation.DataMapper.Tests
             FieldMapping[] mappings =
             {
                 FieldMapping.Create("id", "id").Required(),
-                FieldMapping.Create("name", "fullName")
+                FieldMapping.Create("name", FullName)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -46,7 +59,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Null(results[1].Target);
             Assert.Single(results[1].Errors);
             Assert.Equal(1, results[1].Errors[0].Row);
-            Assert.Equal("missing", results[1].Errors[0].Code);
+            Assert.Equal(Missing, results[1].Errors[0].Code);
 
             // Third row succeeds
             Assert.True(results[2].Success);
@@ -62,7 +75,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("missingField", "output").Required()
+                FieldMapping.Create(MissingField, Output).Required()
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -74,9 +87,9 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Null(result.Target);
             Assert.Single(result.Errors);
             MapError error = result.Errors[0];
-            Assert.Equal("missing", error.Code);
-            Assert.Equal("missingField", error.SourcePath);
-            Assert.Equal("output", error.TargetPath);
+            Assert.Equal(Missing, error.Code);
+            Assert.Equal(MissingField, error.SourcePath);
+            Assert.Equal(Output, error.TargetPath);
             Assert.Null(error.Row);
         }
 
@@ -88,7 +101,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("missingField", "output").WithDefault(42)
+                FieldMapping.Create(MissingField, Output).WithDefault(42)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -98,7 +111,7 @@ namespace AnointedAutomation.DataMapper.Tests
 
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
-            Assert.Equal(42, result.Target["output"]!.GetValue<int>());
+            Assert.Equal(42, result.Target[Output]!.GetValue<int>());
         }
 
         /// <summary>
@@ -109,7 +122,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].sku", "lines[].code").Required()
+                FieldMapping.Create(ItemsSku, LinesCode).Required()
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -120,7 +133,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.False(result.Success);
             Assert.Null(result.Target);
             Assert.Single(result.Errors);
-            Assert.Equal("missing", result.Errors[0].Code);
+            Assert.Equal(Missing, result.Errors[0].Code);
         }
 
         /// <summary>
@@ -131,7 +144,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].qty", "lines[].quantity").WithDefault(1)
+                FieldMapping.Create(ItemsQty, LinesQuantity).WithDefault(1)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -141,9 +154,9 @@ namespace AnointedAutomation.DataMapper.Tests
 
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
-            JsonArray lines = result.Target["lines"]!.AsArray();
+            JsonArray lines = result.Target[Lines]!.AsArray();
             Assert.Single(lines);
-            Assert.Equal(1, lines[0]!["quantity"]!.GetValue<int>());
+            Assert.Equal(1, lines[0]![Quantity]!.GetValue<int>());
         }
 
         /// <summary>
@@ -154,7 +167,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].sku", "lines[].code")
+                FieldMapping.Create(ItemsSku, LinesCode)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -165,7 +178,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.False(result.Success);
             Assert.Null(result.Target);
             Assert.Single(result.Errors);
-            Assert.Equal("shape-mismatch", result.Errors[0].Code);
+            Assert.Equal(ShapeMismatch, result.Errors[0].Code);
         }
 
         /// <summary>
@@ -188,7 +201,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.NotNull(result.Target);
             JsonArray sections = result.Target["sections"]!.AsArray();
             Assert.Single(sections);
-            JsonArray lines = sections[0]!["lines"]!.AsArray();
+            JsonArray lines = sections[0]![Lines]!.AsArray();
             Assert.Equal(2, lines.Count);
             Assert.Equal("A1", lines[0]!["code"]!.GetValue<string>());
             Assert.Equal("B2", lines[1]!["code"]!.GetValue<string>());
@@ -202,7 +215,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].sku", "lines[].code").Required()
+                FieldMapping.Create(ItemsSku, LinesCode).Required()
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -214,8 +227,8 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Null(result.Target);
             Assert.Single(result.Errors);
             Assert.Equal("null-required", result.Errors[0].Code);
-            Assert.Equal("items[].sku", result.Errors[0].SourcePath);
-            Assert.Equal("lines[].code", result.Errors[0].TargetPath);
+            Assert.Equal(ItemsSku, result.Errors[0].SourcePath);
+            Assert.Equal(LinesCode, result.Errors[0].TargetPath);
         }
 
         /// <summary>
@@ -226,7 +239,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].sku", "lines[].code")
+                FieldMapping.Create(ItemsSku, LinesCode)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -236,7 +249,7 @@ namespace AnointedAutomation.DataMapper.Tests
 
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
-            JsonArray lines = result.Target["lines"]!.AsArray();
+            JsonArray lines = result.Target[Lines]!.AsArray();
             Assert.Single(lines);
             Assert.Null(lines[0]!["code"]);
         }
@@ -249,7 +262,7 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].sku", "lines[].code")
+                FieldMapping.Create(ItemsSku, LinesCode)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -260,7 +273,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.False(result.Success);
             Assert.Null(result.Target);
             Assert.Single(result.Errors);
-            Assert.Equal("shape-mismatch", result.Errors[0].Code);
+            Assert.Equal(ShapeMismatch, result.Errors[0].Code);
         }
 
         /// <summary>
@@ -271,8 +284,8 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("items[].sku", "lines[].code"),
-                FieldMapping.Create("items[].qty", "lines[].quantity").WithDefault(1)
+                FieldMapping.Create(ItemsSku, LinesCode),
+                FieldMapping.Create(ItemsQty, LinesQuantity).WithDefault(1)
             };
 
             DataMap map = DataMap.Create(mappings);
@@ -282,7 +295,7 @@ namespace AnointedAutomation.DataMapper.Tests
 
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
-            JsonArray lines = result.Target["lines"]!.AsArray();
+            JsonArray lines = result.Target[Lines]!.AsArray();
             AssertMappedLines(lines);
         }
 
@@ -294,12 +307,12 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("value", "output").WithConverter(new FailingConverter())
+                FieldMapping.Create(Value, Output).WithConverter(new FailingConverter())
             };
 
             DataMap map = DataMap.Create(mappings);
 
-            JsonObject source = JsonNode.Parse("""{"value":"invalid"}""")!.AsObject();
+            JsonObject source = JsonNode.Parse("""{Value:"invalid"}""")!.AsObject();
             MapResult result = RecordMapper.Map(map, source);
 
             Assert.False(result.Success);
@@ -307,8 +320,8 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Single(result.Errors);
             MapError error = result.Errors[0];
             Assert.Equal("conversion-failed", error.Code);
-            Assert.Equal("value", error.SourcePath);
-            Assert.Equal("output", error.TargetPath);
+            Assert.Equal(Value, error.SourcePath);
+            Assert.Equal(Output, error.TargetPath);
             Assert.Contains("FailingConverter", error.Message);
         }
         /// <summary>
@@ -320,7 +333,7 @@ namespace AnointedAutomation.DataMapper.Tests
             FieldMapping[] mappings =
             {
                 FieldMapping.Create("user.id", "id").Required(),
-                FieldMapping.Create("user.name", "fullName"),
+                FieldMapping.Create("user.name", FullName),
                 FieldMapping.Create("user.email", "contact.email").Required()
             };
 
@@ -332,7 +345,7 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
             Assert.Equal(42, result.Target["id"]!.GetValue<int>());
-            Assert.Equal("Alice", result.Target["fullName"]!.GetValue<string>());
+            Assert.Equal("Alice", result.Target[FullName]!.GetValue<string>());
             Assert.Equal("alice@example.com", result.Target["contact"]!["email"]!.GetValue<string>());
         }
 
@@ -344,17 +357,17 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("nullField", "output")
+                FieldMapping.Create(NullField, Output)
             };
 
             DataMap map = DataMap.Create(mappings);
 
-            JsonObject source = JsonNode.Parse("""{"nullField":null}""")!.AsObject();
+            JsonObject source = JsonNode.Parse("""{NullField:null}""")!.AsObject();
             MapResult result = RecordMapper.Map(map, source);
 
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
-            Assert.Null(result.Target["output"]);
+            Assert.Null(result.Target[Output]);
         }
 
         /// <summary>
@@ -365,12 +378,12 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("nullField", "output").Required()
+                FieldMapping.Create(NullField, Output).Required()
             };
 
             DataMap map = DataMap.Create(mappings);
 
-            JsonObject source = JsonNode.Parse("""{"nullField":null}""")!.AsObject();
+            JsonObject source = JsonNode.Parse("""{NullField:null}""")!.AsObject();
             MapResult result = RecordMapper.Map(map, source);
 
             Assert.False(result.Success);
@@ -378,8 +391,8 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Single(result.Errors);
             MapError error = result.Errors[0];
             Assert.Equal("null-required", error.Code);
-            Assert.Equal("nullField", error.SourcePath);
-            Assert.Equal("output", error.TargetPath);
+            Assert.Equal(NullField, error.SourcePath);
+            Assert.Equal(Output, error.TargetPath);
         }
 
         /// <summary>
@@ -390,21 +403,21 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("value.nested", "output")
+                FieldMapping.Create("value.nested", Output)
             };
 
             DataMap map = DataMap.Create(mappings);
 
-            JsonObject source = JsonNode.Parse("""{"value":"not an object"}""")!.AsObject();
+            JsonObject source = JsonNode.Parse("""{Value:"not an object"}""")!.AsObject();
             MapResult result = RecordMapper.Map(map, source);
 
             Assert.False(result.Success);
             Assert.Null(result.Target);
             Assert.Single(result.Errors);
             MapError error = result.Errors[0];
-            Assert.Equal("shape-mismatch", error.Code);
+            Assert.Equal(ShapeMismatch, error.Code);
             Assert.Equal("value.nested", error.SourcePath);
-            Assert.Equal("output", error.TargetPath);
+            Assert.Equal(Output, error.TargetPath);
         }
 
         /// <summary>
@@ -415,12 +428,12 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             FieldMapping[] mappings =
             {
-                FieldMapping.Create("value", "output")
+                FieldMapping.Create(Value, Output)
             };
 
             DataMap map = DataMap.Create(mappings);
 
-            JsonObject originalSource = JsonNode.Parse("""{"value":123}""")!.AsObject();
+            JsonObject originalSource = JsonNode.Parse("""{Value:123}""")!.AsObject();
             JsonObject sourceClone = originalSource.DeepClone().AsObject();
 
             RecordMapper.Map(map, originalSource);
@@ -438,10 +451,10 @@ namespace AnointedAutomation.DataMapper.Tests
             FieldMapping[] mappings =
             {
                 FieldMapping.Create("user.id", "id").Required(),
-                FieldMapping.Create("user.name", "fullName"),
+                FieldMapping.Create("user.name", FullName),
                 FieldMapping.Create("user.email", "contact.email").Required(),
-                FieldMapping.Create("items[].sku", "lines[].code"),
-                FieldMapping.Create("items[].qty", "lines[].quantity").WithDefault(1),
+                FieldMapping.Create(ItemsSku, LinesCode),
+                FieldMapping.Create(ItemsQty, LinesQuantity).WithDefault(1),
                 FieldMapping.Create("metadata.created", "createdAt").WithConverter(new IsoDateConverter())
             };
 
@@ -453,9 +466,9 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.True(result.Success);
             Assert.NotNull(result.Target);
             Assert.Equal(42, result.Target["id"]!.GetValue<int>());
-            Assert.Equal("Alice", result.Target["fullName"]!.GetValue<string>());
+            Assert.Equal("Alice", result.Target[FullName]!.GetValue<string>());
             Assert.Equal("alice@example.com", result.Target["contact"]!["email"]!.GetValue<string>());
-            JsonArray lines = result.Target["lines"]!.AsArray();
+            JsonArray lines = result.Target[Lines]!.AsArray();
             AssertMappedLines(lines);
             Assert.Equal("2026-01-15T10:30:00Z", result.Target["createdAt"]!.GetValue<string>());
         }
@@ -464,9 +477,9 @@ namespace AnointedAutomation.DataMapper.Tests
         {
             Assert.Equal(2, lines.Count);
             Assert.Equal("A1", lines[0]!["code"]!.GetValue<string>());
-            Assert.Equal(3, lines[0]!["quantity"]!.GetValue<int>());
+            Assert.Equal(3, lines[0]![Quantity]!.GetValue<int>());
             Assert.Equal("B2", lines[1]!["code"]!.GetValue<string>());
-            Assert.Equal(1, lines[1]!["quantity"]!.GetValue<int>());
+            Assert.Equal(1, lines[1]![Quantity]!.GetValue<int>());
         }
 
         private sealed class FailingConverter : IValueConverter

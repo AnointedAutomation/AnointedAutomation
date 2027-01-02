@@ -9,13 +9,17 @@ namespace AnointedAutomation.Notifications.Tests
 {
     public class InputValidationTests
     {
+        private const string EmailChannel = "email";
+        private const string MessageId = "msg-1";
+        private const string RecipientId = "recipient-1";
+        private const string TemplateId = "template";
         /// <summary>
         /// Proves the message constructor throws for a null message id.
         /// </summary>
         [Fact]
         public void Ctor_NullMessageId_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new NotificationMessage(null!, "recipient-1", "template", new Dictionary<string, string>(), new Dictionary<string, string>()));
+            Assert.Throws<ArgumentNullException>(() => new NotificationMessage(null!, RecipientId, TemplateId, new Dictionary<string, string>(), new Dictionary<string, string>()));
         }
 
         /// <summary>
@@ -24,7 +28,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Ctor_NullMetadata_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", "recipient-1", "template", new Dictionary<string, string>(), null!));
+            Assert.Throws<ArgumentNullException>(() => new NotificationMessage(MessageId, RecipientId, TemplateId, new Dictionary<string, string>(), null!));
         }
 
         /// <summary>
@@ -33,7 +37,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Ctor_NullRecipientId_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", null!, "template", new Dictionary<string, string>(), new Dictionary<string, string>()));
+            Assert.Throws<ArgumentNullException>(() => new NotificationMessage(MessageId, null!, TemplateId, new Dictionary<string, string>(), new Dictionary<string, string>()));
         }
 
         /// <summary>
@@ -42,7 +46,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Ctor_NullTemplateId_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", "recipient-1", null!, new Dictionary<string, string>(), new Dictionary<string, string>()));
+            Assert.Throws<ArgumentNullException>(() => new NotificationMessage(MessageId, RecipientId, null!, new Dictionary<string, string>(), new Dictionary<string, string>()));
         }
 
         /// <summary>
@@ -51,7 +55,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Ctor_NullValues_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", "recipient-1", "template", null!, new Dictionary<string, string>()));
+            Assert.Throws<ArgumentNullException>(() => new NotificationMessage(MessageId, RecipientId, TemplateId, null!, new Dictionary<string, string>()));
         }
 
         /// <summary>
@@ -69,7 +73,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void FormatterCtor_NullTemplate_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new PlaceholderFormatter("email", null!));
+            Assert.Throws<ArgumentNullException>(() => new PlaceholderFormatter(EmailChannel, null!));
         }
 
         /// <summary>
@@ -78,7 +82,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Format_NullMessage_Throws()
         {
-            PlaceholderFormatter formatter = new PlaceholderFormatter("email", "Hi {{name}}");
+            PlaceholderFormatter formatter = new PlaceholderFormatter(EmailChannel, "Hi {{name}}");
             Assert.Throws<ArgumentNullException>(() => formatter.Format(null!));
         }
 
@@ -88,7 +92,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void PreferencesCtor_NullExcludedChannels_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences("recipient-1", new List<string>(), null!));
+            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences(RecipientId, new List<string>(), null!));
         }
 
         /// <summary>
@@ -97,7 +101,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void PreferencesCtor_NullPreferredChannels_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences("recipient-1", null!, new HashSet<string>()));
+            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences(RecipientId, null!, new HashSet<string>()));
         }
 
         /// <summary>
@@ -124,7 +128,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Resolve_NullAvailableChannels_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => RouteResolver.Resolve(new RecipientPreferences("recipient-1", new List<string>(), new HashSet<string>()), null!));
+            Assert.Throws<ArgumentNullException>(() => RouteResolver.Resolve(new RecipientPreferences(RecipientId, new List<string>(), new HashSet<string>()), null!));
         }
 
         /// <summary>
@@ -133,7 +137,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Resolve_NullPreferences_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => RouteResolver.Resolve(null!, new List<string> { "email" }));
+            Assert.Throws<ArgumentNullException>(() => RouteResolver.Resolve(null!, new List<string> { EmailChannel }));
         }
 
         /// <summary>

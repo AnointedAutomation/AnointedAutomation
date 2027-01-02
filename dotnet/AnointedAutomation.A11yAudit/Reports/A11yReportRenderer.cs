@@ -15,6 +15,8 @@ namespace AnointedAutomation.A11yAudit
     public static class A11yReportRenderer
     {
 
+        private const string AaDuplicateLiteral1 = "</ul>";
+
         /// <summary>The label before a finding's technical line.</summary>
         internal const string DeveloperLabel = "For your developer: ";
 
@@ -76,7 +78,7 @@ namespace AnointedAutomation.A11yAudit
             {
                 Line(html, "<li>" + Encode(report.Counts[i].Word) + ": " + report.Counts[i].count + ListItemEnd);
             }
-            Line(html, "</ul>");
+            Line(html, AaDuplicateLiteral1);
 
             if (report.TopFixes.Count > 0)
             {
@@ -107,7 +109,7 @@ namespace AnointedAutomation.A11yAudit
                 {
                     Line(html, "<li>" + Encode(report.CannotCheck[i].Text) + ListItemEnd);
                 }
-                Line(html, "</ul>");
+                Line(html, AaDuplicateLiteral1);
             }
 
             Line(html, "</main>");
@@ -274,7 +276,7 @@ namespace AnointedAutomation.A11yAudit
                         Line(html, "<p class=\"dev\">" + Encode(DeveloperLabel + entry.DeveloperLine) + "</p>");
                         Line(html, ListItemEnd);
                     }
-                    Line(html, "</ul>");
+                    Line(html, AaDuplicateLiteral1);
                 }
             }
         }

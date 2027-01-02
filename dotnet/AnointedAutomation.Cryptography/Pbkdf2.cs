@@ -17,6 +17,8 @@ namespace AnointedAutomation.Cryptography
     public static class Pbkdf2
     {
 
+        private const string AaDuplicateLiteral1 = "The iteration count must be at least one.";
+
         private const int MinimumSaltLength = 8;
         /// <summary>
         /// The iteration count used to derive a key from a recovery password with HMAC-SHA-512. It is above the OWASP
@@ -110,7 +112,7 @@ namespace AnointedAutomation.Cryptography
         {
             if (iterations < 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(iterations), "The iteration count must be at least one.");
+                throw new ArgumentOutOfRangeException(nameof(iterations), AaDuplicateLiteral1);
             }
 
             Rfc2898DeriveBytes.Pbkdf2(password, salt, output, iterations, HashAlgorithmName.SHA256);
@@ -128,7 +130,7 @@ namespace AnointedAutomation.Cryptography
         {
             if (iterations < 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(iterations), "The iteration count must be at least one.");
+                throw new ArgumentOutOfRangeException(nameof(iterations), AaDuplicateLiteral1);
             }
 
             Rfc2898DeriveBytes.Pbkdf2(password, salt, output, iterations, HashAlgorithmName.SHA512);
@@ -193,7 +195,7 @@ namespace AnointedAutomation.Cryptography
         {
             if (iterations < 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(iterations), "The iteration count must be at least one.");
+                throw new ArgumentOutOfRangeException(nameof(iterations), AaDuplicateLiteral1);
             }
 
             if (salt.Length < MinimumSaltLength)

@@ -13,6 +13,14 @@ namespace AnointedAutomation.RulesEngine.Tests
     /// </summary>
     public sealed class RuleEvaluatorTests
     {
+        private const string Adult = "adult";
+        private const string Amount = "amount";
+        private const string Country = "country";
+        private const string Either = "either";
+        private const string MissingFact = "missing-fact";
+        private const string Nickname = "nickname";
+        private const string Salary = "salary";
+        private const string SalaryCheck = "salary-check";
 
         /// <summary>
         /// Proves EvaluateAll returns one result per rule in input order over the same fact set.
@@ -20,9 +28,9 @@ namespace AnointedAutomation.RulesEngine.Tests
         [Fact]
         public void EvaluateAll_KeepsInputOrder()
         {
-            FactSet facts = new FactSet(new Dictionary<string, object?> { { "country", "US" } });
-            Rule first = new Rule("first", new Comparison("us", "country", ComparisonOperator.Equal, "US"));
-            Rule second = new Rule("second", new Comparison("ca", "country", ComparisonOperator.Equal, "CA"));
+            FactSet facts = new FactSet(new Dictionary<string, object?> { { Country, "US" } });
+            Rule first = new Rule("first", new Comparison("us", Country, ComparisonOperator.Equal, "US"));
+            Rule second = new Rule("second", new Comparison("ca", Country, ComparisonOperator.Equal, "CA"));
 
             IReadOnlyList<RuleResult> results = RuleEvaluator.EvaluateAll(new Rule[] { first, second }, facts);
 
@@ -43,7 +51,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             FactSet facts = new FactSet(new Dictionary<string, object?>
             {
                 { "age", 30L },
-                { "country", "US" },
+                { Country, "US" },
             });
             Rule rule = new Rule(
                 "age-is-99",
@@ -51,14 +59,14 @@ namespace AnointedAutomation.RulesEngine.Tests
                     "both",
                     new RuleExpression[]
                     {
-                        new Comparison("adult", "age", ComparisonOperator.Equal, 99L),
-                        new Comparison("us", "country", ComparisonOperator.Equal, "US"),
+                        new Comparison(Adult, "age", ComparisonOperator.Equal, 99L),
+                        new Comparison("us", Country, ComparisonOperator.Equal, "US"),
                     }));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.False, result.Decision);
-            Assert.Contains("adult", result.EvaluatedExpressionIds);
+            Assert.Contains(Adult, result.EvaluatedExpressionIds);
             Assert.DoesNotContain("us", result.EvaluatedExpressionIds);
         }
 
@@ -76,16 +84,16 @@ namespace AnointedAutomation.RulesEngine.Tests
                     "both",
                     new RuleExpression[]
                     {
-                        new Comparison("us", "country", ComparisonOperator.Equal, "US"),
-                        new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 18L),
+                        new Comparison("us", Country, ComparisonOperator.Equal, "US"),
+                        new Comparison(Adult, "age", ComparisonOperator.GreaterThanOrEqual, 18L),
                     }));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.Indeterminate, result.Decision);
-            Assert.Equal(new string[] { "both", "us", "adult" }, result.EvaluatedExpressionIds);
+            Assert.Equal(new string[] { "both", "us", Adult }, result.EvaluatedExpressionIds);
             Assert.Single(result.Problems);
-            Assert.Equal("missing-fact", result.Problems[0].Code);
+            Assert.Equal(MissingFact, result.Problems[0].Code);
         }
 
         /// <summary>
@@ -95,10 +103,10 @@ namespace AnointedAutomation.RulesEngine.Tests
         [Fact]
         public void Evaluate_DecimalOrdering_Exact()
         {
-            FactSet facts = new FactSet(new Dictionary<string, object?> { { "amount", 10.005m } });
+            FactSet facts = new FactSet(new Dictionary<string, object?> { { Amount, 10.005m } });
             Rule rule = new Rule(
-                "amount",
-                new Comparison("amount-over", "amount", ComparisonOperator.GreaterThan, 10.004m));
+                Amount,
+                new Comparison("amount-over", Amount, ComparisonOperator.GreaterThan, 10.004m));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
@@ -115,7 +123,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             FactSet facts = new FactSet(new Dictionary<string, object?>
             {
                 { "age", 30L },
-                { "country", "US" },
+                { Country, "US" },
             });
             Rule rule = new Rule(
                 "adult-us",
@@ -123,14 +131,14 @@ namespace AnointedAutomation.RulesEngine.Tests
                     "both",
                     new RuleExpression[]
                     {
-                        new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 18L),
-                        new Comparison("us", "country", ComparisonOperator.Equal, "US"),
+                        new Comparison(Adult, "age", ComparisonOperator.GreaterThanOrEqual, 18L),
+                        new Comparison("us", Country, ComparisonOperator.Equal, "US"),
                     }));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.True, result.Decision);
-            Assert.Equal(new string[] { "both", "adult", "us" }, result.EvaluatedExpressionIds);
+            Assert.Equal(new string[] { "both", Adult, "us" }, result.EvaluatedExpressionIds);
             Assert.Empty(result.Problems);
         }
 
@@ -142,8 +150,8 @@ namespace AnointedAutomation.RulesEngine.Tests
         {
             FactSet facts = new FactSet(new Dictionary<string, object?> { { "age", 30 } });
             Rule rule = new Rule(
-                "adult",
-                new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 18L));
+                Adult,
+                new Comparison(Adult, "age", ComparisonOperator.GreaterThanOrEqual, 18L));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
@@ -158,21 +166,21 @@ namespace AnointedAutomation.RulesEngine.Tests
         [Fact]
         public void Evaluate_MissingFact_IndeterminateWithMissingFactProblem()
         {
-            FactSet facts = new FactSet(new Dictionary<string, object?> { { "country", "US" } });
+            FactSet facts = new FactSet(new Dictionary<string, object?> { { Country, "US" } });
             Rule rule = new Rule(
-                "salary",
-                new Comparison("salary-check", "salary", ComparisonOperator.GreaterThan, 100000L));
+                Salary,
+                new Comparison(SalaryCheck, Salary, ComparisonOperator.GreaterThan, 100000L));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.Indeterminate, result.Decision);
             Assert.Single(result.Problems);
             RuleProblem problem = result.Problems[0];
-            Assert.Equal("salary-check", problem.ExpressionId);
-            Assert.Equal("salary", problem.FactName);
-            Assert.Equal("missing-fact", problem.Code);
-            Assert.Contains("salary", problem.Message, StringComparison.Ordinal);
-            Assert.Contains("salary-check", result.EvaluatedExpressionIds);
+            Assert.Equal(SalaryCheck, problem.ExpressionId);
+            Assert.Equal(Salary, problem.FactName);
+            Assert.Equal(MissingFact, problem.Code);
+            Assert.Contains(Salary, problem.Message, StringComparison.Ordinal);
+            Assert.Contains(SalaryCheck, result.EvaluatedExpressionIds);
         }
 
         /// <summary>
@@ -185,24 +193,24 @@ namespace AnointedAutomation.RulesEngine.Tests
             FactSet facts = new FactSet(new Dictionary<string, object?>
             {
                 { "age", 10 },
-                { "country", "CA" },
+                { Country, "CA" },
             });
             Rule rule = new Rule(
                 "not-us-or-adult",
                 new Not(
                     "negate",
                     new AnyOf(
-                        "either",
+                        Either,
                         new RuleExpression[]
                         {
-                            new Comparison("us", "country", ComparisonOperator.Equal, "US"),
-                            new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 18L),
+                            new Comparison("us", Country, ComparisonOperator.Equal, "US"),
+                            new Comparison(Adult, "age", ComparisonOperator.GreaterThanOrEqual, 18L),
                         })));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.True, result.Decision);
-            Assert.Equal(new string[] { "negate", "either", "us", "adult" }, result.EvaluatedExpressionIds);
+            Assert.Equal(new string[] { "negate", Either, "us", Adult }, result.EvaluatedExpressionIds);
             Assert.Empty(result.Problems);
         }
 
@@ -213,7 +221,7 @@ namespace AnointedAutomation.RulesEngine.Tests
         public void Evaluate_NullArguments_Throw()
         {
             FactSet facts = new FactSet(new Dictionary<string, object?> { { "age", 30L } });
-            Rule rule = new Rule("adult", new Comparison("adult", "age", ComparisonOperator.GreaterThan, 18L));
+            Rule rule = new Rule(Adult, new Comparison(Adult, "age", ComparisonOperator.GreaterThan, 18L));
 
             Assert.Throws<ArgumentNullException>(() => RuleEvaluator.Evaluate(null!, facts));
             Assert.Throws<ArgumentNullException>(() => RuleEvaluator.Evaluate(rule, null!));
@@ -229,11 +237,11 @@ namespace AnointedAutomation.RulesEngine.Tests
         {
             FactSet facts = new FactSet(new Dictionary<string, object?>
             {
-                { "nickname", null },
-                { "country", "US" },
+                { Nickname, null },
+                { Country, "US" },
             });
-            Rule presentNull = new Rule("r1", new NullCheck("check-nickname", "nickname"));
-            Rule presentValue = new Rule("r2", new NullCheck("check-country", "country"));
+            Rule presentNull = new Rule("r1", new NullCheck("check-nickname", Nickname));
+            Rule presentValue = new Rule("r2", new NullCheck("check-country", Country));
             Rule missing = new Rule("r3", new NullCheck("check-age", "age"));
 
             RuleResult nullResult = RuleEvaluator.Evaluate(presentNull, facts);
@@ -248,7 +256,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             Assert.Single(missingResult.Problems);
             Assert.Equal("check-age", missingResult.Problems[0].ExpressionId);
             Assert.Equal("age", missingResult.Problems[0].FactName);
-            Assert.Equal("missing-fact", missingResult.Problems[0].Code);
+            Assert.Equal(MissingFact, missingResult.Problems[0].Code);
         }
 
         /// <summary>
@@ -258,10 +266,10 @@ namespace AnointedAutomation.RulesEngine.Tests
         [Fact]
         public void Evaluate_NullFact_IndeterminateWithNullFactProblem()
         {
-            FactSet facts = new FactSet(new Dictionary<string, object?> { { "nickname", null } });
+            FactSet facts = new FactSet(new Dictionary<string, object?> { { Nickname, null } });
             Rule rule = new Rule(
-                "nickname",
-                new Comparison("nickname-is-bob", "nickname", ComparisonOperator.Equal, "bob"));
+                Nickname,
+                new Comparison("nickname-is-bob", Nickname, ComparisonOperator.Equal, "bob"));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
@@ -269,7 +277,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             Assert.Single(result.Problems);
             RuleProblem problem = result.Problems[0];
             Assert.Equal("nickname-is-bob", problem.ExpressionId);
-            Assert.Equal("nickname", problem.FactName);
+            Assert.Equal(Nickname, problem.FactName);
             Assert.Equal("null-fact", problem.Code);
         }
 
@@ -283,23 +291,23 @@ namespace AnointedAutomation.RulesEngine.Tests
             FactSet facts = new FactSet(new Dictionary<string, object?>
             {
                 { "age", 30L },
-                { "country", "US" },
+                { Country, "US" },
             });
             Rule rule = new Rule(
                 "us-or-99",
                 new AnyOf(
-                    "either",
+                    Either,
                     new RuleExpression[]
                     {
-                        new Comparison("us", "country", ComparisonOperator.Equal, "US"),
-                        new Comparison("adult", "age", ComparisonOperator.Equal, 99L),
+                        new Comparison("us", Country, ComparisonOperator.Equal, "US"),
+                        new Comparison(Adult, "age", ComparisonOperator.Equal, 99L),
                     }));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.True, result.Decision);
             Assert.Contains("us", result.EvaluatedExpressionIds);
-            Assert.DoesNotContain("adult", result.EvaluatedExpressionIds);
+            Assert.DoesNotContain(Adult, result.EvaluatedExpressionIds);
         }
 
         /// <summary>
@@ -319,8 +327,8 @@ namespace AnointedAutomation.RulesEngine.Tests
                     "both",
                     new RuleExpression[]
                     {
-                        new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 18L),
-                        new Comparison("us", "country", ComparisonOperator.Equal, "US"),
+                        new Comparison(Adult, "age", ComparisonOperator.GreaterThanOrEqual, 18L),
+                        new Comparison("us", Country, ComparisonOperator.Equal, "US"),
                     }));
 
             RuleResult first = RuleEvaluator.Evaluate(rule, facts);
@@ -340,7 +348,7 @@ namespace AnointedAutomation.RulesEngine.Tests
 
             Assert.Equal(RuleDecision.Indeterminate, first.Decision);
             Assert.Single(first.Problems);
-            Assert.Equal("missing-fact", first.Problems[0].Code);
+            Assert.Equal(MissingFact, first.Problems[0].Code);
         }
 
         /// <summary>
@@ -352,15 +360,15 @@ namespace AnointedAutomation.RulesEngine.Tests
         {
             FactSet facts = new FactSet(new Dictionary<string, object?> { { "age", "30" } });
             Rule rule = new Rule(
-                "adult",
-                new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 30L));
+                Adult,
+                new Comparison(Adult, "age", ComparisonOperator.GreaterThanOrEqual, 30L));
 
             RuleResult result = RuleEvaluator.Evaluate(rule, facts);
 
             Assert.Equal(RuleDecision.Indeterminate, result.Decision);
             Assert.Single(result.Problems);
             RuleProblem problem = result.Problems[0];
-            Assert.Equal("adult", problem.ExpressionId);
+            Assert.Equal(Adult, problem.ExpressionId);
             Assert.Equal("age", problem.FactName);
             Assert.Equal("type-mismatch", problem.Code);
             Assert.Contains("String", problem.Message, StringComparison.Ordinal);

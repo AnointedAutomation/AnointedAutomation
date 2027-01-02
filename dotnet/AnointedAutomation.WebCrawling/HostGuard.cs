@@ -20,6 +20,8 @@ namespace AnointedAutomation.WebCrawling
     /// </summary>
     public static class HostGuard
     {
+
+        private const string AaDuplicateLiteral1 = " could not be resolved.";
         private const string HostPrefix = "The host ";
 
         private static readonly IPNetwork[] BlockedV4 =
@@ -211,13 +213,13 @@ namespace AnointedAutomation.WebCrawling
             }
             catch (SocketException ex)
             {
-                LogMessage.Warning(HostPrefix + host + " could not be resolved.", ex);
-                throw new HttpRequestException(HostPrefix + host + " could not be resolved.", ex);
+                LogMessage.Warning(HostPrefix + host + AaDuplicateLiteral1, ex);
+                throw new HttpRequestException(HostPrefix + host + AaDuplicateLiteral1, ex);
             }
             catch (ArgumentException ex)
             {
                 LogMessage.Warning(HostPrefix + host + " could not be resolved: the name is not valid.", ex);
-                throw new HttpRequestException(HostPrefix + host + " could not be resolved.", ex);
+                throw new HttpRequestException(HostPrefix + host + AaDuplicateLiteral1, ex);
             }
             return ValidateAddresses(addresses, host, allowPrivateHosts);
         }

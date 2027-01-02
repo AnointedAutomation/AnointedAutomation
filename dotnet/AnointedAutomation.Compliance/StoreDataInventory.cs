@@ -124,32 +124,41 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class StoreDataInventory
     {
+
+        private const string AaDuplicateLiteral1 = "Identifiers";
+        private const string AaDuplicateLiteral2 = "Device or other IDs";
+        private const string AaDuplicateLiteral3 = "Personal info";
+        private const string AaDuplicateLiteral4 = "Diagnostics";
+        private const string AaDuplicateLiteral5 = "Auth0";
+        private const string AaDuplicateLiteral6 = "Braintree";
+        private const string AaDuplicateLiteral7 = "PayPal";
+        private const string AaDuplicateLiteral8 = "OneSignal";
         private const string ContactsLabel = "Contacts";
 
         private const string LocationLabel = "Location";
 
         private static readonly DataLabels AdvertisingActivity = new DataLabels("Usage Data", "Advertising Data", "App activity", "Other actions");
-        private static readonly DataLabels AdvertisingId = new DataLabels("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID");
+        private static readonly DataLabels AdvertisingId = new DataLabels(AaDuplicateLiteral1, "Advertising Data", AaDuplicateLiteral2, "Advertising ID");
 
         private static readonly PurposeLabels AdvertisingPurpose = new PurposeLabels("Third-Party Advertising", "Advertising or marketing");
         private static readonly PurposeLabels AnalyticsPurpose = new PurposeLabels("Analytics", "Analytics");
         private static readonly DataLabels AudioData = new DataLabels("User Content", "Audio Data", "Audio", "Voice or sound recordings");
         private static readonly DataLabels CoarseLocation = new DataLabels(LocationLabel, "Coarse Location", LocationLabel, "Approximate location");
-        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", "Personal info", "Name");
+        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", AaDuplicateLiteral3, "Name");
         private static readonly DataLabels Contacts = new DataLabels(ContactsLabel, ContactsLabel, ContactsLabel, ContactsLabel);
-        private static readonly DataLabels CrashData = new DataLabels("Diagnostics", "Crash Data", "App info and performance", "Crash logs");
-        private static readonly DataLabels DeviceId = new DataLabels("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs");
-        private static readonly DataLabels EmailAddress = new DataLabels("Contact Info", "Email Address", "Personal info", "Email address");
+        private static readonly DataLabels CrashData = new DataLabels(AaDuplicateLiteral4, "Crash Data", "App info and performance", "Crash logs");
+        private static readonly DataLabels DeviceId = new DataLabels(AaDuplicateLiteral1, "Device ID", AaDuplicateLiteral2, AaDuplicateLiteral2);
+        private static readonly DataLabels EmailAddress = new DataLabels("Contact Info", "Email Address", AaDuplicateLiteral3, "Email address");
         private static readonly PurposeLabels Functionality = new PurposeLabels("App Functionality", "App functionality");
         private static readonly DataLabels Health = new DataLabels("Health & Fitness", "Health", "Health and fitness", "Health info");
-        private static readonly DataLabels OtherDiagnosticData = new DataLabels("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics");
+        private static readonly DataLabels OtherDiagnosticData = new DataLabels(AaDuplicateLiteral4, "Other Diagnostic Data", "App info and performance", AaDuplicateLiteral4);
         private static readonly DataLabels PaymentInfo = new DataLabels("Financial Info", "Payment Info", "Financial info", "Payment info");
         private static readonly DataLabels PhotosOrVideos = new DataLabels("User Content", "Photos or Videos", "Photos and videos", "Photos");
         private static readonly DataLabels PreciseLocation = new DataLabels(LocationLabel, "Precise Location", LocationLabel, "Precise location");
         private static readonly DataLabels ProductInteraction = new DataLabels("Usage Data", "Product Interaction", "App activity", "App interactions");
         private static readonly DataLabels PurchaseHistory = new DataLabels("Purchases", "Purchase History", "Financial info", "Purchase history");
 
-        private static readonly DataLabels UserId = new DataLabels("Identifiers", "User ID", "Personal info", "User IDs");
+        private static readonly DataLabels UserId = new DataLabels(AaDuplicateLiteral1, "User ID", AaDuplicateLiteral3, "User IDs");
         /// <summary>
         /// The Apple privacy label data types.
         /// </summary>
@@ -229,7 +238,7 @@ namespace AnointedAutomation.Compliance
         {
             if (scan.CodeContainsAny(
                 "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
-                "FirebaseAuth", "GoogleSignIn", "GIDSignIn", "FBSDKLogin", "Auth0", "ASAuthorizationAppleIDProvider"))
+                "FirebaseAuth", "GoogleSignIn", "GIDSignIn", "FBSDKLogin", AaDuplicateLiteral5, "ASAuthorizationAppleIDProvider"))
             {
                 Add(Signal(EmailAddress, Functionality, true, false));
                 Add(Signal(ContactName, Functionality, true, false));
@@ -258,12 +267,12 @@ namespace AnointedAutomation.Compliance
                 Add(Signal(PurchaseHistory, Functionality, true, false));
             }
 
-            if (scan.CodeContainsAny("STPAPIClient", "com.stripe", "Braintree", "PayPal", "Paddle"))
+            if (scan.CodeContainsAny("STPAPIClient", "com.stripe", AaDuplicateLiteral6, AaDuplicateLiteral7, "Paddle"))
             {
                 Add(Signal(PaymentInfo, Functionality, true, false));
             }
 
-            if (scan.CodeContainsAny("UNUserNotificationCenter", "FirebaseMessaging", "OneSignal", "NotificationManagerCompat"))
+            if (scan.CodeContainsAny("UNUserNotificationCenter", "FirebaseMessaging", AaDuplicateLiteral8, "NotificationManagerCompat"))
             {
                 Add(Signal(DeviceId, Functionality, true, false));
             }
@@ -480,8 +489,8 @@ namespace AnointedAutomation.Compliance
                     }),
                 new SdkRule(
                     "auth0",
-                    "Auth0",
-                    new[] { "Auth0", "com.auth0" },
+                    AaDuplicateLiteral5,
+                    new[] { AaDuplicateLiteral5, "com.auth0" },
                     false,
                     false,
                     false,
@@ -528,8 +537,8 @@ namespace AnointedAutomation.Compliance
                     }),
                 new SdkRule(
                     "onesignal",
-                    "OneSignal",
-                    new[] { "OneSignal", "onesignal" },
+                    AaDuplicateLiteral8,
+                    new[] { AaDuplicateLiteral8, "onesignal" },
                     false,
                     true,
                     false,
@@ -589,8 +598,8 @@ namespace AnointedAutomation.Compliance
                     }),
                 new SdkRule(
                     "braintree",
-                    "Braintree",
-                    new[] { "Braintree", "com.braintreepayments" },
+                    AaDuplicateLiteral6,
+                    new[] { AaDuplicateLiteral6, "com.braintreepayments" },
                     false,
                     false,
                     false,
@@ -600,8 +609,8 @@ namespace AnointedAutomation.Compliance
                     }),
                 new SdkRule(
                     "paypal",
-                    "PayPal",
-                    new[] { "PayPal", "com.paypal" },
+                    AaDuplicateLiteral7,
+                    new[] { AaDuplicateLiteral7, "com.paypal" },
                     false,
                     false,
                     false,

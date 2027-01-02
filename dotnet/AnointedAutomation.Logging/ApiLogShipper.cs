@@ -39,6 +39,8 @@ namespace AnointedAutomation.Logging
     /// </summary>
     public sealed class ApiLogShipper : IDisposable
     {
+        private const string AnsweredMarker = " answered ";
+
         /// <summary>The header that carries the client API key.</summary>
         public const string ApiKeyHeader = "x-client-api-key";
 
@@ -358,7 +360,7 @@ namespace AnointedAutomation.Logging
             }
             if (IsRetryStatus(code))
             {
-                return Retry(batch, "Warning: " + _endpoint + " answered " + code + " for " + batch.Count + " log entries");
+                return Retry(batch, "Warning: " + _endpoint + AnsweredMarker + code + " for " + batch.Count + " log entries");
             }
             return HandleRejected(code, batch, body);
         }
@@ -369,7 +371,7 @@ namespace AnointedAutomation.Logging
             string preview = body.Length <= MaxRejectedBatchPreviewLength
                 ? body
                 : body.Substring(0, MaxRejectedBatchPreviewLength) + "... (" + body.Length.ToString(CultureInfo.InvariantCulture) + " chars total)";
-            _report(ReportPrefix + "Error: " + _endpoint + " answered " + code + " and rejected a batch of " + batch.Count + " log entries; the batch is dropped. Batch preview: " + preview);
+            _report(ReportPrefix + "Error: " + _endpoint + AnsweredMarker + code + " and rejected a batch of " + batch.Count + " log entries; the batch is dropped. Batch preview: " + preview);
             return FlushOutcome.Discarded;
         }
 
@@ -392,7 +394,7 @@ namespace AnointedAutomation.Logging
             if (!_authFailureReported)
             {
                 _authFailureReported = true;
-                _report(ReportPrefix + "Critical: " + _endpoint + " answered " + code + ": the client API key is missing the logs:write scope or is not valid. Logs stay queued and the shipper retries every " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s.");
+                _report(ReportPrefix + "Critical: " + _endpoint + AnsweredMarker + code + ": the client API key is missing the logs:write scope or is not valid. Logs stay queued and the shipper retries every " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s.");
             }
             return FlushOutcome.Retry;
         }

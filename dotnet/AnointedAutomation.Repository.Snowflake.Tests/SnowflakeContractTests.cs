@@ -147,6 +147,12 @@ public class SnowflakeExecutionResultTests
 
 public class SnowflakeSessionContractTests
 {
+
+    private const string AaDuplicateLiteral1 = "SELECT";
+    private const string AaDuplicateLiteral2 = "SELECT ID FROM T";
+    private const string AaDuplicateLiteral3 = "UPDATE";
+    private const string AaDuplicateLiteral4 = "MERGE INTO";
+    private const string AaDuplicateLiteral5 = "merge-q1";
     [Fact]
     public async Task DeleteAsync_DeletesByBoundKey()
     {
@@ -191,7 +197,7 @@ public class SnowflakeSessionContractTests
     public async Task ExecuteScalarAsync_NullIntoNonNullable_ThrowsAndNullableReturnsNull()
     {
         FakeConnection connection = CreateConnection();
-        connection.Handler = command => command.CommandText.StartsWith("SELECT", StringComparison.Ordinal)
+        connection.Handler = command => command.CommandText.StartsWith(AaDuplicateLiteral1, StringComparison.Ordinal)
             ? new FakeCommandResult(
                 scalar: null,
                 reader: new FakeDataReader(new object[][]
@@ -209,7 +215,7 @@ public class SnowflakeSessionContractTests
     public async Task ExecuteScalarAsync_ReturnsSingleValueAndRejectsExtraRows()
     {
         FakeConnection connection = CreateConnection();
-        connection.Handler = command => command.CommandText.StartsWith("SELECT", StringComparison.Ordinal)
+        connection.Handler = command => command.CommandText.StartsWith(AaDuplicateLiteral1, StringComparison.Ordinal)
             ? new FakeCommandResult(
                 scalar: 7L,
                 reader: new FakeDataReader(new object[][]
@@ -220,14 +226,14 @@ public class SnowflakeSessionContractTests
             : new FakeCommandResult(queryId: "ok");
         SnowflakeSession session = CreateSession(connection);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => session.ExecuteScalarAsync<long>("SELECT ID FROM T", Array.Empty<SnowflakeParameter>()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.ExecuteScalarAsync<long>(AaDuplicateLiteral2, Array.Empty<SnowflakeParameter>()));
     }
 
     [Fact]
     public async Task ExecuteWithResultAsync_AppliesSettingsAndBindsParameters()
     {
         FakeConnection connection = CreateConnection();
-        connection.Handler = command => command.CommandText.StartsWith("UPDATE", StringComparison.Ordinal)
+        connection.Handler = command => command.CommandText.StartsWith(AaDuplicateLiteral3, StringComparison.Ordinal)
             ? new FakeCommandResult(rowsAffected: 3, queryId: "q1")
             : new FakeCommandResult(queryId: "ok");
         SnowflakeSession session = CreateSession(connection);
@@ -248,7 +254,7 @@ public class SnowflakeSessionContractTests
         Assert.Contains(connection.Commands, command => string.Equals(command.CommandText, "ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = 42", StringComparison.Ordinal));
         Assert.Contains(connection.Commands, command => string.Equals(command.CommandText, "ALTER SESSION SET APPLICATION_NAME = 'app'", StringComparison.Ordinal));
         Assert.Contains(connection.Commands, command => string.Equals(command.CommandText, "ALTER SESSION SET QUERY_TAG = 'tag'", StringComparison.Ordinal));
-        FakeCommand update = FindCommand(connection, "UPDATE");
+        FakeCommand update = FindCommand(connection, AaDuplicateLiteral3);
         Assert.Equal(2, update.Parameters.Count);
         Assert.Equal("x", update.Parameters[0].Value);
         Assert.Equal(7L, Convert.ToInt64(update.Parameters[1].Value, CultureInfo.InvariantCulture));
@@ -406,7 +412,7 @@ public class SnowflakeSessionContractTests
     public async Task KeysetQueryAsync_AppendsWhereOrderByAndLimit()
     {
         FakeConnection connection = CreateConnection();
-        connection.Handler = command => command.CommandText.StartsWith("SELECT", StringComparison.Ordinal)
+        connection.Handler = command => command.CommandText.StartsWith(AaDuplicateLiteral1, StringComparison.Ordinal)
             ? new FakeCommandResult(reader: new FakeDataReader(Array.Empty<object[]>()))
             : new FakeCommandResult(queryId: "ok");
         SnowflakeSession session = CreateSession(connection);
@@ -434,7 +440,7 @@ public class SnowflakeSessionContractTests
         FakeConnection connection = CreateConnection();
         connection.Handler = command => command.CommandText.StartsWith("SELECT COUNT(*) FROM (SELECT", StringComparison.Ordinal)
             ? new FakeCommandResult(scalar: 0)
-            : new FakeCommandResult(queryId: "merge-q1");
+            : new FakeCommandResult(queryId: AaDuplicateLiteral5);
         SnowflakeSession session = CreateSession(connection);
         SnowflakeMergeRequest<Row> request = CreateMergeRequest();
 
@@ -444,9 +450,9 @@ public class SnowflakeSessionContractTests
         Assert.True(first.Succeeded);
         Assert.Equal(2, first.SourceRows);
         Assert.Equal(0, first.TargetDuplicateCount);
-        Assert.Equal("merge-q1", first.QueryId);
+        Assert.Equal(AaDuplicateLiteral5, first.QueryId);
         Assert.Equal(first.MergeSql, second.MergeSql);
-        Assert.Contains("MERGE INTO", first.MergeSql, StringComparison.Ordinal);
+        Assert.Contains(AaDuplicateLiteral4, first.MergeSql, StringComparison.Ordinal);
         Assert.Contains("WHEN MATCHED THEN UPDATE", first.MergeSql, StringComparison.Ordinal);
         Assert.Contains("WHEN NOT MATCHED THEN INSERT", first.MergeSql, StringComparison.Ordinal);
         Assert.Contains("@snowflake_merge_r0_c0", first.MergeSql, StringComparison.Ordinal);
@@ -466,7 +472,7 @@ public class SnowflakeSessionContractTests
             });
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.MergeAsync(request));
-        Assert.DoesNotContain(connection.Commands, command => command.CommandText.StartsWith("MERGE INTO", StringComparison.Ordinal));
+        Assert.DoesNotContain(connection.Commands, command => command.CommandText.StartsWith(AaDuplicateLiteral4, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -475,11 +481,11 @@ public class SnowflakeSessionContractTests
         FakeConnection connection = CreateConnection();
         connection.Handler = command => command.CommandText.StartsWith("SELECT COUNT(*) FROM (SELECT", StringComparison.Ordinal)
             ? new FakeCommandResult(scalar: 1)
-            : new FakeCommandResult(queryId: "merge-q1");
+            : new FakeCommandResult(queryId: AaDuplicateLiteral5);
         SnowflakeSession session = CreateSession(connection);
 
         await Assert.ThrowsAsync<SnowflakeMergeTargetDuplicateException>(() => session.MergeAsync(CreateMergeRequest(auditTargetUniqueness: true)));
-        Assert.DoesNotContain(connection.Commands, command => command.CommandText.StartsWith("MERGE INTO", StringComparison.Ordinal));
+        Assert.DoesNotContain(connection.Commands, command => command.CommandText.StartsWith(AaDuplicateLiteral4, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -499,7 +505,7 @@ public class SnowflakeSessionContractTests
     public async Task QueryAsync_BoundsRowsAndStreamAsync_StreamsRows()
     {
         FakeConnection connection = CreateConnection();
-        connection.Handler = command => command.CommandText.StartsWith("SELECT", StringComparison.Ordinal)
+        connection.Handler = command => command.CommandText.StartsWith(AaDuplicateLiteral1, StringComparison.Ordinal)
             ? new FakeCommandResult(
                 reader: new FakeDataReader(new object[][]
                 {
@@ -511,7 +517,7 @@ public class SnowflakeSessionContractTests
         SnowflakeSession session = CreateSession(connection);
 
         IReadOnlyList<long> bounded = await session.QueryAsync<long>(
-            "SELECT ID FROM T",
+            AaDuplicateLiteral2,
             Array.Empty<SnowflakeParameter>(),
             2,
             reader => reader.GetInt64(0));
@@ -521,7 +527,7 @@ public class SnowflakeSessionContractTests
 
         List<long> streamed = new List<long>();
         await foreach (long row in session.StreamAsync<long>(
-            "SELECT ID FROM T",
+            AaDuplicateLiteral2,
             Array.Empty<SnowflakeParameter>(),
             2,
             reader => reader.GetInt64(0)))
@@ -564,7 +570,7 @@ public class SnowflakeSessionContractTests
             1L,
             new SnowflakeCommandOptions(30, 60),
             CancellationToken.None));
-        Assert.DoesNotContain(connection.Commands, command => command.CommandText.StartsWith("UPDATE", StringComparison.Ordinal));
+        Assert.DoesNotContain(connection.Commands, command => command.CommandText.StartsWith(AaDuplicateLiteral3, StringComparison.Ordinal));
     }
 
     private static FakeConnection CreateConnection(

@@ -11,6 +11,12 @@ namespace AnointedAutomation.DocumentProcessing.Tests
     /// </summary>
     public class FieldExtractorTests
     {
+        private const string EmailKey = "email";
+        private const string EmailLabel = "Email";
+        private const string InvalidValueCode = "invalid-value";
+        private const string JohnDoe = "John Doe";
+        private const string MissingRequiredCode = "missing-required";
+        private const string NameJohnInput = "Name: John";
 
         /// <summary>
         /// Proves that case-sensitive matching works (lowercase label does not match uppercase).
@@ -28,7 +34,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Empty(result.Fields);
             Assert.Single(result.Problems);
-            Assert.Equal("missing-required", result.Problems[0].Code);
+            Assert.Equal(MissingRequiredCode, result.Problems[0].Code);
         }
 
         /// <summary>
@@ -81,7 +87,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Empty(result.Fields);
             Assert.Single(result.Problems);
-            Assert.Equal("invalid-value", result.Problems[0].Code);
+            Assert.Equal(InvalidValueCode, result.Problems[0].Code);
         }
 
         /// <summary>
@@ -109,7 +115,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         [Fact]
         public void Extract_DuplicateDefinitions_Throws()
         {
-            TextDocument doc = Parse("Name: John");
+            TextDocument doc = Parse(NameJohnInput);
             List<FieldDefinition> duplicateNames = new List<FieldDefinition>
             {
                 new FieldDefinition("name", "Name", true, new TextConverter()),
@@ -131,7 +137,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         [Fact]
         public void Extract_DuplicateFieldName_Throws()
         {
-            TextDocument doc = Parse("Name: John");
+            TextDocument doc = Parse(NameJohnInput);
             List<FieldDefinition> fields = new List<FieldDefinition>
             {
                 new FieldDefinition("name", "Name", true, new TextConverter()),
@@ -191,7 +197,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         [Fact]
         public void Extract_DuplicateLabel_Throws()
         {
-            TextDocument doc = Parse("Name: John");
+            TextDocument doc = Parse(NameJohnInput);
             List<FieldDefinition> fields = new List<FieldDefinition>
             {
                 new FieldDefinition("name1", "Name", true, new TextConverter()),
@@ -232,9 +238,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Equal(2, result.Fields.Count);
             Assert.Equal("name", result.Fields[0].FieldName);
-            Assert.Equal("email", result.Fields[1].FieldName);
+            Assert.Equal(EmailKey, result.Fields[1].FieldName);
             Assert.Single(result.Problems);
-            Assert.Equal("invalid-value", result.Problems[0].Code);
+            Assert.Equal(InvalidValueCode, result.Problems[0].Code);
             Assert.Equal("age", result.Problems[0].FieldName);
             Assert.Equal(new int[] { 2 }, result.Problems[0].LineNumbers);
         }
@@ -255,7 +261,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Empty(result.Fields);
             Assert.Single(result.Problems);
-            Assert.Equal("invalid-value", result.Problems[0].Code);
+            Assert.Equal(InvalidValueCode, result.Problems[0].Code);
             Assert.Equal("age", result.Problems[0].FieldName);
             Assert.Equal(new int[] { 1 }, result.Problems[0].LineNumbers);
         }
@@ -271,19 +277,19 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             {
                 new FieldDefinition("name", "Name", true, new TextConverter()),
                 new FieldDefinition("age", "Age", true, new DecimalConverter()),
-                new FieldDefinition("email", "Email", true, new TextConverter())
+                new FieldDefinition(EmailKey, EmailLabel, true, new TextConverter())
             };
 
             ExtractionResult result = FieldExtractor.Extract(doc, fields);
 
             Assert.Equal(3, result.Fields.Count);
             Assert.Equal("name", result.Fields[0].FieldName);
-            Assert.Equal("John Doe", result.Fields[0].Value);
+            Assert.Equal(JohnDoe, result.Fields[0].Value);
             Assert.Equal(1, result.Fields[0].LineNumber);
             Assert.Equal("age", result.Fields[1].FieldName);
             Assert.Equal(30m, result.Fields[1].Value);
             Assert.Equal(2, result.Fields[1].LineNumber);
-            Assert.Equal("email", result.Fields[2].FieldName);
+            Assert.Equal(EmailKey, result.Fields[2].FieldName);
             Assert.Equal("john@example.com", result.Fields[2].Value);
             Assert.Equal(4, result.Fields[2].LineNumber);
             Assert.Empty(result.Problems);
@@ -305,7 +311,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Empty(result.Fields);
             Assert.Single(result.Problems);
-            Assert.Equal("missing-required", result.Problems[0].Code);
+            Assert.Equal(MissingRequiredCode, result.Problems[0].Code);
         }
 
         /// <summary>
@@ -324,7 +330,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Empty(result.Fields);
             Assert.Single(result.Problems);
-            Assert.Equal("missing-required", result.Problems[0].Code);
+            Assert.Equal(MissingRequiredCode, result.Problems[0].Code);
         }
 
         /// <summary>
@@ -342,7 +348,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             ExtractionResult result = FieldExtractor.Extract(doc, fields);
 
             Assert.Single(result.Fields);
-            Assert.Equal("John Doe", result.Fields[0].Value);
+            Assert.Equal(JohnDoe, result.Fields[0].Value);
         }
 
         /// <summary>
@@ -358,9 +364,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Equal(2, result.Fields.Count);
             Assert.Equal("name", result.Fields[0].FieldName);
-            Assert.Equal("email", result.Fields[1].FieldName);
+            Assert.Equal(EmailKey, result.Fields[1].FieldName);
             Assert.Single(result.Problems);
-            Assert.Equal("missing-required", result.Problems[0].Code);
+            Assert.Equal(MissingRequiredCode, result.Problems[0].Code);
             Assert.Equal("age", result.Problems[0].FieldName);
             Assert.Empty(result.Problems[0].LineNumbers);
         }
@@ -376,7 +382,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             {
                 new FieldDefinition("name", "Name", true, new TextConverter()),
                 new FieldDefinition("age", "Age", true, new DecimalConverter()),
-                new FieldDefinition("email", "Email", false, new TextConverter())
+                new FieldDefinition(EmailKey, EmailLabel, false, new TextConverter())
             };
 
             ExtractionResult result = FieldExtractor.Extract(doc, fields);
@@ -384,7 +390,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             Assert.Equal(3, result.Fields.Count);
             Assert.Equal("name", result.Fields[0].FieldName);
             Assert.Equal("age", result.Fields[1].FieldName);
-            Assert.Equal("email", result.Fields[2].FieldName);
+            Assert.Equal(EmailKey, result.Fields[2].FieldName);
         }
 
         /// <summary>
@@ -446,7 +452,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         [Fact]
         public void Extract_NullFieldDefinition_Throws()
         {
-            TextDocument doc = Parse("Name: John");
+            TextDocument doc = Parse(NameJohnInput);
             List<FieldDefinition> fields = new List<FieldDefinition>
             {
                 null!
@@ -461,7 +467,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         [Fact]
         public void Extract_NullFields_Throws()
         {
-            TextDocument doc = Parse("Name: John");
+            TextDocument doc = Parse(NameJohnInput);
             Assert.Throws<ArgumentNullException>(() => FieldExtractor.Extract(doc, null!));
         }
 
@@ -481,7 +487,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Empty(result.Fields);
             Assert.Single(result.Problems);
-            Assert.Equal("missing-required", result.Problems[0].Code);
+            Assert.Equal(MissingRequiredCode, result.Problems[0].Code);
             Assert.Equal("name", result.Problems[0].FieldName);
             Assert.Empty(result.Problems[0].LineNumbers);
         }
@@ -502,8 +508,8 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Single(result.Fields);
             Assert.Equal("name", result.Fields[0].FieldName);
-            Assert.Equal("John Doe", result.Fields[0].Value);
-            Assert.Equal("John Doe", result.Fields[0].RawText);
+            Assert.Equal(JohnDoe, result.Fields[0].Value);
+            Assert.Equal(JohnDoe, result.Fields[0].RawText);
             Assert.Equal(1, result.Fields[0].LineNumber);
             Assert.Empty(result.Problems);
         }
@@ -519,7 +525,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             {
                 new FieldDefinition("name", "Name", true, new TextConverter()),
                 new FieldDefinition("age", "Age", true, new DecimalConverter()),
-                new FieldDefinition("email", "Email", true, new TextConverter())
+                new FieldDefinition(EmailKey, EmailLabel, true, new TextConverter())
             };
 
             ExtractionResult result = FieldExtractor.Extract(doc, fields);
@@ -532,7 +538,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             {
                 new FieldDefinition("name", "Name", true, new TextConverter()),
                 new FieldDefinition("age", "Age", true, new DecimalConverter()),
-                new FieldDefinition("email", "Email", false, new TextConverter())
+                new FieldDefinition(EmailKey, EmailLabel, false, new TextConverter())
             };
         }
 

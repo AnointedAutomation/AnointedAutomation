@@ -23,6 +23,8 @@ namespace AnointedAutomation.Shopify.Operations
     /// <summary>The publishing, selling plan and fulfillment order builders and their pinned query texts.</summary>
     public static class ShopifyPublishingOperations
     {
+
+        private const string AaDuplicateLiteral1 = "input";
         /// <summary>The publications a collection is on, with whether each is published.</summary>
         public const string CollectionPublicationsQuery =
             "query($id: ID!) { collection(id: $id) { resourcePublicationsV2(first: 60) { edges { node { isPublished publication { id } } } } } }";
@@ -99,7 +101,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentNullException(nameof(input));
             }
-            Dictionary<string, object?> variables = new Dictionary<string, object?>(StringComparer.Ordinal) { ["input"] = input };
+            Dictionary<string, object?> variables = new Dictionary<string, object?>(StringComparer.Ordinal) { [AaDuplicateLiteral1] = input };
             if (resources != null)
             {
                 variables["resources"] = resources;
@@ -124,7 +126,7 @@ namespace AnointedAutomation.Shopify.Operations
                 throw new ArgumentNullException(nameof(input));
             }
             return ShopifyCatalogOperations.Op<ShopifySellingPlanGroupPayload>(SellingPlanGroupUpdateMutation, "sellingPlanGroupUpdate",
-                new Dictionary<string, object?> { ["id"] = id, ["input"] = input });
+                new Dictionary<string, object?> { ["id"] = id, [AaDuplicateLiteral1] = input });
         }
 
         /// <summary>Unpublish a product or collection from Publication gids.</summary>
@@ -142,7 +144,7 @@ namespace AnointedAutomation.Shopify.Operations
             }
             List<ShopifyPublicationInput> input = list.Select(p => new ShopifyPublicationInput(p)).ToList();
             return ShopifyCatalogOperations.Op<ShopifyUserErrorsPayload>(mutation, field,
-                new Dictionary<string, object?> { ["id"] = id, ["input"] = input });
+                new Dictionary<string, object?> { ["id"] = id, [AaDuplicateLiteral1] = input });
         }
     }
 }

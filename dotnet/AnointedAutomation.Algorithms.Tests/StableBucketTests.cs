@@ -12,6 +12,10 @@ namespace AnointedAutomation.Algorithms.Tests
     /// </summary>
     public class StableBucketTests
     {
+        private const string FlagA = "flag-a";
+        private const string FlagB = "flag-b";
+        private const string User1 = "user-1";
+        private const string User2 = "user-2";
         /// <summary>
         /// Proves that fixed salt and key pairs map to the pinned buckets, so a rollout stays stable across process
         /// runs and platforms.
@@ -19,9 +23,9 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Bucket_FixedVectors_MatchPinnedValues()
         {
-            Assert.Equal(2198, StableBucket.Bucket("flag-a", "user-1", 10000));
-            Assert.Equal(1924, StableBucket.Bucket("flag-a", "user-2", 10000));
-            Assert.Equal(3885, StableBucket.Bucket("flag-b", "user-1", 10000));
+            Assert.Equal(2198, StableBucket.Bucket(FlagA, User1, 10000));
+            Assert.Equal(1924, StableBucket.Bucket(FlagA, User2, 10000));
+            Assert.Equal(3885, StableBucket.Bucket(FlagB, User1, 10000));
         }
 
         /// <summary>
@@ -30,12 +34,12 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Bucket_InvalidInput_Throws()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => StableBucket.Bucket("flag-a", "user-1", 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => StableBucket.Bucket("flag-a", "user-1", 1000001));
-            Assert.Throws<ArgumentNullException>(() => StableBucket.Bucket(null!, "user-1", 10000));
-            Assert.Throws<ArgumentNullException>(() => StableBucket.Bucket("flag-a", null!, 10000));
-            Assert.Throws<ArgumentException>(() => StableBucket.Bucket(" ", "user-1", 10000));
-            Assert.Throws<ArgumentException>(() => StableBucket.Bucket("flag-a", " ", 10000));
+            Assert.Throws<ArgumentOutOfRangeException>(() => StableBucket.Bucket(FlagA, User1, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => StableBucket.Bucket(FlagA, User1, 1000001));
+            Assert.Throws<ArgumentNullException>(() => StableBucket.Bucket(null!, User1, 10000));
+            Assert.Throws<ArgumentNullException>(() => StableBucket.Bucket(FlagA, null!, 10000));
+            Assert.Throws<ArgumentException>(() => StableBucket.Bucket(" ", User1, 10000));
+            Assert.Throws<ArgumentException>(() => StableBucket.Bucket(FlagA, " ", 10000));
         }
 
         /// <summary>
@@ -46,13 +50,13 @@ namespace AnointedAutomation.Algorithms.Tests
         public void Bucket_ValidBoundaries_Accepted()
         {
             // buckets = 1 always returns 0
-            Assert.Equal(0, StableBucket.Bucket("flag-a", "user-1", 1));
-            Assert.Equal(0, StableBucket.Bucket("flag-b", "user-2", 1));
+            Assert.Equal(0, StableBucket.Bucket(FlagA, User1, 1));
+            Assert.Equal(0, StableBucket.Bucket(FlagB, User2, 1));
 
             // buckets = 1 000 000 returns a value in [0, 1000000)
-            int bucket = StableBucket.Bucket("flag-a", "user-1", 1000000);
+            int bucket = StableBucket.Bucket(FlagA, User1, 1000000);
             Assert.InRange(bucket, 0, 999999);
-            bucket = StableBucket.Bucket("flag-b", "user-2", 1000000);
+            bucket = StableBucket.Bucket(FlagB, User2, 1000000);
             Assert.InRange(bucket, 0, 999999);
         }
     }

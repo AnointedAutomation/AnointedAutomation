@@ -16,6 +16,9 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public static class TransformRegistry
     {
+
+        private const string AaDuplicateLiteral1 = "count";
+        private const string AaDuplicateLiteral2 = "average";
         private const string CurrencyTransform = "currency";
         private const string DateFormatTransform = "date-format";
         private const string RoundTransform = "round";
@@ -24,8 +27,8 @@ namespace AnointedAutomation.GrantKit.Mapping
         private static readonly string[] Names =
         {
             "sum",
-            "count",
-            "average",
+            AaDuplicateLiteral1,
+            AaDuplicateLiteral2,
             "percent",
             "join",
             DateFormatTransform,
@@ -58,11 +61,11 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 return Sum(values);
             }
-            if (string.Equals(spec.Name, "count", StringComparison.Ordinal))
+            if (string.Equals(spec.Name, AaDuplicateLiteral1, StringComparison.Ordinal))
             {
                 return Count(values);
             }
-            if (string.Equals(spec.Name, "average", StringComparison.Ordinal))
+            if (string.Equals(spec.Name, AaDuplicateLiteral2, StringComparison.Ordinal))
             {
                 return Average(values);
             }
@@ -173,8 +176,8 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             if (string.Equals(name, "sum", StringComparison.Ordinal)
-                || string.Equals(name, "count", StringComparison.Ordinal)
-                || string.Equals(name, "average", StringComparison.Ordinal))
+                || string.Equals(name, AaDuplicateLiteral1, StringComparison.Ordinal)
+                || string.Equals(name, AaDuplicateLiteral2, StringComparison.Ordinal))
             {
                 if (argument != null)
                 {

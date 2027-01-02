@@ -14,6 +14,10 @@ namespace AnointedAutomation.Logging.Tests
     public class LogDispatcherTests
     {
 
+        private const string AaDuplicateLiteral1 = "Named";
+        private const string AaDuplicateLiteral2 = "three";
+        private const string AaDuplicateLiteral3 = "subscriber failure";
+
         [Fact]
         public void AfterAllUnsubscribe_NothingIsBufferedAgain()
         {
@@ -48,19 +52,19 @@ namespace AnointedAutomation.Logging.Tests
             LogDispatcher dispatcher = new LogDispatcher(10);
             Assert.True(dispatcher.EnableBuffering());
             dispatcher.Raise(Row("one", LogMessage.UnsetMessageSource));
-            dispatcher.Raise(Row("two", "Named"));
+            dispatcher.Raise(Row("two", AaDuplicateLiteral1));
             Assert.Equal(2, dispatcher.PendingCount);
             List<LogMessage> first = new List<LogMessage>();
             List<LogMessage> second = new List<LogMessage>();
 
             dispatcher.Subscribe((s, e) => first.Add(e.Log));
             dispatcher.Subscribe((s, e) => second.Add(e.Log));
-            dispatcher.Raise(Row("three", "Named"));
+            dispatcher.Raise(Row(AaDuplicateLiteral2, AaDuplicateLiteral1));
 
-            Assert.Equal(new[] { "one", "two", "three" }, first.ConvertAll(l => l.Message));
+            Assert.Equal(new[] { "one", "two", AaDuplicateLiteral2 }, first.ConvertAll(l => l.Message));
             Assert.Equal(LogMessage.MessageSourceSetter, first[0].MessageSource);
-            Assert.Equal("Named", first[1].MessageSource);
-            Assert.Equal(new[] { "three" }, second.ConvertAll(l => l.Message));
+            Assert.Equal(AaDuplicateLiteral1, first[1].MessageSource);
+            Assert.Equal(new[] { AaDuplicateLiteral2 }, second.ConvertAll(l => l.Message));
             Assert.Equal(0, dispatcher.PendingCount);
         }
 
@@ -121,7 +125,7 @@ namespace AnointedAutomation.Logging.Tests
             LogDispatcher dispatcher = new LogDispatcher(5);
             bool secondCalled = false;
             dispatcher.Subscribe(null);
-            dispatcher.Subscribe((s, e) => throw new InvalidOperationException("subscriber failure"));
+            dispatcher.Subscribe((s, e) => throw new InvalidOperationException(AaDuplicateLiteral3));
             dispatcher.Subscribe((s, e) => secondCalled = true);
 
             dispatcher.Raise(Row("x", "S"));
@@ -134,7 +138,7 @@ namespace AnointedAutomation.Logging.Tests
         public void ThrowingSubscriber_IsLoggedAtWarningWithTheFullException()
         {
             LogDispatcher dispatcher = new LogDispatcher(5);
-            dispatcher.Subscribe((s, e) => throw new InvalidOperationException("subscriber failure"));
+            dispatcher.Subscribe((s, e) => throw new InvalidOperationException(AaDuplicateLiteral3));
             using LogStoreCapture capture = LogStoreCapture.Start();
 
             dispatcher.Raise(Row("payload that must not be copied into the failure log", "S"));
@@ -142,7 +146,7 @@ namespace AnointedAutomation.Logging.Tests
             Assert.True(capture.Contains(MessageType.Warning, "LogAdded subscriber"));
             LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
             Assert.Equal("System.InvalidOperationException", failure.ExceptionType);
-            Assert.Contains("subscriber failure", failure.Message);
+            Assert.Contains(AaDuplicateLiteral3, failure.Message);
             Assert.DoesNotContain("payload that must not be copied", failure.Message);
         }
         private static LogMessage Row(string text, string source)

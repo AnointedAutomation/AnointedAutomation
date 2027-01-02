@@ -92,6 +92,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal static class DependencyAdvisories
     {
+
+        private const string AaDuplicateLiteral1 = "The embedded dependency advisory data '";
         /// <summary>
         /// The file name of the embedded advisory data.
         /// </summary>
@@ -120,20 +122,20 @@ namespace AnointedAutomation.Compliance
             if (resourceName == null)
             {
                 throw new InvalidOperationException(
-                    "The embedded dependency advisory data '" + ResourceSuffix + "' is missing from " + assembly.GetName().Name + ".");
+                    AaDuplicateLiteral1 + ResourceSuffix + "' is missing from " + assembly.GetName().Name + ".");
             }
 
             using System.IO.Stream? stream = assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
             {
-                throw new InvalidOperationException("The embedded dependency advisory data '" + resourceName + "' could not be opened.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + resourceName + "' could not be opened.");
             }
 
             using System.IO.StreamReader reader = new System.IO.StreamReader(stream);
             DependencyAdvisorySet? advisories = JsonSerializer.Deserialize<DependencyAdvisorySet>(reader.ReadToEnd());
             if (advisories == null)
             {
-                throw new InvalidOperationException("The embedded dependency advisory data '" + resourceName + "' holds no advisories.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + resourceName + "' holds no advisories.");
             }
 
             return advisories;

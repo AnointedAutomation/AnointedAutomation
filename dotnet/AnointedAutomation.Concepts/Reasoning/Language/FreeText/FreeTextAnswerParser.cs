@@ -17,12 +17,18 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     /// </summary>
     public static class FreeTextAnswerParser
     {
+
+        private const string AaDuplicateLiteral1 = "verdict";
+        private const string AaDuplicateLiteral2 = "scripture";
+        private const string AaDuplicateLiteral3 = "language";
+        private const string AaDuplicateLiteral4 = "reference";
+        private const string AaDuplicateLiteral5 = "reply";
         private const string FreeTextConfidenceField = "confidence";
         private const string PromptLabel = "prompt";
         private const string ReplyKind = "Free-text";
 
-        private static readonly string[] RootFields = { "answer", "verdict", "confidence", "scripture", "originalLanguageWords" };
-        private static readonly string[] WordFields = { "language", "lemma", "transliteration", "gloss", "reference" };
+        private static readonly string[] RootFields = { "answer", AaDuplicateLiteral1, "confidence", AaDuplicateLiteral2, "originalLanguageWords" };
+        private static readonly string[] WordFields = { AaDuplicateLiteral3, "lemma", "transliteration", "gloss", AaDuplicateLiteral4 };
 
         /// <summary>
         /// Parses a reply.
@@ -53,7 +59,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 throw InterpretationParser.LogRejected(
                     new InterpretationRejectedException(
                         ex is FormatException ? RejectionCode.InvalidReference : RejectionCode.OutOfRange,
-                        ex is ArgumentOutOfRangeException range && !string.IsNullOrEmpty(range.ParamName) ? range.ParamName : "reply",
+                        ex is ArgumentOutOfRangeException range && !string.IsNullOrEmpty(range.ParamName) ? range.ParamName : AaDuplicateLiteral5,
                         reply),
                     context,
                     reply);
@@ -64,16 +70,16 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         {
             if (string.IsNullOrWhiteSpace(reply))
             {
-                throw new InterpretationRejectedException(RejectionCode.EmptyReply, "reply", reply);
+                throw new InterpretationRejectedException(RejectionCode.EmptyReply, AaDuplicateLiteral5, reply);
             }
 
             using (JsonDocument document = JsonDocument.Parse(reply))
             {
                 JsonElement root = document.RootElement;
-                InterpretationParser.RequireExactFields(root, "reply", RootFields, reply);
+                InterpretationParser.RequireExactFields(root, AaDuplicateLiteral5, RootFields, reply);
 
                 string answer = RequireNonBlank(root, "answer", reply);
-                TruthValue verdict = InterpretationParser.ReadTruth(InterpretationParser.RequireString(root, "verdict", reply), "verdict", reply);
+                TruthValue verdict = InterpretationParser.ReadTruth(InterpretationParser.RequireString(root, AaDuplicateLiteral1, reply), AaDuplicateLiteral1, reply);
 
                 JsonElement confidenceElement = root.GetProperty(FreeTextConfidenceField);
                 if (confidenceElement.ValueKind != JsonValueKind.Number || !confidenceElement.TryGetDouble(out double confidence)
@@ -88,10 +94,10 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 }
 
                 List<ScriptureReference> scripture = new List<ScriptureReference>();
-                foreach (JsonElement item in InterpretationParser.RequireArray(root, "scripture", reply).EnumerateArray())
+                foreach (JsonElement item in InterpretationParser.RequireArray(root, AaDuplicateLiteral2, reply).EnumerateArray())
                 {
                     string text = InterpretationParser.RequireStringValue(item, "scripture item", reply);
-                    scripture.Add(InterpretationParser.ReadReference(text, "scripture", reply, context));
+                    scripture.Add(InterpretationParser.ReadReference(text, AaDuplicateLiteral2, reply, context));
                 }
 
                 List<OriginalLanguageWord> words = new List<OriginalLanguageWord>();
@@ -99,11 +105,11 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 {
                     InterpretationParser.RequireExactFields(item, "original-language word", WordFields, reply);
                     words.Add(new OriginalLanguageWord(
-                        ReadLanguage(InterpretationParser.RequireString(item, "language", reply), reply),
+                        ReadLanguage(InterpretationParser.RequireString(item, AaDuplicateLiteral3, reply), reply),
                         RequireNonBlank(item, "lemma", reply),
                         RequireNonBlank(item, "transliteration", reply),
                         RequireNonBlank(item, "gloss", reply),
-                        InterpretationParser.ReadReference(RequireNonBlank(item, "reference", reply), "reference", reply, context)));
+                        InterpretationParser.ReadReference(RequireNonBlank(item, AaDuplicateLiteral4, reply), AaDuplicateLiteral4, reply, context)));
                 }
 
                 return new FreeTextAnswer(answer, verdict, confidence, scripture, words, promptId, model);
@@ -127,7 +133,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
                 return OriginalLanguage.Greek;
             }
 
-            throw new InterpretationRejectedException(RejectionCode.InvalidChoice, "language", reply);
+            throw new InterpretationRejectedException(RejectionCode.InvalidChoice, AaDuplicateLiteral3, reply);
         }
 
         private static string RequireNonBlank(JsonElement element, string field, string reply)

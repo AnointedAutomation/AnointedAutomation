@@ -11,6 +11,7 @@ namespace AnointedAutomation.Algorithms.Tests
     /// </summary>
     public class DifferenceHashTests
     {
+        private const string Grayscale9x8 = "grayscale9x8";
         /// <summary>
         /// Proves that the algorithm is listed in the catalog as in-process only, so the command-line tool does not
         /// offer a byte array and ulong that cannot cross a command line.
@@ -105,7 +106,7 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(
                 () => DifferenceHash.DifferenceHash64(new byte[71]));
 
-            Assert.Equal("grayscale9x8", error.ParamName);
+            Assert.Equal(Grayscale9x8, error.ParamName);
         }
 
         /// <summary>
@@ -117,7 +118,7 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(
                 () => DifferenceHash.DifferenceHash64(new byte[73]));
 
-            Assert.Equal("grayscale9x8", error.ParamName);
+            Assert.Equal(Grayscale9x8, error.ParamName);
         }
 
         /// <summary>
@@ -129,7 +130,7 @@ namespace AnointedAutomation.Algorithms.Tests
             ArgumentNullException error = Assert.Throws<ArgumentNullException>(
                 () => DifferenceHash.DifferenceHash64(null!));
 
-            Assert.Equal("grayscale9x8", error.ParamName);
+            Assert.Equal(Grayscale9x8, error.ParamName);
         }
     }
 }

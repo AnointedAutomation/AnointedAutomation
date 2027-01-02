@@ -24,6 +24,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public static class Creed
     {
+
+        private const string AaDuplicateLiteral1 = "reference";
         private const string ScriptureKey = "scripture";
 
         /// <summary>
@@ -130,7 +132,7 @@ namespace AnointedAutomation.Concepts
                     writer.WriteString("gate", "commitment is 1 or 0; an uncommitted love does not act");
                     writer.WriteString("gateScripture", "Deuteronomy 30:19; Joshua 24:15");
                     writer.WriteString("complete", "agape, committed, and shared toward a third (condilectio)");
-                    writer.WriteString("reference", agape.Reference);
+                    writer.WriteString(AaDuplicateLiteral1, agape.Reference);
                     writer.WriteString(ScriptureKey, agape.Scripture);
                     writer.WriteStartArray("greatestCommandment");
                     foreach (string commandment in agape.GreatestCommandment)
@@ -420,7 +422,7 @@ namespace AnointedAutomation.Concepts
             foreach (CharterVerse verse in ConscienceCharter.FirstCorinthians13)
             {
                 writer.WriteStartObject();
-                writer.WriteString("reference", verse.Reference.ToString());
+                writer.WriteString(AaDuplicateLiteral1, verse.Reference.ToString());
                 writer.WriteString("text", verse.Text);
                 writer.WriteEndObject();
             }
@@ -499,7 +501,7 @@ namespace AnointedAutomation.Concepts
             {
                 writer.WriteStartObject();
                 writer.WriteString("heading", verse.Heading);
-                writer.WriteString("reference", verse.Reference.ToString());
+                writer.WriteString(AaDuplicateLiteral1, verse.Reference.ToString());
                 writer.WriteString("text", verse.Text);
                 writer.WriteEndObject();
             }

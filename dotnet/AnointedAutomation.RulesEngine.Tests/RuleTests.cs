@@ -11,6 +11,8 @@ namespace AnointedAutomation.RulesEngine.Tests
     /// </summary>
     public sealed class RuleTests
     {
+        private const string Country = "country";
+        private const string Negate = "negate";
         /// <summary>
         /// Proves a rule refuses two expressions with the same id and names the duplicate, no matter how deep in the
         /// condition tree it hides.
@@ -21,7 +23,7 @@ namespace AnointedAutomation.RulesEngine.Tests
             RuleExpression[] children = new RuleExpression[]
             {
                 new Comparison("dup", "age", ComparisonOperator.Equal, 30L),
-                new NullCheck("dup", "country"),
+                new NullCheck("dup", Country),
             };
 
             ArgumentException exception = Assert.Throws<ArgumentException>(
@@ -37,10 +39,10 @@ namespace AnointedAutomation.RulesEngine.Tests
         [Fact]
         public void Ctor_DuplicateIdDeepInTheTree_Throws()
         {
-            RuleExpression inner = new Not("negate", new Comparison("dup", "age", ComparisonOperator.Equal, 30L));
+            RuleExpression inner = new Not(Negate, new Comparison("dup", "age", ComparisonOperator.Equal, 30L));
             RuleExpression[] children = new RuleExpression[]
             {
-                new Comparison("dup", "country", ComparisonOperator.Equal, "US"),
+                new Comparison("dup", Country, ComparisonOperator.Equal, "US"),
                 inner,
             };
 
@@ -57,7 +59,7 @@ namespace AnointedAutomation.RulesEngine.Tests
         public void Ctor_EmptyId_Throws()
         {
             ArgumentException exception = Assert.Throws<ArgumentException>(
-                () => new Rule(string.Empty, new Comparison("us", "country", ComparisonOperator.Equal, "US")));
+                () => new Rule(string.Empty, new Comparison("us", Country, ComparisonOperator.Equal, "US")));
 
             Assert.Equal("id", exception.ParamName);
             Assert.Contains("empty", exception.Message, StringComparison.Ordinal);
@@ -81,17 +83,17 @@ namespace AnointedAutomation.RulesEngine.Tests
             Rule rule = new Rule(
                 "rule",
                 new Not(
-                    "negate",
+                    Negate,
                     new AnyOf(
                         "either",
                         new RuleExpression[]
                         {
-                            new Comparison("us", "country", ComparisonOperator.Equal, "US"),
+                            new Comparison("us", Country, ComparisonOperator.Equal, "US"),
                             new NullCheck("check-age", "age"),
                         })));
 
             Assert.Equal("rule", rule.Id);
-            Assert.Equal("negate", rule.Condition.Id);
+            Assert.Equal(Negate, rule.Condition.Id);
         }
     }
 }

@@ -32,6 +32,9 @@ namespace AnointedAutomation.ETL.Cli
     /// </summary>
     public sealed class MigrationEngine
     {
+
+        private const string AaDuplicateLiteral1 = "Unknown run id: ";
+        private const string AaDuplicateLiteral2 = "MigrationEngine: could not clear the cancel request.";
         private const string BackgroundJobFailedMessage = "MigrationEngine: background job failed.";
         private const string JobInterruptedByRestartMessage = "The job was interrupted by a process restart.";
         private const string JobInterruptedByShutdownMessage = "The job was interrupted by a shutdown.";
@@ -155,7 +158,7 @@ namespace AnointedAutomation.ETL.Cli
             MigrationJob? job = this.store.Load(runId);
             if (job == null)
             {
-                throw new InvalidOperationException("Unknown run id: " + runId);
+                throw new InvalidOperationException(AaDuplicateLiteral1 + runId);
             }
 
             if (job.Status == MigrationJobStatus.Completed
@@ -425,7 +428,7 @@ namespace AnointedAutomation.ETL.Cli
             MigrationJob? job = this.store.Load(runId);
             if (job == null)
             {
-                throw new InvalidOperationException("Unknown run id: " + runId);
+                throw new InvalidOperationException(AaDuplicateLiteral1 + runId);
             }
 
             if (!string.Equals(job.PlanDigest, plan.ComputeDigest(), StringComparison.Ordinal))
@@ -566,7 +569,7 @@ namespace AnointedAutomation.ETL.Cli
             MigrationJob? job = this.store.Load(runId);
             if (job == null)
             {
-                throw new InvalidOperationException("Unknown run id: " + runId);
+                throw new InvalidOperationException(AaDuplicateLiteral1 + runId);
             }
 
             return job;
@@ -689,15 +692,15 @@ namespace AnointedAutomation.ETL.Cli
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("MigrationEngine: could not clear the cancel request.", ex, (RunIdField, runId));
+                LogMessage.Warning(AaDuplicateLiteral2, ex, (RunIdField, runId));
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("MigrationEngine: could not clear the cancel request.", ex, (RunIdField, runId));
+                LogMessage.Warning(AaDuplicateLiteral2, ex, (RunIdField, runId));
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("MigrationEngine: could not clear the cancel request.", ex, (RunIdField, runId));
+                LogMessage.Warning(AaDuplicateLiteral2, ex, (RunIdField, runId));
             }
         }
 

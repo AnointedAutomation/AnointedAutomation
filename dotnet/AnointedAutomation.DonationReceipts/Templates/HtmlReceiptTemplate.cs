@@ -20,6 +20,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
     public sealed class HtmlReceiptTemplate : IReceiptTemplate
     {
         private const string DefinitionEnd = "</dd>\n";
+        private const string ParagraphEnd = "</p>\n";
         private const string SectionEnd = "</section>\n";
         private const string SectionStart = "<section>\n";
 
@@ -117,13 +118,13 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append(SectionEnd);
             html.Append(SectionStart);
             html.Append("<h2>Goods or services</h2>\n");
-            html.Append("<p>").Append(Encode(receipt.Statement)).Append("</p>\n");
+            html.Append("<p>").Append(Encode(receipt.Statement)).Append(ParagraphEnd);
             html.Append(SectionEnd);
             if (receipt.QuidProQuoResult != null)
             {
                 html.Append(SectionStart);
                 html.Append("<h2>Quid pro quo disclosure</h2>\n");
-                html.Append("<p>Deductible amount: ").Append(MoneyFormat.Usd(receipt.QuidProQuoResult.DeductibleMinor)).Append("</p>\n");
+                html.Append("<p>Deductible amount: ").Append(MoneyFormat.Usd(receipt.QuidProQuoResult.DeductibleMinor)).Append(ParagraphEnd);
                 html.Append(SectionEnd);
             }
 
@@ -162,7 +163,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append(Resolve(_sections.Header, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
             html.Append("</header>\n");
             html.Append(SectionStart);
-            html.Append("<p>Year-end giving statement for ").Append(Encode(YearText(statement.Year))).Append("</p>\n");
+            html.Append("<p>Year-end giving statement for ").Append(Encode(YearText(statement.Year))).Append(ParagraphEnd);
             html.Append("<dl>\n");
             html.Append("<dt>Household</dt><dd>").Append(Encode(statement.HouseholdId)).Append(DefinitionEnd);
             html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(DefinitionEnd);

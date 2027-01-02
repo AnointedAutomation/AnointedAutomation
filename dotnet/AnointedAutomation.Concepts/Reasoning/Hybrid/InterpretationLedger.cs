@@ -16,6 +16,8 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
     /// </summary>
     public sealed class InterpretationLedger
     {
+
+        private const string AaDuplicateLiteral1 = "Entry '";
         private readonly TimeProvider clock;
         private readonly object gate = new object();
         private readonly Dictionary<string, Task<InterpretationEntry>> inFlight = new Dictionary<string, Task<InterpretationEntry>>(StringComparer.Ordinal);
@@ -131,7 +133,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
 
             if (entry.Answer.Truth == TruthValue.Unknown)
             {
-                throw new InvalidOperationException("Entry '" + entryId + "' answered Unknown; there is no fact to promote.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + entryId + "' answered Unknown; there is no fact to promote.");
             }
 
             await Transition(entry, InterpretationStatus.VerifiedPendingCatalog, note, cancellationToken).ConfigureAwait(false);
@@ -232,13 +234,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         {
             if (entry.Status != InterpretationStatus.Unverified)
             {
-                throw new InvalidOperationException("Entry '" + entry.Id + "' is " + entry.Status + "; only unverified entries can be reviewed.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + entry.Id + "' is " + entry.Status + "; only unverified entries can be reviewed.");
             }
 
             InterpretationEntry reviewed = entry.Reviewed(status, note);
             if (!await store.Replace(reviewed, InterpretationStatus.Unverified, cancellationToken).ConfigureAwait(false))
             {
-                throw new InvalidOperationException("Entry '" + entry.Id + "' was reviewed concurrently.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + entry.Id + "' was reviewed concurrently.");
             }
 
             return reviewed;

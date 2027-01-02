@@ -16,6 +16,10 @@ namespace AnointedAutomation.GrantKit.Templates
     internal static class TemplateBuilder
     {
 
+        private const string AaDuplicateLiteral1 = "schemaVersion";
+        private const string AaDuplicateLiteral2 = "' must match ";
+        private const string AaDuplicateLiteral3 = "Section '";
+
         private static readonly string[] FieldKeys =
         {
             "id",
@@ -32,7 +36,7 @@ namespace AnointedAutomation.GrantKit.Templates
 
         private static readonly string[] SectionKeys = { "id", "title", "fields" };
 
-        private static readonly string[] TemplateKeys = { "schemaVersion", "id", "name", "sections" };
+        private static readonly string[] TemplateKeys = { AaDuplicateLiteral1, "id", "name", "sections" };
 
         /// <summary>Validates a template tree and builds the model.</summary>
         /// <param name="root">The root node of one template file. Not null.</param>
@@ -48,8 +52,8 @@ namespace AnointedAutomation.GrantKit.Templates
             RequireKind(root, TemplateNodeKind.Mapping, "The template");
             RequireKnownKeys(root, TemplateKeys, "template key");
 
-            TemplateNode schemaNode = Require(root, "schemaVersion", "The template needs schemaVersion.");
-            int schemaVersion = Integer(schemaNode, "schemaVersion");
+            TemplateNode schemaNode = Require(root, AaDuplicateLiteral1, "The template needs schemaVersion.");
+            int schemaVersion = Integer(schemaNode, AaDuplicateLiteral1);
             if (schemaVersion != 1)
             {
                 throw Fail(
@@ -61,7 +65,7 @@ namespace AnointedAutomation.GrantKit.Templates
             string id = Text(idNode, "The template id");
             if (!IdRules.IsValid(id))
             {
-                throw Fail(idNode, "Template id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+                throw Fail(idNode, "Template id '" + id + AaDuplicateLiteral2 + IdRules.DisplayPattern + ".");
             }
 
             TemplateNode nameNode = Require(root, "name", "The template needs a name.");
@@ -106,7 +110,7 @@ namespace AnointedAutomation.GrantKit.Templates
             string id = Text(idNode, "The field id");
             if (!IdRules.IsValid(id))
             {
-                throw Fail(idNode, "Template field id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+                throw Fail(idNode, "Template field id '" + id + AaDuplicateLiteral2 + IdRules.DisplayPattern + ".");
             }
             if (!fieldIds.Add(id))
             {
@@ -162,17 +166,17 @@ namespace AnointedAutomation.GrantKit.Templates
             string id = Text(idNode, "The section id");
             if (!IdRules.IsValid(id))
             {
-                throw Fail(idNode, "Template section id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+                throw Fail(idNode, "Template section id '" + id + AaDuplicateLiteral2 + IdRules.DisplayPattern + ".");
             }
 
-            TemplateNode titleNode = Require(node, "title", "Section '" + id + "' needs a title.");
+            TemplateNode titleNode = Require(node, "title", AaDuplicateLiteral3 + id + "' needs a title.");
             string title = Text(titleNode, "The title of section '" + id + "'");
 
-            TemplateNode fieldsNode = Require(node, "fields", "Section '" + id + "' needs fields.");
+            TemplateNode fieldsNode = Require(node, "fields", AaDuplicateLiteral3 + id + "' needs fields.");
             RequireKind(fieldsNode, TemplateNodeKind.Sequence, "The fields of section '" + id + "'");
             if (fieldsNode.Items.Count == 0)
             {
-                throw Fail(fieldsNode, "Section '" + id + "' needs at least one field.");
+                throw Fail(fieldsNode, AaDuplicateLiteral3 + id + "' needs at least one field.");
             }
 
             List<TemplateField> fields = new List<TemplateField>(fieldsNode.Items.Count);

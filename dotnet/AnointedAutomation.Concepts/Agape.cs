@@ -20,6 +20,10 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Agape : Love
     {
+
+        private const string AaDuplicateLiteral1 = "Matthew 25:36";
+        private const string AaDuplicateLiteral2 = "kind; not self-seeking";
+        private const string AaDuplicateLiteral3 = "Matthew 25:35";
         private const string LeastOfTheseVerse = "Whatever you did for one of the least of these, you did for Me.";
 
         /// <summary>
@@ -96,7 +100,7 @@ namespace AnointedAutomation.Concepts
                 true,
                 "Look after them and tend their sickness.",
                 "kind; patient; protects; perseveres",
-                "Matthew 25:36",
+                AaDuplicateLiteral1,
                 LeastOfTheseVerse);
         }
 
@@ -105,8 +109,8 @@ namespace AnointedAutomation.Concepts
             return new LoveAction(
                 true,
                 "Clothe them and cover their need.",
-                "kind; not self-seeking",
-                "Matthew 25:36",
+                AaDuplicateLiteral2,
+                AaDuplicateLiteral1,
                 LeastOfTheseVerse);
         }
 
@@ -115,8 +119,8 @@ namespace AnointedAutomation.Concepts
             return new LoveAction(
                 true,
                 "Give them something to eat.",
-                "kind; not self-seeking",
-                "Matthew 25:35",
+                AaDuplicateLiteral2,
+                AaDuplicateLiteral3,
                 LeastOfTheseVerse);
         }
 
@@ -145,8 +149,8 @@ namespace AnointedAutomation.Concepts
             return new LoveAction(
                 true,
                 "Give them something to drink.",
-                "kind; not self-seeking",
-                "Matthew 25:35",
+                AaDuplicateLiteral2,
+                AaDuplicateLiteral3,
                 LeastOfTheseVerse);
         }
 
@@ -196,7 +200,7 @@ namespace AnointedAutomation.Concepts
                 true,
                 "Go to them in prison and visit them.",
                 "kind; not self-seeking; perseveres",
-                "Matthew 25:36",
+                AaDuplicateLiteral1,
                 LeastOfTheseVerse);
         }
 
@@ -206,7 +210,7 @@ namespace AnointedAutomation.Concepts
                 true,
                 "Invite them in and make them welcome.",
                 "kind; not self-seeking; protects",
-                "Matthew 25:35",
+                AaDuplicateLiteral3,
                 LeastOfTheseVerse);
         }
     }

@@ -14,6 +14,8 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
 {
     public sealed class SocrataClientTests
     {
+        private const string AppToken = "token";
+
         private static readonly Uri Domain = new Uri("https://data.example.gov");
 
         [Fact]
@@ -121,7 +123,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             await Client(handler).GetPageAsync(Query(null, null), CancellationToken.None);
             Assert.NotNull(handler.LastRequest);
             Assert.True(handler.LastRequest.Headers.TryGetValues("X-App-Token", out IEnumerable<string>? values));
-            Assert.Equal(new[] { "token" }, values);
+            Assert.Equal(new[] { AppToken }, values);
         }
 
         [Fact]
@@ -129,7 +131,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
         {
             StubHandler handler = new StubHandler(HttpStatusCode.OK, "[]");
             handler.Delay = TimeSpan.FromSeconds(10);
-            SocrataClient client = new SocrataClient(new HttpClient(handler), "token", TimeSpan.FromMilliseconds(50));
+            SocrataClient client = new SocrataClient(new HttpClient(handler), AppToken, TimeSpan.FromMilliseconds(50));
             await Assert.ThrowsAsync<TimeoutException>(() => client.GetPageAsync(Query(null, null), CancellationToken.None));
         }
 
@@ -182,7 +184,7 @@ namespace AnointedAutomation.OpenData.Tests.Socrata
             Assert.Throws<ArgumentOutOfRangeException>(() => (Query(null, null) with { Limit = 0 }).Validate());
         }
 
-        private static SocrataClient Client(StubHandler handler) => new SocrataClient(new HttpClient(handler), "token", TimeSpan.FromSeconds(5));
+        private static SocrataClient Client(StubHandler handler) => new SocrataClient(new HttpClient(handler), AppToken, TimeSpan.FromSeconds(5));
 
         private static string Decoded(SocrataQuery query) => Uri.UnescapeDataString(query.BuildRelativeUrl());
 

@@ -100,6 +100,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public sealed class AuditFinding
     {
+
+        private const string AaDuplicateLiteral1 = "Audit finding ";
         /// <summary>The control the finding belongs to.</summary>
         public string ControlId { get; set; } = string.Empty;
 
@@ -135,17 +137,17 @@ namespace AnointedAutomation.Compliance
 
             if (!Enum.IsDefined(typeof(FindingSeverity), severity) || severity == FindingSeverity.Unknown)
             {
-                throw new InvalidOperationException("Audit finding " + RuleId + " has no known severity.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + RuleId + " has no known severity.");
             }
 
             if (line < 0)
             {
-                throw new InvalidOperationException("Audit finding " + RuleId + " has a negative line.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + RuleId + " has a negative line.");
             }
 
             if (!AuditContract.IsProjectRelative(FilePath))
             {
-                throw new InvalidOperationException("Audit finding " + RuleId + " has a path that is not relative to the checkout.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + RuleId + " has a path that is not relative to the checkout.");
             }
         }
     }

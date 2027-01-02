@@ -17,6 +17,8 @@ namespace AnointedAutomation.Shopify.GraphQL
     /// <summary>Error readers over a parsed GraphQL root.</summary>
     public static class ShopifyGraphQlErrors
     {
+
+        private const string AaDuplicateLiteral1 = "errors";
         /// <summary>Longest description returned.</summary>
         public const int MaxLength = 300;
 
@@ -32,7 +34,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>The top-level errors as "CODE: message; ..." (capped), or null when there are none.</summary>
         public static string? Describe(JsonElement root)
         {
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("errors", out JsonElement errors))
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(AaDuplicateLiteral1, out JsonElement errors))
             {
                 return null;
             }
@@ -68,7 +70,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>True when a top-level errors[] entry has extensions.code equal to <paramref name="code"/>.</summary>
         public static bool HasErrorCode(JsonElement root, string code)
         {
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("errors", out JsonElement errors)
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(AaDuplicateLiteral1, out JsonElement errors)
                 || errors.ValueKind != JsonValueKind.Array)
             {
                 return false;
@@ -150,7 +152,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                 string? code = ErrorCode(e);
                 parts.Add(string.IsNullOrEmpty(code) ? message : code + ": " + message);
             }
-            return Cap(parts.Count == 0 ? "errors" : string.Join("; ", parts));
+            return Cap(parts.Count == 0 ? AaDuplicateLiteral1 : string.Join("; ", parts));
         }
 
         private static string? ErrorCode(JsonElement e) =>

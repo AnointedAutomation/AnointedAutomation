@@ -12,6 +12,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class ApplePrivacyManifestCollector : AppStoreCollector
     {
+
+        private const string AaDuplicateLiteral1 = "The privacy manifest declares ";
         /// <summary>
         /// The reason codes Apple allows for each category.
         /// </summary>
@@ -87,7 +89,7 @@ namespace AnointedAutomation.Compliance
             {
                 result.Findings.Add(At(
                     FindingSeverity.Low,
-                    "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
+                    AaDuplicateLiteral1 + declaration.Key + " but the code uses no API in that category.",
                     null));
             }
 
@@ -125,7 +127,7 @@ namespace AnointedAutomation.Compliance
                 {
                     result.Findings.Add(At(
                         FindingSeverity.High,
-                        "The privacy manifest declares " + category.Key + " without a reason code.",
+                        AaDuplicateLiteral1 + category.Key + " without a reason code.",
                         category.Value));
                     continue;
                 }
@@ -136,7 +138,7 @@ namespace AnointedAutomation.Compliance
                 {
                     result.Findings.Add(At(
                         FindingSeverity.Medium,
-                        "The privacy manifest declares " + category.Key + " with no reason code Apple allows for it.",
+                        AaDuplicateLiteral1 + category.Key + " with no reason code Apple allows for it.",
                         category.Value));
                 }
             }
@@ -296,12 +298,15 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class AppleAttCollector : AppStoreCollector
     {
+
+        private const string AaDuplicateLiteral1 = "ASIdentifierManager";
+        private const string AaDuplicateLiteral2 = "requestTrackingAuthorization";
         /// <summary>
         /// The tokens that show the app reads a tracking identifier or ships a tracking SDK.
         /// </summary>
         private static readonly string[] TrackingTokens =
         {
-            "ASIdentifierManager", "advertisingIdentifier", "ATTrackingManager", "AppTrackingTransparency",
+            AaDuplicateLiteral1, "advertisingIdentifier", "ATTrackingManager", "AppTrackingTransparency",
             "GoogleMobileAds", "AdMob", "FBSDK", "AppsFlyer", "AdjustSdk", "BranchSDK", "com.adjust.sdk", "io.branch"
         };
 
@@ -340,7 +345,7 @@ namespace AnointedAutomation.Compliance
             }
 
             bool hasDescription = Scan.HasPlistString("NSUserTrackingUsageDescription");
-            bool requestsPrompt = Scan.CodeContains("requestTrackingAuthorization");
+            bool requestsPrompt = Scan.CodeContains(AaDuplicateLiteral2);
 
             if (hasDescription && requestsPrompt)
             {
@@ -353,7 +358,7 @@ namespace AnointedAutomation.Compliance
                     FilePath = plist,
                     line = 0
                 });
-                ScannedFile? request = Scan.FirstCodeFileContaining("requestTrackingAuthorization");
+                ScannedFile? request = Scan.FirstCodeFileContaining(AaDuplicateLiteral2);
                 if (request != null)
                 {
                     result.Evidence.Add(new EvidenceItem
@@ -361,7 +366,7 @@ namespace AnointedAutomation.Compliance
                         Kind = "source",
                         Description = "The app requests tracking authorization before reading the identifier.",
                         FilePath = request.Path,
-                        line = request.LineOf("requestTrackingAuthorization")
+                        line = request.LineOf(AaDuplicateLiteral2)
                     });
                 }
 
@@ -374,7 +379,7 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "The app uses tracking identifiers or a tracking SDK but Info.plist has no NSUserTrackingUsageDescription.",
-                    "ASIdentifierManager"));
+                    AaDuplicateLiteral1));
             }
 
             if (!requestsPrompt)
@@ -382,7 +387,7 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "The app uses tracking identifiers without calling ATTrackingManager.requestTrackingAuthorization.",
-                    "ASIdentifierManager"));
+                    AaDuplicateLiteral1));
             }
         }
     }
