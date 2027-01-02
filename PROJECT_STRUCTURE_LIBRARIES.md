@@ -817,31 +817,37 @@ Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
 
 - Tests: `AnointedAutomation.Repository.Relational.Tests`.
 
-### 35. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
+### 35. AnointedAutomation.Repository.Snowflake v1.0.0 (`dotnet/AnointedAutomation.Repository.Snowflake/`)
+Snowflake warehouse helpers (official .NET driver): identifier quoting, merge duplicate-source-key guard and table capability flags.
+
+- Tests: `AnointedAutomation.Repository.Snowflake.Tests`.
+- README.md: usage and reference.
+
+### 36. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
 Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
 
 - Tests: `AnointedAutomation.SEO.Tests`.
 - README.md: usage and reference.
 
-### 36. AnointedAutomation.SEO.AspNetCore v1.0.0 (`dotnet/AnointedAutomation.SEO.AspNetCore/`)
+### 37. AnointedAutomation.SEO.AspNetCore v1.0.0 (`dotnet/AnointedAutomation.SEO.AspNetCore/`)
 ASP.NET Core middleware for the Anointed SEO kit: permanent redirects from a RedirectTable with canonical URL enforcement, and Markdown content negotiation (Accept: text/markdown and .md URLs) with Vary: Accept.
 
 - Tests: `AnointedAutomation.SEO.AspNetCore.Tests`.
 - README.md: usage and reference.
 
-### 37. AnointedAutomation.SEO.Cli v1.2.0 (`dotnet/AnointedAutomation.SEO.Cli/`)
+### 38. AnointedAutomation.SEO.Cli v1.2.0 (`dotnet/AnointedAutomation.SEO.Cli/`)
 A dotnet tool that audits a URL for agent and search readiness: sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence, as a scored readable or JSON report.
 
 - Tests: `AnointedAutomation.SEO.Cli.Tests`.
 - README.md: usage and reference.
 
-### 38. AnointedAutomation.SSO v3.0.2 (`dotnet/AnointedAutomation.SSO/`)
+### 39. AnointedAutomation.SSO v3.0.2 (`dotnet/AnointedAutomation.SSO/`)
 Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.
 
 - Tests: `AnointedAutomation.SSO.Tests`.
 - README.md: usage and reference.
 
-### 39. AnointedAutomation.Search v2.0.2 (`dotnet/AnointedAutomation.Search/`)
+### 40. AnointedAutomation.Search v2.0.2 (`dotnet/AnointedAutomation.Search/`)
 In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
 
 - Tests: `AnointedAutomation.Search.Tests`.
