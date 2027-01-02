@@ -23,7 +23,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// <summary>
     /// The facts about a resource in the ownership flow analysis.
     /// </summary>
-    public class ResourceFacts
+    internal class ResourceFacts
     {
         /// <summary>
         /// The owner state flags.

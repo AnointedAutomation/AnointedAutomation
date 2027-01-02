@@ -179,13 +179,14 @@ namespace AnointedAutomation.Ownership.Analyzers
             ControlFlowGraph? cfg,
             CaptureId captureId,
             int resourceId,
-            ResourceFacts facts)
+            ResourceFacts facts,
+            ISymbol? symbol = null)
         {
             if (cfg == null)
             {
                 return;
             }
-            _flowCaptures[(cfg, captureId)] = new CaptureInfo(resourceId, facts);
+            _flowCaptures[(cfg, captureId)] = new CaptureInfo(resourceId, facts, symbol);
         }
 
         internal void ThrowIfCancellationRequested()
@@ -199,8 +200,19 @@ namespace AnointedAutomation.Ownership.Analyzers
             out int resourceId,
             out ResourceFacts? facts)
         {
+            return TryGetFlowCapture(cfg, captureId, out resourceId, out facts, out _);
+        }
+
+        internal bool TryGetFlowCapture(
+            ControlFlowGraph? cfg,
+            CaptureId captureId,
+            out int resourceId,
+            out ResourceFacts? facts,
+            out ISymbol? symbol)
+        {
             resourceId = -1;
             facts = null;
+            symbol = null;
             if (cfg == null)
             {
                 return false;
@@ -212,6 +224,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             resourceId = capture.ResourceId;
             facts = capture.Facts;
+            symbol = capture.Symbol;
             return true;
         }
 
@@ -233,15 +246,18 @@ namespace AnointedAutomation.Ownership.Analyzers
 
     internal sealed class CaptureInfo
     {
-        internal CaptureInfo(int resourceId, ResourceFacts facts)
+        internal CaptureInfo(int resourceId, ResourceFacts facts, ISymbol? symbol = null)
         {
             ResourceId = resourceId;
             Facts = facts;
+            Symbol = symbol;
         }
 
         internal ResourceFacts Facts { get; }
 
         internal int ResourceId { get; }
+
+        internal ISymbol? Symbol { get; }
     }
 
     internal sealed class StateBuilder

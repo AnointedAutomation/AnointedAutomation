@@ -8,7 +8,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// The state flags of an owned resource in the flow analysis.
     /// </summary>
     [Flags]
-    public enum OwnerStates
+    internal enum OwnerStates
     {
         /// <summary>No state has been determined.</summary>
         None = 0,

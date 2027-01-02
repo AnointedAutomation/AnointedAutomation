@@ -8,7 +8,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// <summary>
     /// The result of the ownership flow analysis for a method body.
     /// </summary>
-    public class OwnershipFlowResult
+    internal class OwnershipFlowResult
     {
         /// <summary>
         /// The ownership state bindings: local or parameter to resource id.

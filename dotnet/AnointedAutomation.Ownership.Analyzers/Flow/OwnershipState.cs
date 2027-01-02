@@ -9,7 +9,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// The ownership state of one program point: the binding of each local or parameter to a resource id
     /// and the facts known about each resource.
     /// </summary>
-    public sealed class OwnershipState
+    internal sealed class OwnershipState
     {
         /// <summary>
         /// The bindings from local or parameter to resource id.

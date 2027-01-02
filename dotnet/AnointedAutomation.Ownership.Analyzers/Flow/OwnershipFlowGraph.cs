@@ -53,19 +53,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     {
         if (region.Kind == ControlFlowRegionKind.TryAndCatch)
         {
-            ControlFlowRegion? tryRegion = FindNestedRegion(region, ControlFlowRegionKind.Try);
-            if (tryRegion != null)
-            {
-                List<ControlFlowRegion> catchRegions = new List<ControlFlowRegion>();
-                CollectNestedRegions(region, ControlFlowRegionKind.Catch, catchRegions);
-                foreach (ControlFlowRegion catchRegion in catchRegions)
-                {
-                    for (int ordinal = tryRegion.FirstBlockOrdinal; ordinal <= tryRegion.LastBlockOrdinal; ordinal++)
-                    {
-                        AddEdge(successors, ordinal, catchRegion.FirstBlockOrdinal);
-                    }
-                }
-            }
+            AddCatchEdgesForTryAndCatch(region, successors);
         }
 
         foreach (ControlFlowRegion nested in region.NestedRegions)
@@ -89,8 +77,19 @@ namespace AnointedAutomation.Ownership.Analyzers
     {
         if (region.Kind == ControlFlowRegionKind.TryAndFinally)
         {
-            ControlFlowRegion? tryRegion = FindNestedRegion(region, ControlFlowRegionKind.Try);
-            ControlFlowRegion? finallyRegion = FindNestedRegion(region, ControlFlowRegionKind.Finally);
+            ControlFlowRegion? tryRegion = null;
+            ControlFlowRegion? finallyRegion = null;
+            foreach (ControlFlowRegion child in region.NestedRegions)
+            {
+                if (child.Kind == ControlFlowRegionKind.Try)
+                {
+                    tryRegion = child;
+                }
+                else if (child.Kind == ControlFlowRegionKind.Finally)
+                {
+                    finallyRegion = child;
+                }
+            }
             if (tryRegion != null && finallyRegion != null)
             {
                 for (int ordinal = tryRegion.FirstBlockOrdinal; ordinal <= tryRegion.LastBlockOrdinal; ordinal++)
@@ -145,7 +144,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 found.Add(nested);
             }
-            CollectNestedRegions(nested, kind, found);
         }
     }
 
@@ -157,11 +155,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (nested.Kind == kind)
             {
                 return nested;
-            }
-            ControlFlowRegion? deeper = FindNestedRegion(nested, kind);
-            if (deeper != null)
-            {
-                return deeper;
             }
         }
         return null;
@@ -194,6 +187,106 @@ namespace AnointedAutomation.Ownership.Analyzers
             return false;
         }
         return branch.Semantics == ControlFlowBranchSemantics.StructuredExceptionHandling;
+    }
+
+    internal static void PropagateTryEntryStates(
+        ControlFlowGraph cfg,
+        OwnershipState?[] entries,
+        OwnershipAnalysisContext context)
+    {
+        PropagateTryEntryStates(cfg.Root, entries, context);
+    }
+
+    private static void AddCatchEdgesForTryAndCatch(ControlFlowRegion region, HashSet<int>[] successors)
+    {
+        ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
+        if (tryRegion == null)
+        {
+            return;
+        }
+        foreach (ControlFlowRegion child in region.NestedRegions)
+        {
+            if (child.Kind != ControlFlowRegionKind.Catch
+                && child.Kind != ControlFlowRegionKind.FilterAndHandler)
+            {
+                continue;
+            }
+            for (int ordinal = tryRegion.FirstBlockOrdinal; ordinal <= tryRegion.LastBlockOrdinal; ordinal++)
+            {
+                AddEdge(successors, ordinal, child.FirstBlockOrdinal);
+            }
+        }
+    }
+
+    private static ControlFlowRegion? FindDirectChild(ControlFlowRegion region, ControlFlowRegionKind kind)
+    {
+        foreach (ControlFlowRegion child in region.NestedRegions)
+        {
+            if (child.Kind == kind)
+            {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static void PropagateOneTryRegion(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
+    {
+        ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
+        if (tryRegion == null)
+        {
+            return;
+        }
+        if (tryRegion.FirstBlockOrdinal < 0 || tryRegion.FirstBlockOrdinal >= entries.Length)
+        {
+            return;
+        }
+        OwnershipState? tryEntry = entries[tryRegion.FirstBlockOrdinal];
+        if (tryEntry == null)
+        {
+            return;
+        }
+        foreach (ControlFlowRegion child in region.NestedRegions)
+        {
+            PropagateToCatch(entries, tryEntry, child, context);
+        }
+    }
+
+    private static void PropagateToCatch(
+        OwnershipState?[] entries,
+        OwnershipState tryEntry,
+        ControlFlowRegion child,
+        OwnershipAnalysisContext context)
+    {
+        if (child.Kind != ControlFlowRegionKind.Catch
+            && child.Kind != ControlFlowRegionKind.FilterAndHandler)
+        {
+            return;
+        }
+        int catchFirst = child.FirstBlockOrdinal;
+        if (catchFirst < 0 || catchFirst >= entries.Length)
+        {
+            return;
+        }
+        if (entries[catchFirst] == null)
+        {
+            entries[catchFirst] = tryEntry;
+            return;
+        }
+        entries[catchFirst] = OwnershipStateJoiner.Join(entries[catchFirst]!, tryEntry, context, catchFirst);
+    }
+
+    private static void PropagateTryEntryStates(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
+    {
+        if (region.Kind == ControlFlowRegionKind.TryAndCatch)
+        {
+            PropagateOneTryRegion(region, entries, context);
+        }
+
+        foreach (ControlFlowRegion nested in region.NestedRegions)
+        {
+            PropagateTryEntryStates(nested, entries, context);
+        }
     }
     }
 }

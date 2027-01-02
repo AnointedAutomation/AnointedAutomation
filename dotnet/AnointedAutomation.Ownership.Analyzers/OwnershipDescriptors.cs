@@ -15,7 +15,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// AA1006: a lease-derived value escapes its scope.
         /// </summary>
         internal static readonly DiagnosticDescriptor BorrowEscape = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule7,
+            id: OwnershipDiagnosticIds.BorrowEscape,
             title: "Borrow outlives its scope",
             messageFormat: "Borrow outlives its scope: the lease-derived value escapes",
             category: OwnershipDiagnosticIds.Category,
@@ -42,7 +42,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// AA1007: an owner escapes without an explicit ownership transfer.
         /// </summary>
         internal static readonly DiagnosticDescriptor OwnerEscape = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule8,
+            id: OwnershipDiagnosticIds.OwnerEscape,
             title: "Unauthorized ownership escape",
             messageFormat: "Unauthorized ownership escape: transfer ownership explicitly",
             category: OwnershipDiagnosticIds.Category,

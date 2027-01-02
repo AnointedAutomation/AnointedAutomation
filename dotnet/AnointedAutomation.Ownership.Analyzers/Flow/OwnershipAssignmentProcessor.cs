@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace AnointedAutomation.Ownership.Analyzers
@@ -51,9 +52,23 @@ namespace AnointedAutomation.Ownership.Analyzers
             && tupleValue != null
             && tupleTarget.Elements.Length == tupleValue.Elements.Length)
         {
+            int[] valueResources = new int[tupleValue.Elements.Length];
+            for (int index = 0; index < tupleValue.Elements.Length; index++)
+            {
+                valueResources[index] = OwnershipFlowAnalysis.GetOrCreateResource(tupleValue.Elements[index], step, context);
+            }
             for (int index = 0; index < tupleTarget.Elements.Length; index++)
             {
-                ProcessTargetValuePair(tupleTarget.Elements[index], tupleValue.Elements[index], step, context);
+                ISymbol? targetSymbol = TryGetVariableSymbol(tupleTarget.Elements[index], context);
+                if (targetSymbol != null)
+                {
+                    step.State.SetBinding(targetSymbol, valueResources[index] >= 0 ? valueResources[index] : context.NoneResourceId);
+                }
+                else
+                {
+                    ProcessTargetChildren(tupleTarget.Elements[index], step, context);
+                    OwnershipFlowAnalysis.RecordStoreEscape(tupleTarget.Elements[index], tupleValue.Elements[index], valueResources[index], step, context);
+                }
             }
             return;
         }
@@ -107,7 +122,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         Step step,
         OwnershipAnalysisContext context)
     {
-        ISymbol? targetSymbol = TryGetVariableSymbol(target);
+        ISymbol? targetSymbol = TryGetVariableSymbol(target, context);
         if (targetSymbol != null)
         {
             ProcessVariableTarget(targetSymbol, value, step, context);
@@ -187,7 +202,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     }
 
 
-    internal static ISymbol? TryGetVariableSymbol(IOperation operation)
+    internal static ISymbol? TryGetVariableSymbol(IOperation operation, OwnershipAnalysisContext? context = null)
     {
         IOperation current = Unwrap(operation);
         ILocalReferenceOperation? localReference = current as ILocalReferenceOperation;
@@ -200,10 +215,22 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             return parameterReference.Parameter;
         }
+        IFlowCaptureReferenceOperation? flowCaptureReference = current as IFlowCaptureReferenceOperation;
+        if (flowCaptureReference != null && context != null)
+        {
+            int resourceId;
+            ResourceFacts? facts;
+            ISymbol? symbol;
+            if (context.TryGetFlowCapture(context.CurrentCfg, flowCaptureReference.Id, out resourceId, out facts, out symbol)
+                && symbol != null)
+            {
+                return symbol;
+            }
+        }
         IDeclarationExpressionOperation? declaration = current as IDeclarationExpressionOperation;
         if (declaration != null)
         {
-            return TryGetVariableSymbol(declaration.Expression);
+            return TryGetVariableSymbol(declaration.Expression, context);
         }
         return null;
     }

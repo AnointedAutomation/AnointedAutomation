@@ -10,6 +10,11 @@ namespace AnointedAutomation.Ownership.Analyzers
     public static class OwnershipDiagnosticIds
     {
         /// <summary>
+        /// The id of the borrow escape rule (AA1006).
+        /// </summary>
+        public const string BorrowEscape = "AA1006";
+
+        /// <summary>
         /// The category every diagnostic in this package reports under.
         /// </summary>
         public const string Category = "AnointedAutomation.Ownership";
@@ -18,6 +23,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The id used when ownership analysis fails during required validation (AA1000).
         /// </summary>
         public const string InvalidConfiguration = "AA1000";
+
+        /// <summary>
+        /// The id of the owner escape rule (AA1007).
+        /// </summary>
+        public const string OwnerEscape = "AA1007";
 
         /// <summary>
         /// The id reserved for the first rule: AA1000 invalid ownership configuration.
@@ -83,16 +93,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The id reserved for the sixth rule: AA1005 implicit alias.
         /// </summary>
         public const string Rule6 = "AA1005";
-
-        /// <summary>
-        /// The id reserved for the seventh rule: AA1006 uncertain state.
-        /// </summary>
-        public const string Rule7 = "AA1006";
-
-        /// <summary>
-        /// The id reserved for the eighth rule: AA1007 exclusive write.
-        /// </summary>
-        public const string Rule8 = "AA1007";
 
         /// <summary>
         /// The id reserved for the ninth rule: AA1008 unreleased owner exit.

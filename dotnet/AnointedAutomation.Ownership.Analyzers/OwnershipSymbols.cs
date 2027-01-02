@@ -156,7 +156,8 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static bool IsOwnershipType(ITypeSymbol? type, string name)
         {
-            if (type is not INamedTypeSymbol named)
+            INamedTypeSymbol? named = type as INamedTypeSymbol;
+            if (named == null)
             {
                 return false;
             }

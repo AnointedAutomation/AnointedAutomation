@@ -29,6 +29,17 @@ Roslyn analyzers for ownership contracts: the shared per-method ownership flow e
 |-----|------|---------|---------|
 | `AnointedOwnershipStrict` | bool | unset | Enables strict mode when set to `true` (ordinal, case-insensitive). Any other value reports AA1000. |
 
+## Required validation for build tools
+
+`AnointedAutomation.Ownership.Analyzers` also exposes `OwnershipValidation.Validate`, a synchronous API that runs every ownership rule over a compilation as required errors, ignoring IDE settings, editorconfig severities and suppressions. Use it in build tools and source generators that must fail a target build when an ownership rule is violated, even when the rule is suppressed or disabled in the project. A skipped analysis or a suppressed violation fails the strict target build.
+
+```csharp
+ImmutableArray<OwnershipValidationError> errors =
+    OwnershipValidation.Validate(compilation, cancellationToken);
+```
+
+Unlike the optional hosted analyzer checks, required validation never fails open: generated code is analyzed and reported, and a warning level of zero is raised to at least one.
+
 ## Installation
 
 ```bash

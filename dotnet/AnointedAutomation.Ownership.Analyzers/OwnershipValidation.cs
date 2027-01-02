@@ -43,7 +43,9 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             CSharpCompilationOptions options =
-                compilation.Options.WithSpecificDiagnosticOptions(specificOptions.ToImmutable());
+                compilation.Options
+                    .WithSpecificDiagnosticOptions(specificOptions.ToImmutable())
+                    .WithWarningLevel(Math.Max(1, compilation.Options.WarningLevel));
             CSharpCompilation strictCompilation = compilation.WithOptions(options);
             List<Exception> exceptions = new List<Exception>();
             AnalyzerOptions analyzerOptions = new AnalyzerOptions(
@@ -55,7 +57,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 concurrentAnalysis: false,
                 logAnalyzerExecutionTime: false,
                 reportSuppressedDiagnostics: true);
-            ImmutableArray<DiagnosticAnalyzer> analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new OwnershipAnalyzer());
+            ImmutableArray<DiagnosticAnalyzer> analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new OwnershipAnalyzer(true));
             ImmutableArray<Diagnostic> diagnostics = strictCompilation
                 .WithAnalyzers(analyzers, withAnalyzersOptions)
                 .GetAnalyzerDiagnosticsAsync(cancellationToken)

@@ -133,7 +133,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <returns>The flow result, including the escape sites recorded while flowing.</returns>
         internal static OwnershipFlowResult Run(
             ControlFlowGraph cfg,
-            IMethodSymbol method,
+            IMethodSymbol? method,
             OwnershipSymbols symbols,
             bool strict,
             CancellationToken cancellationToken)
@@ -142,17 +142,15 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 throw new ArgumentNullException(nameof(cfg));
             }
-            if (method == null)
-            {
-                throw new ArgumentNullException(nameof(method));
-            }
             if (symbols == null)
             {
                 throw new ArgumentNullException(nameof(symbols));
             }
 
             OwnershipAnalysisContext analysisContext = new OwnershipAnalysisContext(symbols, strict, cancellationToken);
-            OwnershipState initial = CreateInitialState(method, analysisContext, null);
+            OwnershipState initial = method == null
+                ? CreateEmptyInitialState(analysisContext)
+                : CreateInitialState(method, analysisContext, null);
             AnalyzeGraph(cfg, method, analysisContext, initial);
             return analysisContext.CreateResult();
         }
@@ -201,7 +199,7 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void AnalyzeGraph(
             ControlFlowGraph cfg,
-            IMethodSymbol method,
+            IMethodSymbol? method,
             OwnershipAnalysisContext context,
             OwnershipState initial)
         {
@@ -214,6 +212,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 List<int>[] successors = OwnershipFlowGraph.BuildSuccessors(cfg);
                 OwnershipState?[] entries = ComputeFixedPoint(cfg, context, successors, initial);
+                OwnershipFlowGraph.PropagateTryEntryStates(cfg, entries, context);
                 OwnershipState?[] exits = CollectUsesAndEscapes(cfg, context, entries);
                 AnalyzeLocalFunctions(cfg, context, entries, exits);
             }
@@ -367,6 +366,18 @@ namespace AnointedAutomation.Ownership.Analyzers
                 EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue, context);
             }
             return entries;
+        }
+
+        private static OwnershipState CreateEmptyInitialState(OwnershipAnalysisContext context)
+        {
+            Dictionary<ISymbol, int> bindings = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
+            Dictionary<int, ResourceFacts> resources = new Dictionary<int, ResourceFacts>();
+            resources[context.NoneResourceId] = context.NoneFacts;
+            return new OwnershipState
+            {
+                Bindings = OwnershipStateJoiner.ToImmutableBindings(bindings),
+                Resources = OwnershipStateJoiner.ToImmutableResources(resources)
+            };
         }
 
         private static OwnershipState CreateInitialState(
@@ -578,7 +589,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 return -1;
             }
-            ISymbol? symbol = OwnershipAssignmentProcessor.TryGetVariableSymbol(expression);
+            ISymbol? symbol = OwnershipAssignmentProcessor.TryGetVariableSymbol(expression, context);
             if (symbol != null)
             {
                 RecordNestedCaptureIfNeeded(expression, symbol, step, context);
@@ -917,7 +928,8 @@ namespace AnointedAutomation.Ownership.Analyzers
             ResourceFacts? facts = step.State.GetResourceFacts(resource);
             if (facts != null)
             {
-                context.SetFlowCapture(context.CurrentCfg, flowCapture.Id, resource, facts);
+                ISymbol? symbol = OwnershipAssignmentProcessor.TryGetVariableSymbol(flowCapture.Value);
+                context.SetFlowCapture(context.CurrentCfg, flowCapture.Id, resource, facts, symbol);
             }
             return resource;
         }
