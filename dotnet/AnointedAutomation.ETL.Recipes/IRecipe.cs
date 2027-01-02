@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -113,8 +115,8 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new ArgumentNullException(nameof(counts));
             }
 
-            Outputs = new ReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(outputs);
-            Counts = new ReadOnlyDictionary<string, long>(counts);
+            Outputs = new ReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(outputs));
+            Counts = new ReadOnlyDictionary<string, long>(new Dictionary<string, long>(counts));
             Watermark = watermark;
         }
 

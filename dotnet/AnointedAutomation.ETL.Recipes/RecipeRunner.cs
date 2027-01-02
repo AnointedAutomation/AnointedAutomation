@@ -54,7 +54,7 @@ namespace AnointedAutomation.ETL.Recipes
             Result = result;
             Mode = mode;
             Verified = verified;
-            VerificationIssues = verificationIssues.AsReadOnly();
+            VerificationIssues = verificationIssues;
         }
 
         /// <summary>Gets the result.</summary>
@@ -228,7 +228,7 @@ namespace AnointedAutomation.ETL.Recipes
                 EnsureOutputsDoNotOverlapInputs(definition.Spec, request, loaded.Paths);
                 string path = ResolveOutputPath(output, request);
                 EnsureWritableParent(path);
-                string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+                string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 {
                     Directory.CreateDirectory(directory);
@@ -397,7 +397,7 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static void EnsureWritableParent(string path)
         {
-            string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
             if (string.IsNullOrEmpty(directory))
             {
                 return;
