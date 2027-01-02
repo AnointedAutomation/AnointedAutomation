@@ -1,0 +1,3 @@
+paymentId,invoiceId,currency,amount,reason
+PAY-3,INV-1003,USD,45.00,conflict
+PAY-5,INV-9999,USD,10.00,invoice-not-found

@@ -1,0 +1,4 @@
+contactId,duplicateOf,matchedBy,linkedTo,email,phone
+C002,C001,email+phone,C001,ALICE@example.com,(555) 0100
+C004,C003,email,C003,bob@example.com,555-0201
+C006,C005,phone,C005,carol.other@example.com,555-0300

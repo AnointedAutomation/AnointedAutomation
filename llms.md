@@ -976,6 +976,33 @@ RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsy
 ```
 
 Jesus is King ✝️
+### AnointedAutomation.ETL.Recipes 1.0.0
+
+- Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification and watermark-based incremental runs over synthetic local files; migration from AnointedAutomation.Optimization is documented in the package README.
+- Target frameworks: net10.0
+- NuGet dependencies: (none) - depends on AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.Reporting, AnointedAutomation.Reconciliation, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.ETL.Recipes`
+- Key types: `RecipeSpec`, `RecipeLibrary`, `RecipeRunner`, `RecipeRunRequest`, `RecipeRun`, `RecipeResult`, `RecipeApproval`, `RecipeGrant`, `RecipeManifest`, `RecipeException`, `RecipeInputException`, `RecipeDataException`, `RecipeApprovalException`, `RecipeManifestException`, `RecipeStateException`, `RecipeMode`, `IRecipe`, `Table`, `OutputFingerprint`, `RecipeDefinition`, `RecipeExecutionContext`, `RecipeExecutionResult`, `RecipeIncrementalState`, `ContactDedupeRecipe`, `InvoicePaymentReconciliationRecipe`, `MonthlySalesInventoryRollupRecipe`, `SupplierPriceCleanupRecipe`
+- Notes: A recipe is a JSON spec with typed inputs, declared parameters, declared outputs and a built-in implementation. `RecipeSpec.Parse` and `RecipeSpec.LoadFromFile` validate it and `ComputeHash` excludes input paths; `RecipeLibrary.Load` loads a directory and `RecipeRunner.PreviewAsync` returns counts, output rows, a plan fingerprint and a manifest without writing. `RecipeRunner.ApplyAsync` requires an exact `RecipeApproval` or bounded `RecipeGrant` tied to the recipe hash, input fingerprints and parameters, writes atomically and verifies outputs against the manifest; a changed input or parameter throws `RecipeApprovalException` until it is previewed and approved again. `DryRunAsync` checks that outputs do not overwrite inputs. `RecipeIncrementalState` persists a watermark so repeated runs skip rows whose sale id is already saved and stop reuse when the recipe, version or parameters change. `Table.ParseCsv` and `Table.ParseJson` parse local data with quoted fields, BOM handling and explicit mapping errors. The built-in recipes implement supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly sales/inventory rollup over the synthetic fixtures under `fixtures/etl-recipes`.
+
+Install:
+```bash
+dotnet add package AnointedAutomation.ETL.Recipes
+```
+
+Example:
+```csharp
+var library = RecipeLibrary.Load("fixtures/etl-recipes/recipes");
+var runner = new RecipeRunner(library);
+var preview = await runner.PreviewAsync(new RecipeRunRequest("contact-dedupe"), CancellationToken.None);
+var applied = await runner.ApplyAsync(
+    new RecipeRunRequest("contact-dedupe", outputDirectory: "out"),
+    new RecipeApproval(preview.Result, "operator"),
+    null,
+    CancellationToken.None);
+```
+
+Jesus is King ✝️
 ### AnointedAutomation.DataMapper 1.0.2
 
 

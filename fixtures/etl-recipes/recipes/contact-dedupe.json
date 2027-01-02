@@ -1,0 +1,15 @@
+{
+  "id": "contact-dedupe",
+  "version": "1.0.0",
+  "name": "Contact dedupe",
+  "description": "Deduplicate contacts by normalized email and phone, keeping the lowest contact id as the survivor.",
+  "inputs": [
+    { "id": "contacts", "kind": "csv", "path": "../inputs/contacts.csv", "columns": {} }
+  ],
+  "parameters": [],
+  "outputs": [
+    { "id": "unique", "kind": "csv", "columns": ["contactId", "email", "phone", "firstName", "lastName", "duplicates"] },
+    { "id": "duplicates", "kind": "csv", "columns": ["contactId", "duplicateOf", "matchedBy", "linkedTo", "email", "phone"] },
+    { "id": "quarantine", "kind": "csv", "columns": ["rowNumber", "reason", "email", "phone"] }
+  ]
+}

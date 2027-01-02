@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+    <Title>AnointedAutomation.ETL.Recipes</Title>
+    <Company>Anointed Automation Corporation - Alexander Fields</Company>
+    <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+    <Description>Reusable, versioned business recipe templates for AnointedAutomation.ETL: editable supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification and watermark-based incremental runs over synthetic local files; migration from AnointedAutomation.Optimization is documented in the package README.</Description>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+    <Version>1.0.0</Version>
+    <PackageTags>etl;recipe;reconciliation;data-quality;reporting;template;approval;manifest</PackageTags>
+    <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.ETL.Recipes</PackageReleaseNotes>
+    <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.ETL\AnointedAutomation.ETL.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.DataMapper\AnointedAutomation.DataMapper.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.DataQuality\AnointedAutomation.DataQuality.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Matching\AnointedAutomation.Matching.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Reporting\AnointedAutomation.Reporting.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Reconciliation\AnointedAutomation.Reconciliation.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
+  </ItemGroup>
+
+</Project>

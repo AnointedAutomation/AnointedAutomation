@@ -1,0 +1,4 @@
+currency,invoiceTotal,paymentTotal,matchedInvoiceTotal,matchedPaymentTotal,unmatchedInvoiceTotal,unmatchedPaymentTotal
+EUR,99.99,99.98,99.99,99.98,0.00,0.00
+GBP,200.00,0.00,0.00,0.00,200.00,0.00
+USD,245.50,250.50,195.50,195.50,50.00,55.00

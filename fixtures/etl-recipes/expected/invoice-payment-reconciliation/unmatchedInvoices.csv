@@ -1,0 +1,3 @@
+invoiceId,currency,amount,reason
+INV-1003,USD,50.00,conflict
+INV-1004,GBP,200.00,no-matching-payment
