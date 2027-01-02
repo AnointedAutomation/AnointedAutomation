@@ -1,5 +1,7 @@
 # AnointedAutomation.Repository.Relational
 
+Jesus is King ✝️
+
 Provider-neutral ADO.NET command helpers for .NET 10. MIT licensed. No database driver or ORM dependency.
 
 | Operation | Contract |
