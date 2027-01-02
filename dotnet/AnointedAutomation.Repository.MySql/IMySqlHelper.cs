@@ -1,13 +1,16 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#pragma warning disable AA0011, AA0013, AA0014
 
 // Edited by Takeria Thompson
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Stewarded by Alexander Fields
 
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AnointedAutomation.Repository.MySql
@@ -34,6 +37,26 @@ namespace AnointedAutomation.Repository.MySql
         string? DbName { get; set; }
 
         /// <summary>
+        /// Gets or sets the pooled MySQL data source backing this helper (shared by profile, not by context).
+        /// </summary>
+        MySqlDataSource? DataSource { get; set; }
+
+        /// <summary>
+        /// Gets or sets the profile key this helper was created from (connection string plus optional tenant).
+        /// </summary>
+        string? ProfileKey { get; set; }
+
+        /// <summary>
+        /// Gets or sets the generation of the profile this helper was created from.
+        /// </summary>
+        long Generation { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether this helper owns its <see cref="Database"/> and disposes it on disposal.
+        /// </summary>
+        bool OwnsDatabase { get; set; }
+
+        /// <summary>
         /// Returns true if any entity exists (optionally matching the predicate).
         /// </summary>
         Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class;
@@ -57,6 +80,30 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="connectionString">The MySQL connection string.</param>
         /// <returns>A new DbContext instance.</returns>
         DbContext CreateDbContext(string connectionString);
+
+        /// <summary>
+        /// Creates a new DbContext instance for the specified connection string, optionally using an explicit server version.
+        /// </summary>
+        /// <param name="connectionString">The MySQL connection string.</param>
+        /// <param name="serverVersion">The server version to use; when null, a supported default is used without auto-detection.</param>
+        /// <returns>A new DbContext instance.</returns>
+        DbContext CreateDbContext(string connectionString, ServerVersion serverVersion);
+
+        /// <summary>
+        /// Asynchronously creates a new DbContext instance for the specified connection string.
+        /// </summary>
+        /// <param name="connectionString">The MySQL connection string.</param>
+        /// <param name="serverVersion">The server version to use.</param>
+        /// <param name="cancellationToken">A cancellation token.</param>
+        /// <returns>A new DbContext instance.</returns>
+        Task<DbContext> CreateDbContextAsync(string connectionString, ServerVersion serverVersion, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Asynchronously tests the connection to the database.
+        /// </summary>
+        /// <param name="cancellationToken">A cancellation token.</param>
+        /// <returns>True if the connection is successful.</returns>
+        Task<bool> TestConnectionAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Deletes an entity by its primary key.

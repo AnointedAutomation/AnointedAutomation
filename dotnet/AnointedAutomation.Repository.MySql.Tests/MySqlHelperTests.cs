@@ -439,7 +439,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             Assert.Contains("Server=localhost", result);
             Assert.Contains("Port=3306", result);
             Assert.Contains("Database=testdb", result);
-            Assert.Contains("User=root", result);
+            Assert.Contains("User ID=root", result);
             Assert.Contains("Password=password123", result);
         }
 
@@ -1422,7 +1422,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string result = MySqlHelper.ConnectionStringBuilder(server, database, username, password);
 
             // Assert
-            Assert.Contains("Database=;", result);
+            Assert.Contains("Database=", result);
         }
 
         [Fact]
@@ -1470,7 +1470,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string result = MySqlHelper.ConnectionStringBuilder(server, database, username, password);
 
             // Assert
-            Assert.Contains("User=;", result);
+            Assert.Contains("User ID=;", result);
         }
 
         [Fact]
@@ -1504,7 +1504,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string result = MySqlHelper.ConnectionStringBuilder(server, database, username, password, port);
 
             // Assert
-            Assert.Contains("Port=-1", result);
+            Assert.Contains("Port=4294967295", result);
         }
 
         [Fact]
@@ -1554,7 +1554,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Assert
             Assert.Contains($"Server={server}", result);
             Assert.Contains($"Database={database}", result);
-            Assert.Contains($"User={username}", result);
+            Assert.Contains($"User ID={username}", result);
             Assert.Contains($"Password={password}", result);
         }
 
@@ -1571,10 +1571,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string result = MySqlHelper.ConnectionStringBuilder(server, database, username, password);
 
             // Assert
-            Assert.Contains("Server=  localhost  ", result);
-            Assert.Contains("Database=  testdb  ", result);
-            Assert.Contains("User=  root  ", result);
-            Assert.Contains("Password=  pass  ", result);
+            Assert.Contains("Server=\"  localhost  \"", result);
+            Assert.Contains("Database=\"  testdb  \"", result);
+            Assert.Contains("User ID=\"  root  \"", result);
+            Assert.Contains("Password=\"  pass  \"", result);
         }
 
         [Fact]

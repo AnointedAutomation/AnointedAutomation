@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#pragma warning disable AA0011, AA0013, AA0014
 
 // Edited by Takeria Thompson
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
@@ -7,7 +8,9 @@
 using AnointedAutomation.Logging;
 using AnointedAutomation.Logging.Buffers;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using System;
+using System.Threading;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,7 +23,7 @@ namespace AnointedAutomation.Repository.MySql
     /// Helper class for MySQL operations using Entity Framework Core.
     /// Provides generic CRUD operations and connection management.
     /// </summary>
-    public class MySqlHelper : BufferedLogSource, IMySqlHelper
+    public class MySqlHelper : BufferedLogSource, IMySqlHelper, IDisposable
     {
 
         private static readonly ConcurrentQueue<LogMessage> mysqlLogs = new ConcurrentQueue<LogMessage>();
@@ -43,7 +46,28 @@ namespace AnointedAutomation.Repository.MySql
             ArgumentNullException.ThrowIfNull(connectionString);
             ConnectionString = connectionString;
             Database = CreateDbContext(connectionString);
+            OwnsDatabase = true;
         }
+
+        /// <summary>
+        /// Gets or sets the pooled MySQL data source backing this helper (shared by profile, not by context).
+        /// </summary>
+        public MySqlDataSource? DataSource { get; set; }
+
+        /// <summary>
+        /// Gets or sets the profile key this helper was created from (connection string plus optional tenant).
+        /// </summary>
+        public string? ProfileKey { get; set; }
+
+        /// <summary>
+        /// Gets or sets the generation of the profile this helper was created from.
+        /// </summary>
+        public long Generation { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether this helper owns its <see cref="Database"/> and disposes it on disposal.
+        /// </summary>
+        public bool OwnsDatabase { get; set; }
 
         /// <summary>
         /// Gets or sets the connection string.
@@ -114,7 +138,15 @@ namespace AnointedAutomation.Repository.MySql
             int port = 3306
         )
         {
-            return $"Server={server};Port={port};Database={database};User={username};Password={password};";
+            MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
+            {
+                Server = server,
+                Port = (uint)port,
+                Database = database,
+                UserID = username,
+                Password = password
+            };
+            return builder.ConnectionString;
         }
 
         /// <summary>
@@ -144,14 +176,34 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         public DbContext CreateDbContext(string connectionString)
         {
-            DbContextOptionsBuilder<DynamicDbContext> optionsBuilder = new DbContextOptionsBuilder<DynamicDbContext>();
+            return CreateDbContext(connectionString, new MySqlServerVersion(new Version(8, 0, 0)));
+        }
 
-            // Use Pomelo MySQL provider
-            ServerVersion serverVersion = ServerVersion.AutoDetect(connectionString);
-            optionsBuilder.UseMySql(connectionString, serverVersion);
+        /// <summary>
+        /// Creates a new DbContext for MySQL using an explicit server version (no auto-detection unless requested).
+        /// </summary>
+        public DbContext CreateDbContext(string connectionString, ServerVersion serverVersion)
+        {
+            ArgumentNullException.ThrowIfNull(connectionString);
+            ArgumentNullException.ThrowIfNull(serverVersion);
+
+            MySqlDataSource dataSource = new MySqlDataSource(connectionString);
+            DbContextOptionsBuilder<DynamicDbContext> optionsBuilder = new DbContextOptionsBuilder<DynamicDbContext>();
+            optionsBuilder.UseMySql(dataSource, serverVersion);
 
             DynamicDbContext context = new DynamicDbContext(optionsBuilder.Options);
             return context;
+        }
+
+        /// <summary>
+        /// Asynchronously creates a new DbContext for MySQL.
+        /// </summary>
+        public async Task<DbContext> CreateDbContextAsync(string connectionString, ServerVersion serverVersion, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(connectionString);
+            ArgumentNullException.ThrowIfNull(serverVersion);
+            cancellationToken.ThrowIfCancellationRequested();
+            return CreateDbContext(connectionString, serverVersion);
         }
 
         /// <summary>
@@ -381,6 +433,27 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
+        /// Asynchronously tests the connection to the database.
+        /// </summary>
+        public async Task<bool> TestConnectionAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                bool canConnect = await Database.Database.CanConnectAsync(cancellationToken);
+                if (canConnect)
+                {
+                    AddLog(LogMessage.Info("Successfully connected to MySQL database"));
+                }
+                return canConnect;
+            }
+            catch (Exception ex) when (!IsFatal(ex))
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.TestConnectionAsync: could not connect to {DescribeTarget(ConnectionString)}", ex));
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Updates an existing entity in the database.
         /// </summary>
         public async Task<T> UpdateAsync<T>(T entity) where T : class
@@ -428,12 +501,27 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Finalizer for cleanup.
+        /// Disposes the helper, disposing its database context only when it owns it.
         /// </summary>
-        ~MySqlHelper()
+        protected virtual void Dispose(bool disposing)
         {
-            ClearLogs();
+            if (disposing && OwnsDatabase && _database != null)
+            {
+                _database.Dispose();
+                _database = null;
+            }
         }
+
+        /// <summary>
+        /// Disposes the helper and its owned resources.
+        /// </summary>
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+
 
         /// <summary>
         /// Reports whether an exception is fatal and must propagate instead of being caught and logged.
