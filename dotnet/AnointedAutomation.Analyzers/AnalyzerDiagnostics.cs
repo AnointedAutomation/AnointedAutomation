@@ -21,5 +21,44 @@ namespace AnointedAutomation.Analyzers
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
             description: "An Anointed Automation analyzer option is set to a value it cannot read. The setting is not ignored: the rule uses its declared default and reports this error with the key and the value.");
+
+        /// <summary>
+        /// AA0032: file name must match type name.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor FileNameMatchesType = new DiagnosticDescriptor(
+            id: DiagnosticIds.Rule30,
+            title: "File name must match type name",
+            messageFormat: "The file name must match the type name '{0}'",
+            category: DiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            description: "The file name must match the type name of the declared type.",
+            helpLinkUri: "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0032.md");
+
+        /// <summary>
+        /// AA0033: use System.Threading.Lock instead of object.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor UseLockType = new DiagnosticDescriptor(
+            id: DiagnosticIds.Rule31,
+            title: "Use System.Threading.Lock instead of object",
+            messageFormat: "Use System.Threading.Lock instead of {0}",
+            category: DiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            description: "Prefer System.Threading.Lock over object for thread synchronization.",
+            helpLinkUri: "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0033.md");
+
+        /// <summary>
+        /// AA0034: unnecessary async/await.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor UnnecessaryAsync = new DiagnosticDescriptor(
+            id: DiagnosticIds.Rule32,
+            title: "Unnecessary async/await",
+            messageFormat: "Consider making this method synchronous: {0}",
+            category: DiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "The method can be made synchronous without changing behaviour.",
+            helpLinkUri: "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0034.md");
     }
 }
