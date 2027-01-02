@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,6 +18,7 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private const string CatalogRowPrefix = "Catalog row ";
         private const string ChangePercentColumn = "changePercent";
+        private const string InvalidPriceReason = "invalid-price";
         private const string NameColumn = "name";
         private const string PriceColumn = "price";
         private const string ReasonColumn = "reason";
@@ -177,7 +179,7 @@ namespace AnointedAutomation.ETL.Recipes
         private static Dictionary<int, string> FindSupplierFindings(IReadOnlyList<IReadOnlyDictionary<string, string?>> rows)
         {
             IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(
-                rows,
+                NormalizeRows(rows),
                 new IFieldCheck[]
                 {
                     new RequiredCheck(SkuColumn),
@@ -195,7 +197,7 @@ namespace AnointedAutomation.ETL.Recipes
                 string reason = finding.Field switch
                 {
                     "sku" => "missing-sku",
-                    "price" => "invalid-price",
+                    "price" => InvalidPriceReason,
                     _ => "unknown-currency"
                 };
                 reasons[finding.Row] = reason;
@@ -211,7 +213,7 @@ namespace AnointedAutomation.ETL.Recipes
                 case "missing-sku":
                     state.MissingSku++;
                     break;
-                case "invalid-price":
+                case InvalidPriceReason:
                     state.InvalidPrice++;
                     break;
                 case "unknown-currency":
@@ -221,6 +223,33 @@ namespace AnointedAutomation.ETL.Recipes
                     state.DuplicateSku++;
                     break;
             }
+        }
+
+        private static List<IReadOnlyDictionary<string, string?>> NormalizeRows(IReadOnlyList<IReadOnlyDictionary<string, string?>> rows)
+        {
+            List<IReadOnlyDictionary<string, string?>> normalized = new List<IReadOnlyDictionary<string, string?>>(rows.Count);
+            foreach (IReadOnlyDictionary<string, string?> row in rows)
+            {
+                Dictionary<string, string?> values = new Dictionary<string, string?>(row.Count, StringComparer.Ordinal);
+                foreach (KeyValuePair<string, string?> entry in row)
+                {
+                    string? value = entry.Value;
+                    if (string.Equals(entry.Key, SkuColumn, StringComparison.Ordinal) || string.Equals(entry.Key, RecipeSupport.CurrencyColumn, StringComparison.Ordinal))
+                    {
+                        value = RecipeSupport.NormalizeKey(value);
+                    }
+                    else if (value != null)
+                    {
+                        value = value.Trim();
+                    }
+
+                    values[entry.Key] = value;
+                }
+
+                normalized.Add(new ReadOnlyDictionary<string, string?>(values));
+            }
+
+            return normalized;
         }
 
         private static HashSet<string> ParseCurrencies(string raw)
@@ -332,6 +361,11 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has an invalid reference price: '" + priceText + "'.");
                 }
 
+                if (referencePrice < 0m)
+                {
+                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has a negative reference price: '" + priceText + "'.");
+                }
+
                 string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
                 if (!RecipeSupport.IsCurrency(currency))
                 {
@@ -382,7 +416,13 @@ namespace AnointedAutomation.ETL.Recipes
 
             if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out price))
             {
-                reason = "invalid-price";
+                reason = InvalidPriceReason;
+                return false;
+            }
+
+            if (price < 0m)
+            {
+                reason = InvalidPriceReason;
                 return false;
             }
 

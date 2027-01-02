@@ -171,6 +171,150 @@ namespace AnointedAutomation.ETL.Recipes.Tests
         }
 
         /// <summary>
+        /// Proves that a second incremental apply keeps the first incremental output and that a new sale dated
+        /// the same day as the watermark is processed instead of being skipped.
+        /// </summary>
+        [Fact]
+        public async Task Incremental_SecondRunKeepsPriorOutputAndProcessesSameDateSale()
+        {
+            (string root, string salesPath, string inventoryPath, string outputDirectory, string statePath) = CreateMonthlyFixture();
+
+            try
+            {
+                RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
+                RecipeRunRequest fullRequest = new RecipeRunRequest(
+                    "monthly-sales-inventory-rollup",
+                    outputDirectory: outputDirectory,
+                    incremental: true,
+                    incrementalStatePath: statePath,
+                    inputPaths: new Dictionary<string, string>
+                    {
+                        ["sales"] = salesPath,
+                        ["inventoryInput"] = inventoryPath
+                    });
+                RecipeRun fullPreview = await runner.PreviewAsync(fullRequest, CancellationToken.None);
+                RecipeGrant grant = new RecipeGrant(fullPreview.Result, "operator", DateTimeOffset.UtcNow.AddHours(1), 10, 10000);
+                await runner.ApplyAsync(fullRequest, null, grant, CancellationToken.None);
+
+                await File.AppendAllTextAsync(salesPath, "S7,2026-03-05,SKU-004,USD,2,7.00\n");
+                RecipeRunRequest secondRequest = NewIncrementalRequest(salesPath, inventoryPath, outputDirectory, statePath);
+                RecipeRun secondApplied = await runner.ApplyAsync(secondRequest, null, grant, CancellationToken.None);
+                Assert.True(secondApplied.Verified);
+                Assert.Equal(1L, secondApplied.Result.Counts["validSales"]);
+                Assert.Equal(1L, secondApplied.Result.Counts["rolledUpRows"]);
+                string firstIncremental = Path.Combine(outputDirectory, "salesBySku.csv.incremental");
+                Assert.True(File.Exists(firstIncremental));
+                Assert.Contains("S7", await File.ReadAllTextAsync(firstIncremental));
+
+                await File.AppendAllTextAsync(salesPath, "S8,2026-03-05,SKU-001,USD,1,5.00\n");
+                RecipeRunRequest thirdRequest = NewIncrementalRequest(salesPath, inventoryPath, outputDirectory, statePath);
+                RecipeRun thirdApplied = await runner.ApplyAsync(thirdRequest, null, grant, CancellationToken.None);
+                Assert.True(thirdApplied.Verified);
+                Assert.Equal(1L, thirdApplied.Result.Counts["validSales"]);
+
+                string[] incrementalFiles = Directory.GetFiles(outputDirectory, "salesBySku.csv.incremental*");
+                Assert.Contains(incrementalFiles, file => File.ReadAllText(file).Contains("S7"));
+                Assert.Contains(incrementalFiles, file => File.ReadAllText(file).Contains("S8"));
+                Assert.DoesNotContain(incrementalFiles, file =>
+                {
+                    string content = File.ReadAllText(file);
+                    return content.Contains("S7") && content.Contains("S8");
+                });
+                string fullSales = Path.Combine(outputDirectory, "salesBySku.csv");
+                Assert.Equal(3L, CountDataLines(fullSales));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        /// <summary>
+        /// Proves that ambiguous and conflicting records are reported in the unmatched outputs and that every
+        /// input invoice and payment appears in exactly one output.
+        /// </summary>
+        [Fact]
+        public async Task InvoiceReconciliation_ReportsAmbiguousAndConflictRecordsInExactlyOneOutput()
+        {
+            string root = TestPaths.CreateTempDirectory();
+            try
+            {
+                string invoicesPath = Path.Combine(root, "invoices.csv");
+                string paymentsPath = Path.Combine(root, "payments.csv");
+                await File.WriteAllTextAsync(
+                    invoicesPath,
+                    "invoiceId,currency,amount\n"
+                    + "A,USD,100.00\n"
+                    + "B,USD,100.00\n"
+                    + "C,USD,100.00\n");
+                await File.WriteAllTextAsync(
+                    paymentsPath,
+                    "paymentId,invoiceId,currency,amount\n"
+                    + "P1,A,USD,100.00\n"
+                    + "P2,B,USD,100.00\n"
+                    + "P3,C,USD,90.00\n");
+
+                RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
+                RecipeRun preview = await runner.PreviewAsync(
+                    new RecipeRunRequest(
+                        "invoice-payment-reconciliation",
+                        inputPaths: new Dictionary<string, string>
+                        {
+                            ["invoices"] = invoicesPath,
+                            ["payments"] = paymentsPath
+                        }),
+                    CancellationToken.None);
+
+                Assert.True(preview.Result.Counts["ambiguousMatches"] > 0);
+                Assert.True(preview.Result.Counts["conflicts"] > 0);
+
+                List<string> invoiceIds = new List<string>();
+                foreach (IReadOnlyDictionary<string, object?> row in preview.Result.Outputs["unmatchedInvoices"])
+                {
+                    invoiceIds.Add(Text(row, "invoiceId"));
+                }
+
+                foreach (IReadOnlyDictionary<string, object?> row in preview.Result.Outputs["matched"])
+                {
+                    invoiceIds.Add(Text(row, "invoiceId"));
+                }
+
+                List<string> paymentIds = new List<string>();
+                foreach (IReadOnlyDictionary<string, object?> row in preview.Result.Outputs["unmatchedPayments"])
+                {
+                    paymentIds.Add(Text(row, "paymentId"));
+                }
+
+                foreach (IReadOnlyDictionary<string, object?> row in preview.Result.Outputs["matched"])
+                {
+                    paymentIds.Add(Text(row, "paymentId"));
+                }
+
+                Assert.Equal(3L, invoiceIds.Count);
+                Assert.Equal(3L, paymentIds.Count);
+                Assert.Equal(3, invoiceIds.Distinct(StringComparer.Ordinal).Count());
+                Assert.Equal(3, paymentIds.Distinct(StringComparer.Ordinal).Count());
+
+                IReadOnlyDictionary<string, object?> ambiguousInvoice = preview.Result.Outputs["unmatchedInvoices"]
+                    .Single(row => string.Equals(Text(row, "invoiceId"), "A", StringComparison.Ordinal));
+                Assert.Equal("ambiguous-match", Text(ambiguousInvoice, "reason"));
+                IReadOnlyDictionary<string, object?> conflictInvoice = preview.Result.Outputs["unmatchedInvoices"]
+                    .Single(row => string.Equals(Text(row, "invoiceId"), "C", StringComparison.Ordinal));
+                Assert.Equal("conflict", Text(conflictInvoice, "reason"));
+                IReadOnlyDictionary<string, object?> ambiguousPayment = preview.Result.Outputs["unmatchedPayments"]
+                    .Single(row => string.Equals(Text(row, "paymentId"), "P1", StringComparison.Ordinal));
+                Assert.Equal("ambiguous-match", Text(ambiguousPayment, "reason"));
+                IReadOnlyDictionary<string, object?> conflictPayment = preview.Result.Outputs["unmatchedPayments"]
+                    .Single(row => string.Equals(Text(row, "paymentId"), "P3", StringComparison.Ordinal));
+                Assert.Equal("conflict", Text(conflictPayment, "reason"));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        /// <summary>
         /// Proves that a repeated sale id and a blank sale id are quarantined instead of being rolled up or counted twice.
         /// </summary>
         [Fact]
@@ -254,6 +398,55 @@ namespace AnointedAutomation.ETL.Recipes.Tests
         }
 
         /// <summary>
+        /// Proves that supplier currencies are normalized before validation, so spaced/lower-case codes are
+        /// cleaned, and that negative prices are quarantined.
+        /// </summary>
+        [Fact]
+        public async Task SupplierCleanup_NormalizesCurrencyAndQuarantinesNegativePrice()
+        {
+            string root = TestPaths.CreateTempDirectory();
+            try
+            {
+                string supplierPath = Path.Combine(root, "supplier.csv");
+                string catalogPath = Path.Combine(root, "catalog.csv");
+                await File.WriteAllTextAsync(
+                    supplierPath,
+                    "sku,name,unit,currency,price\n"
+                    + "S1,Widget,EA, usd ,10.00\n"
+                    + "S2,Widget,EA,USD,-5.00\n");
+                await File.WriteAllTextAsync(
+                    catalogPath,
+                    "sku,referencePrice,currency\n"
+                    + "S1,10.00,USD\n"
+                    + "S2,10.00,USD\n");
+
+                RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));
+                RecipeRun preview = await runner.PreviewAsync(
+                    new RecipeRunRequest(
+                        "supplier-price-cleanup",
+                        inputPaths: new Dictionary<string, string>
+                        {
+                            ["supplier"] = supplierPath,
+                            ["catalog"] = catalogPath
+                        }),
+                    CancellationToken.None);
+
+                Assert.Equal(1L, preview.Result.Counts["clean"]);
+                Assert.Equal(1L, preview.Result.Counts["invalidPrice"]);
+                IReadOnlyDictionary<string, object?> clean = preview.Result.Outputs["clean"].Single();
+                Assert.Equal("S1", Text(clean, "sku"));
+                Assert.Equal("USD", Text(clean, "currency"));
+                IReadOnlyDictionary<string, object?> quarantined = preview.Result.Outputs["quarantine"].Single();
+                Assert.Equal("S2", Text(quarantined, "sku"));
+                Assert.Equal("invalid-price", Text(quarantined, "reason"));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        /// <summary>
         /// Proves that JSON input mapping renames the source property to the target column.
         /// </summary>
         [Fact]
@@ -264,6 +457,20 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             Assert.Equal(1, table.Count);
             Assert.Equal("1", table.Rows[0]["sku"]);
             Assert.DoesNotContain("SKU", table.Columns);
+        }
+
+        /// <summary>
+        /// Proves that JSON mapping requires only the mapped columns, so unmapped nulls or missing properties
+        /// do not reject a row.
+        /// </summary>
+        [Fact]
+        public void Table_ParseJson_RequiresOnlyMappedColumns()
+        {
+            Dictionary<string, string> columns = new Dictionary<string, string>(StringComparer.Ordinal) { ["sku"] = "SKU" };
+            Table table = Table.ParseJson("[{\"SKU\":\"1\",\"note\":null},{\"SKU\":\"2\"}]", columns);
+            Assert.Equal(2, table.Count);
+            Assert.Equal("1", table.Rows[0]["sku"]);
+            Assert.Equal("2", table.Rows[1]["sku"]);
         }
 
         private static long CountDataLines(string path)
@@ -282,6 +489,24 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             string sales = File.ReadAllText(Path.Combine(TestPaths.FixturesDirectory(), "inputs", "sales.csv"));
             File.WriteAllText(salesPath, sales);
             return (root, salesPath, inventoryPath, outputDirectory, statePath);
+        }
+
+        private static RecipeRunRequest NewIncrementalRequest(
+            string salesPath,
+            string inventoryPath,
+            string outputDirectory,
+            string statePath)
+        {
+            return new RecipeRunRequest(
+                "monthly-sales-inventory-rollup",
+                outputDirectory: outputDirectory,
+                incremental: true,
+                incrementalStatePath: statePath,
+                inputPaths: new Dictionary<string, string>
+                {
+                    ["sales"] = salesPath,
+                    ["inventoryInput"] = inventoryPath
+                });
         }
 
         private static string Text(IReadOnlyDictionary<string, object?> row, string column)

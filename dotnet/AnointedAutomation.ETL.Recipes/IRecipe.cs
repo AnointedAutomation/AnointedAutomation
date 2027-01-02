@@ -30,6 +30,28 @@ namespace AnointedAutomation.ETL.Recipes
             string? sinceUtc,
             bool isIncremental,
             CancellationToken cancellationToken)
+            : this(spec, inputs, parameters, sinceUtc, isIncremental, cancellationToken, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal))
+        {
+        }
+
+        /// <summary>
+        /// Creates the execution context with previously processed incremental keys.
+        /// </summary>
+        /// <param name="spec">The recipe spec.</param>
+        /// <param name="inputs">The input tables keyed by input id.</param>
+        /// <param name="parameters">The resolved parameters.</param>
+        /// <param name="sinceUtc">The incremental watermark, or null for a full run.</param>
+        /// <param name="isIncremental">True when a watermark was supplied.</param>
+        /// <param name="cancellationToken">The caller cancellation token.</param>
+        /// <param name="processedKeys">Keys already processed by a previous incremental run, keyed by input id.</param>
+        public RecipeExecutionContext(
+            RecipeSpec spec,
+            IReadOnlyDictionary<string, Table> inputs,
+            RecipeParameters parameters,
+            string? sinceUtc,
+            bool isIncremental,
+            CancellationToken cancellationToken,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> processedKeys)
         {
             if (spec == null)
             {
@@ -52,6 +74,7 @@ namespace AnointedAutomation.ETL.Recipes
             SinceUtc = sinceUtc;
             IsIncremental = isIncremental;
             CancellationToken = cancellationToken;
+            ProcessedKeys = new Dictionary<string, IReadOnlyList<string>>(processedKeys, StringComparer.Ordinal);
         }
 
         /// <summary>Gets the caller cancellation token.</summary>
@@ -65,6 +88,11 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets the resolved parameters.</summary>
         public RecipeParameters Parameters { get; }
+
+        /// <summary>
+        /// Gets keys already processed by a previous incremental run, keyed by input id; empty for a full run.
+        /// </summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ProcessedKeys { get; }
 
         /// <summary>Gets the incremental watermark, or null for a full run.</summary>
         public string? SinceUtc { get; }
@@ -104,6 +132,22 @@ namespace AnointedAutomation.ETL.Recipes
             IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs,
             IReadOnlyDictionary<string, long> counts,
             string? watermark)
+            : this(outputs, counts, watermark, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal))
+        {
+        }
+
+        /// <summary>
+        /// Creates the execution result with keys processed by this run.
+        /// </summary>
+        /// <param name="outputs">The output rows keyed by output id.</param>
+        /// <param name="counts">The exact outcome counts keyed by stable code.</param>
+        /// <param name="watermark">The optional watermark for the next incremental run.</param>
+        /// <param name="processedKeys">Keys processed by this run, keyed by input id; used to extend incremental state.</param>
+        public RecipeExecutionResult(
+            IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs,
+            IReadOnlyDictionary<string, long> counts,
+            string? watermark,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> processedKeys)
         {
             if (outputs == null)
             {
@@ -118,6 +162,7 @@ namespace AnointedAutomation.ETL.Recipes
             Outputs = new ReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(outputs));
             Counts = new ReadOnlyDictionary<string, long>(new Dictionary<string, long>(counts));
             Watermark = watermark;
+            ProcessedKeys = new Dictionary<string, IReadOnlyList<string>>(processedKeys, StringComparer.Ordinal);
         }
 
         /// <summary>Gets the exact outcome counts keyed by stable code.</summary>
@@ -125,6 +170,11 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets the output rows keyed by output id.</summary>
         public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> Outputs { get; }
+
+        /// <summary>
+        /// Gets keys processed by this run, keyed by input id; empty when the recipe does not report any.
+        /// </summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ProcessedKeys { get; }
 
         /// <summary>Gets the optional watermark for the next incremental run.</summary>
         public string? Watermark { get; }

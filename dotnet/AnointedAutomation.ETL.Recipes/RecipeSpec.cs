@@ -1067,6 +1067,11 @@ namespace AnointedAutomation.ETL.Recipes
                 return;
             }
 
+            if (string.Equals(type, "string", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("The string parameter '" + id + "' cannot have numeric bounds.", nameof(min));
+            }
+
             bool boolMinimum = ParseBoolBound(id, min, "minimum");
             bool boolMaximum = ParseBoolBound(id, max, "maximum");
             if (boolMinimum && !boolMaximum)

@@ -183,6 +183,7 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
 
             HashSet<string> ambiguous = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> conflicts = new HashSet<string>(StringComparer.Ordinal);
             foreach (AmbiguousSet ambiguousSet in result.Ambiguous)
             {
                 foreach (string id in ambiguousSet.LeftIds)
@@ -193,6 +194,19 @@ namespace AnointedAutomation.ETL.Recipes
                 foreach (string id in ambiguousSet.RightIds)
                 {
                     ambiguous.Add(id);
+                }
+            }
+
+            foreach (ReconConflict conflict in result.Conflicts)
+            {
+                foreach (string id in conflict.LeftIds)
+                {
+                    conflicts.Add(id);
+                }
+
+                foreach (string id in conflict.RightIds)
+                {
+                    conflicts.Add(id);
                 }
             }
 
@@ -219,10 +233,18 @@ namespace AnointedAutomation.ETL.Recipes
                 }
             }
 
+            foreach (AmbiguousSet ambiguousSet in result.Ambiguous)
+            {
+                foreach (string id in ambiguousSet.LeftIds)
+                {
+                    unmatchedInvoices.Add(invoicesById[id]);
+                }
+            }
+
             unmatchedInvoices.Sort(CompareInvoices);
             foreach (InvoiceRecord invoice in unmatchedInvoices)
             {
-                string reason = InvoiceUnmatchedReason(invoice.InvoiceId, ambiguous);
+                string reason = InvoiceUnmatchedReason(CompositeId(invoice.InvoiceId, invoice.Currency), ambiguous, conflicts);
                 state.UnmatchedInvoiceRows.Add(UnmatchedInvoiceRow(
                     state.UnmatchedInvoiceOutput,
                     invoice.InvoiceId,
@@ -245,10 +267,18 @@ namespace AnointedAutomation.ETL.Recipes
                 }
             }
 
+            foreach (AmbiguousSet ambiguousSet in result.Ambiguous)
+            {
+                foreach (string id in ambiguousSet.RightIds)
+                {
+                    unmatchedPayments.Add(paymentsById[id]);
+                }
+            }
+
             unmatchedPayments.Sort(ComparePayments);
             foreach (PaymentRecord payment in unmatchedPayments)
             {
-                string reason = PaymentUnmatchedReason(payment.PaymentId, ambiguous, payment, state);
+                string reason = PaymentUnmatchedReason(CompositeId(payment.PaymentId, payment.Currency), ambiguous, conflicts, payment, state);
                 state.UnmatchedPaymentRows.Add(UnmatchedPaymentRow(
                     state.UnmatchedPaymentOutput,
                     payment.PaymentId,
@@ -287,19 +317,39 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             state.AmbiguousMatches = result.Ambiguous.Count;
-            state.Conflicts = 0;
+            state.Conflicts = result.Conflicts.Count;
         }
 
-        private static string InvoiceUnmatchedReason(string id, HashSet<string> ambiguous)
-        {
-            return ambiguous.Contains(id) ? "ambiguous-match" : "no-matching-payment";
-        }
-
-        private static string PaymentUnmatchedReason(string id, HashSet<string> ambiguous, PaymentRecord payment, ReconciliationState state)
+        private static string InvoiceUnmatchedReason(string id, HashSet<string> ambiguous, HashSet<string> conflicts)
         {
             if (ambiguous.Contains(id))
             {
                 return "ambiguous-match";
+            }
+
+            if (conflicts.Contains(id))
+            {
+                return "conflict";
+            }
+
+            return "no-matching-payment";
+        }
+
+        private static string PaymentUnmatchedReason(
+            string id,
+            HashSet<string> ambiguous,
+            HashSet<string> conflicts,
+            PaymentRecord payment,
+            ReconciliationState state)
+        {
+            if (ambiguous.Contains(id))
+            {
+                return "ambiguous-match";
+            }
+
+            if (conflicts.Contains(id))
+            {
+                return "conflict";
             }
 
             if (state.FirstByKey.ContainsKey(payment.InvoiceId + "\u001F" + payment.Currency))

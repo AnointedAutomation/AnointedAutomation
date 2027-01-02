@@ -419,7 +419,20 @@ namespace AnointedAutomation.ETL.Recipes
                 effectiveMapping[property] = ResolveCanonical(property, mapping);
             }
 
-            return DataMap.Create(effectiveMapping.Select(entry => FieldMapping.Create(entry.Key, entry.Value).Required()).ToList());
+            HashSet<string> requiredSources = new HashSet<string>(mapping.Values, StringComparer.Ordinal);
+            List<FieldMapping> fields = new List<FieldMapping>(properties.Count);
+            foreach (string property in properties)
+            {
+                FieldMapping field = FieldMapping.Create(property, effectiveMapping[property]);
+                if (requiredSources.Contains(property))
+                {
+                    field = field.Required();
+                }
+
+                fields.Add(field);
+            }
+
+            return DataMap.Create(fields);
         }
 
         private static bool Contains(List<string> values, string value)
@@ -447,6 +460,18 @@ namespace AnointedAutomation.ETL.Recipes
                 bool flag => flag ? "true" : "false",
                 _ => value.ToString() ?? throw new InvalidOperationException("The value could not be converted to a string.")
             };
+        }
+
+        private static string ConvertJsonNode(JsonNode? value)
+        {
+            if (value == null)
+            {
+                return string.Empty;
+            }
+
+            return value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? text)
+                ? text
+                : value.ToJsonString();
         }
 
         private static string ConvertJsonValue(JsonElement value)
@@ -504,9 +529,7 @@ namespace AnointedAutomation.ETL.Recipes
         }
 
         private static List<IReadOnlyDictionary<string, string?>> MapJsonRows(
-            IReadOnlyList<MapResult> results,
-            JsonElement root,
-            Dictionary<string, string> mapping)
+            IReadOnlyList<MapResult> results)
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(results.Count);
             for (int index = 0; index < results.Count; index++)
@@ -520,12 +543,10 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("The JSON row " + index + " cannot be mapped: " + detail);
                 }
 
-                JsonElement source = root[index];
                 Dictionary<string, string?> values = new Dictionary<string, string?>(StringComparer.Ordinal);
-                foreach (JsonProperty property in source.EnumerateObject())
+                foreach (KeyValuePair<string, JsonNode?> property in result.Target)
                 {
-                    string canonical = ResolveCanonical(property.Name, mapping);
-                    values[canonical] = ConvertJsonValue(property.Value);
+                    values[property.Key] = ConvertJsonNode(property.Value);
                 }
 
                 rows.Add(new ReadOnlyDictionary<string, string?>(values));
@@ -543,7 +564,7 @@ namespace AnointedAutomation.ETL.Recipes
             List<JsonObject> sources = ReadJsonObjects(root);
             IReadOnlyList<MapResult> results = RecordMapper.MapBatch(dataMap, sources);
             List<string> ordered = BuildJsonColumns(properties, mapping);
-            List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results, root, mapping);
+            List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results);
             return new Table(ordered, rows, properties);
         }
 

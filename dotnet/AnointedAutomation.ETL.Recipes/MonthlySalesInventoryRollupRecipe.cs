@@ -68,6 +68,14 @@ namespace AnointedAutomation.ETL.Recipes
                 Incremental = context.IsIncremental
             };
             state.ReadSince();
+            if (state.Incremental && context.ProcessedKeys.TryGetValue(SalesSource, out IReadOnlyList<string>? priorProcessed))
+            {
+                foreach (string saleId in priorProcessed)
+                {
+                    state.ProcessedSaleIds.Add(saleId);
+                }
+            }
+
             ReadSales(sales, state);
             state.SalesRows = BuildSalesRows(state);
             state.CurrencyRows = BuildCurrencyRows(state);
@@ -97,7 +105,11 @@ namespace AnointedAutomation.ETL.Recipes
                 [state.CurrencyOutput.Id] = state.CurrencyRows,
                 [state.QuarantineOutput.Id] = state.QuarantineRows
             };
-            return Task.FromResult(new RecipeExecutionResult(outputs, counts, watermark));
+            Dictionary<string, IReadOnlyList<string>> processedKeys = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+            {
+                [SalesSource] = new List<string>(state.ProcessedSaleIds)
+            };
+            return Task.FromResult(new RecipeExecutionResult(outputs, counts, watermark, processedKeys));
         }
 
         private static List<IReadOnlyDictionary<string, object?>> BuildCurrencyRows(RollupState state)
@@ -253,6 +265,12 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 SaleRow sale = parsed!;
+                if (state.Incremental && state.ProcessedSaleIds.Contains(sale.SaleId))
+                {
+                    state.SkippedSales++;
+                    continue;
+                }
+
                 if (!state.SeenSaleIds.Add(sale.SaleId))
                 {
                     state.InvalidSales++;
@@ -270,13 +288,14 @@ namespace AnointedAutomation.ETL.Recipes
                     state.NewestDate = sale.SaleDate;
                 }
 
-                if (state.HasSince && sale.SaleDate <= state.Since)
+                if (state.HasSince && sale.SaleDate < state.Since)
                 {
                     state.SkippedSales++;
                     continue;
                 }
 
                 state.AddSale(sale);
+                state.ProcessedSaleIds.Add(sale.SaleId);
             }
         }
 
@@ -443,6 +462,8 @@ namespace AnointedAutomation.ETL.Recipes
             public int LowStockThreshold { get; }
 
             public DateTimeOffset? NewestDate { get; set; }
+
+            public HashSet<string> ProcessedSaleIds { get; } = new HashSet<string>(StringComparer.Ordinal);
 
             public RecipeOutput QuarantineOutput { get; }
 

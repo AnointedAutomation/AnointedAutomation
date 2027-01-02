@@ -90,7 +90,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
             Assert.Equal("INV-1002", result.Outputs["matched"][1]["invoiceId"]);
             Assert.Equal("-0.01", result.Outputs["matched"][1]["difference"]);
             Assert.Equal("PAY-3", result.Outputs["unmatchedPayments"][0]["paymentId"]);
-            Assert.Equal("no-matching-invoice", result.Outputs["unmatchedPayments"][0]["reason"]);
+            Assert.Equal("conflict", result.Outputs["unmatchedPayments"][0]["reason"]);
             Assert.Equal("PAY-5", result.Outputs["unmatchedPayments"][1]["paymentId"]);
             Assert.Equal("invoice-not-found", result.Outputs["unmatchedPayments"][1]["reason"]);
             IReadOnlyDictionary<string, object?> usd = result.Outputs["totals"][2];

@@ -374,6 +374,7 @@ namespace AnointedAutomation.ETL.Recipes
         /// <param name="watermark">The optional incremental watermark.</param>
         /// <param name="isIncremental">True when the run used the watermark.</param>
         /// <param name="sinceUtc">The optional watermark used by this run.</param>
+        /// <param name="processedKeys">Keys processed by this run, keyed by input id.</param>
         public RecipeResult(
             RecipeSpec spec,
             string recipeHash,
@@ -384,7 +385,8 @@ namespace AnointedAutomation.ETL.Recipes
             IReadOnlyDictionary<string, long> counts,
             string? watermark,
             bool isIncremental,
-            string? sinceUtc)
+            string? sinceUtc,
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? processedKeys = null)
         {
             if (spec == null)
             {
@@ -431,6 +433,9 @@ namespace AnointedAutomation.ETL.Recipes
             Watermark = watermark;
             IsIncremental = isIncremental;
             SinceUtc = sinceUtc;
+            ProcessedKeys = processedKeys == null
+                ? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+                : new Dictionary<string, IReadOnlyList<string>>(processedKeys, StringComparer.Ordinal);
         }
 
         /// <summary>Gets the exact outcome counts keyed by stable code.</summary>
@@ -450,6 +455,11 @@ namespace AnointedAutomation.ETL.Recipes
 
         /// <summary>Gets the plan fingerprint over spec, inputs and parameters.</summary>
         public string PlanFingerprint { get; }
+
+        /// <summary>
+        /// Gets keys processed by this run, keyed by input id; empty for a full run.
+        /// </summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ProcessedKeys { get; }
 
         /// <summary>Gets the recipe hash.</summary>
         public string RecipeHash { get; }
@@ -1237,7 +1247,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
     public sealed class RecipeIncrementalState
     {
         /// <summary>
-        /// Creates a state value.
+        /// Creates a state value bound to the plan fingerprint as its state fingerprint.
         /// </summary>
         /// <param name="recipeId">The recipe id.</param>
         /// <param name="version">The recipe version.</param>
@@ -1250,7 +1260,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
         }
 
         /// <summary>
-        /// Creates a state value bound to a recipe hash plus parameters rather than input contents.
+        /// Creates a state value with no processed keys.
         /// </summary>
         /// <param name="recipeId">The recipe id.</param>
         /// <param name="version">The recipe version.</param>
@@ -1265,6 +1275,28 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             string stateFingerprint,
             DateTimeOffset lastRunUtc,
             string watermark)
+            : this(recipeId, version, planFingerprint, stateFingerprint, lastRunUtc, watermark, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal))
+        {
+        }
+
+        /// <summary>
+        /// Creates a state value bound to a recipe hash plus parameters rather than input contents.
+        /// </summary>
+        /// <param name="recipeId">The recipe id.</param>
+        /// <param name="version">The recipe version.</param>
+        /// <param name="planFingerprint">The plan fingerprint of the last run.</param>
+        /// <param name="stateFingerprint">The recipe hash plus parameters fingerprint.</param>
+        /// <param name="lastRunUtc">The last successful run time in UTC.</param>
+        /// <param name="watermark">The watermark to use for the next incremental run.</param>
+        /// <param name="processedKeys">Keys processed by earlier runs, keyed by input id.</param>
+        public RecipeIncrementalState(
+            string recipeId,
+            string version,
+            string planFingerprint,
+            string stateFingerprint,
+            DateTimeOffset lastRunUtc,
+            string watermark,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> processedKeys)
         {
             if (string.IsNullOrWhiteSpace(recipeId))
             {
@@ -1297,6 +1329,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             StateFingerprint = stateFingerprint;
             LastRunUtc = lastRunUtc;
             Watermark = watermark;
+            ProcessedKeys = new Dictionary<string, IReadOnlyList<string>>(processedKeys, StringComparer.Ordinal);
         }
 
         /// <summary>Gets the last successful run time in UTC.</summary>
@@ -1304,6 +1337,12 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
 
         /// <summary>Gets the plan fingerprint of the last run.</summary>
         public string PlanFingerprint { get; }
+
+        /// <summary>
+        /// Gets keys already processed by earlier runs, keyed by input id. Empty when the state predates
+        /// per-input key tracking.
+        /// </summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ProcessedKeys { get; }
 
         /// <summary>Gets the recipe id.</summary>
         public string RecipeId { get; }
@@ -1343,22 +1382,14 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 string recipeId = GetRequiredString(state, "recipeId");
                 string version = GetRequiredString(state, "version");
                 string planFingerprint = GetRequiredString(state, "planFingerprint");
-                string stateFingerprint;
-                string? optionalStateFingerprint = GetOptionalString(state, "stateFingerprint");
-                if (optionalStateFingerprint == null)
-                {
-                    stateFingerprint = planFingerprint;
-                }
-                else
-                {
-                    stateFingerprint = optionalStateFingerprint;
-                }
+                string stateFingerprint = GetRequiredString(state, "stateFingerprint");
                 DateTimeOffset lastRunUtc = DateTimeOffset.Parse(
                     GetRequiredString(state, "lastRunUtc"),
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind);
                 string watermark = GetRequiredString(state, "watermark");
-                return new RecipeIncrementalState(recipeId, version, planFingerprint, stateFingerprint, lastRunUtc, watermark);
+                IReadOnlyDictionary<string, IReadOnlyList<string>> processedKeys = ReadProcessedKeys(state);
+                return new RecipeIncrementalState(recipeId, version, planFingerprint, stateFingerprint, lastRunUtc, watermark, processedKeys);
             }
             catch (RecipeStateException)
             {
@@ -1406,29 +1437,39 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
         /// <returns>The JSON text.</returns>
         public string ToJson()
         {
-            return "{\"recipeId\":" + JsonString(RecipeId) +
-                ",\"version\":" + JsonString(Version) +
-                ",\"planFingerprint\":" + JsonString(PlanFingerprint) +
-                ",\"stateFingerprint\":" + JsonString(StateFingerprint) +
-                ",\"lastRunUtc\":" + JsonString(LastRunUtc.ToString("O", CultureInfo.InvariantCulture)) +
-                ",\"watermark\":" + JsonString(Watermark) + "}";
-        }
-
-        private static string? GetOptionalString(JsonObject root, string propertyName)
-        {
-            JsonNode? node = root[propertyName];
-            if (node == null)
+            StringBuilder builder = new StringBuilder();
+            builder.Append("{\"recipeId\":").Append(JsonString(RecipeId));
+            builder.Append(",\"version\":").Append(JsonString(Version));
+            builder.Append(",\"planFingerprint\":").Append(JsonString(PlanFingerprint));
+            builder.Append(",\"stateFingerprint\":").Append(JsonString(StateFingerprint));
+            builder.Append(",\"lastRunUtc\":").Append(JsonString(LastRunUtc.ToString("O", CultureInfo.InvariantCulture)));
+            builder.Append(",\"watermark\":").Append(JsonString(Watermark));
+            builder.Append(",\"processedKeys\":{");
+            string[] inputIds = RecipeSupport.SortedKeys(ProcessedKeys);
+            for (int index = 0; index < inputIds.Length; index++)
             {
-                return null;
+                if (index > 0)
+                {
+                    builder.Append(',');
+                }
+
+                builder.Append(JsonString(inputIds[index])).Append(':');
+                builder.Append('[');
+                IReadOnlyList<string> keys = ProcessedKeys[inputIds[index]];
+                for (int keyIndex = 0; keyIndex < keys.Count; keyIndex++)
+                {
+                    if (keyIndex > 0)
+                    {
+                        builder.Append(',');
+                    }
+
+                    builder.Append(JsonString(keys[keyIndex]));
+                }
+
+                builder.Append(']');
             }
 
-            string value = node.GetValue<string>();
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new JsonException(propertyName + " is empty.");
-            }
-
-            return value;
+            return builder.Append("}}").ToString();
         }
 
         private static string GetRequiredString(JsonObject root, string propertyName)
@@ -1451,6 +1492,39 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
         private static string JsonString(string value)
         {
             return JsonSerializer.Serialize(value);
+        }
+
+        private static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadProcessedKeys(JsonObject root)
+        {
+            JsonNode? node = root["processedKeys"];
+            if (node == null || node.GetValueKind() != JsonValueKind.Object)
+            {
+                return new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            }
+
+            Dictionary<string, IReadOnlyList<string>> processed = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, JsonNode?> entry in node.AsObject())
+            {
+                if (entry.Value == null || entry.Value.GetValueKind() != JsonValueKind.Array)
+                {
+                    throw new JsonException("processedKeys." + entry.Key + " must be an array.");
+                }
+
+                List<string> keys = new List<string>();
+                foreach (JsonNode? key in entry.Value.AsArray())
+                {
+                    if (key == null)
+                    {
+                        throw new JsonException("processedKeys." + entry.Key + " contains a null key.");
+                    }
+
+                    keys.Add(key.GetValue<string>());
+                }
+
+                processed[entry.Key] = keys;
+            }
+
+            return processed;
         }
     }
 }

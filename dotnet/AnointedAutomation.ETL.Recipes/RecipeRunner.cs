@@ -202,39 +202,36 @@ namespace AnointedAutomation.ETL.Recipes
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
         }
 
-        private static RecipeRun CreateReadOnlyRun(
+private static RecipeRun CreateReadOnlyRun(
             RecipeMode mode,
             RecipeSpec spec,
-            RecipeRunRequest request,
             Dictionary<string, string> inputPaths,
+            Dictionary<string, string> outputPaths,
             RecipeResult result)
         {
-            if (mode == RecipeMode.DryRun)
+            if (mode == RecipeMode.DryRun && outputPaths.Count == spec.Outputs.Count)
             {
-                EnsureOutputsDoNotOverlapInputs(spec, request, inputPaths, false);
+                EnsureOutputsDoNotOverlapInputs(inputPaths, outputPaths);
             }
 
             return new RecipeRun(result, mode, false, Array.Empty<string>());
         }
 
         private static void EnsureOutputsDoNotOverlapInputs(
-            RecipeSpec spec,
-            RecipeRunRequest request,
             Dictionary<string, string> inputPaths,
-            bool incremental)
+            Dictionary<string, string> outputPaths)
         {
-            foreach (RecipeOutput output in spec.Outputs)
-            {
-                string path = ResolveOutputPath(output, request, incremental);
-                string fullPath = Path.GetFullPath(path);
-                KeyValuePair<string, string>? match = inputPaths
-                    .Where(input => string.Equals(fullPath, input.Value, StringComparison.Ordinal))
-                    .Select(input => (KeyValuePair<string, string>?)input)
-                    .FirstOrDefault();
-                if (match.HasValue)
+            var overlap = outputPaths
+                .Where(pair => inputPaths.ContainsValue(Path.GetFullPath(pair.Value)))
+                .Select(pair => new
                 {
-                    throw new RecipeInputException(RecipeSupport.OutputLabel + output.Id + "' would overwrite input '" + match.Value.Key + "'.");
-                }
+                    OutputId = pair.Key,
+                    Input = inputPaths.First(input => string.Equals(Path.GetFullPath(input.Value), Path.GetFullPath(pair.Value), StringComparison.Ordinal))
+                })
+                .FirstOrDefault();
+            if (overlap != null)
+            {
+                throw new RecipeInputException(RecipeSupport.OutputLabel + overlap.OutputId + "' would overwrite input '" + overlap.Input.Key + "'.");
             }
         }
 
@@ -272,9 +269,12 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeParameters parameters = new RecipeParameters(definition.Spec, request.Parameters);
             LoadedInputs loaded = LoadInputs(definition, request);
             string stateFingerprint = ComputeStateFingerprint(definition.Spec, parameters.Values);
-            (string? sinceUtc, bool incremental) = ResolveIncremental(request, definition.Spec, stateFingerprint);
+            (string? sinceUtc, bool incremental, RecipeIncrementalState? previousState) = ResolveIncremental(request, definition.Spec, stateFingerprint);
             string planFingerprint = ComputePlanFingerprint(definition.Spec, loaded.Fingerprints, parameters.Values, incremental, sinceUtc);
-            RecipeExecutionResult execution = await RunRecipeAsync(definition, loaded, parameters, sinceUtc, incremental, cancellationToken).ConfigureAwait(false);
+            Dictionary<string, string> outputPaths = mode == RecipeMode.Apply
+                ? ResolveOutputPaths(definition.Spec, request, planFingerprint, incremental)
+                : new Dictionary<string, string>(StringComparer.Ordinal);
+            RecipeExecutionResult execution = await RunRecipeAsync(definition, loaded, parameters, sinceUtc, incremental, previousState == null ? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) : previousState.ProcessedKeys, cancellationToken).ConfigureAwait(false);
             ValidateExecution(definition.Spec, execution);
             RecipeResult result = new RecipeResult(
                 definition.Spec,
@@ -286,17 +286,17 @@ namespace AnointedAutomation.ETL.Recipes
                 execution.Counts,
                 execution.Watermark,
                 incremental,
-                sinceUtc);
+                sinceUtc,
+                execution.ProcessedKeys);
             if (mode != RecipeMode.Apply)
             {
-                return CreateReadOnlyRun(mode, definition.Spec, request, loaded.Paths, result);
+                return CreateReadOnlyRun(mode, definition.Spec, loaded.Paths, outputPaths, result);
             }
 
             AuthorizeApply(approval, grant, result, loaded);
-            bool incrementalApply = incremental;
-            await WriteOutputsAsync(definition.Spec, request, loaded.Paths, result, incrementalApply, cancellationToken).ConfigureAwait(false);
-            VerifyOrThrow(definition.Spec, result, request, incrementalApply);
-            PersistIncremental(request, definition.Spec, stateFingerprint, planFingerprint, result);
+            await WriteOutputsAsync(definition.Spec, loaded.Paths, result, outputPaths, cancellationToken).ConfigureAwait(false);
+            VerifyOrThrow(definition.Spec, result, outputPaths);
+            PersistIncremental(request, definition.Spec, stateFingerprint, planFingerprint, result, previousState == null ? null : previousState.ProcessedKeys);
             return new RecipeRun(result, RecipeMode.Apply, true, Array.Empty<string>());
         }
 
@@ -331,7 +331,8 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeSpec spec,
             string stateFingerprint,
             string planFingerprint,
-            RecipeResult result)
+            RecipeResult result,
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? previousProcessedKeys)
         {
             if (!request.Incremental)
             {
@@ -343,23 +344,38 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new RecipeStateException("The recipe did not produce a watermark, so incremental state cannot be persisted.");
             }
 
+            Dictionary<string, IReadOnlyList<string>> processedKeys = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            if (previousProcessedKeys != null)
+            {
+                foreach (KeyValuePair<string, IReadOnlyList<string>> entry in previousProcessedKeys)
+                {
+                    processedKeys[entry.Key] = entry.Value;
+                }
+            }
+
+            foreach (KeyValuePair<string, IReadOnlyList<string>> entry in result.ProcessedKeys)
+            {
+                processedKeys[entry.Key] = entry.Value;
+            }
+
             new RecipeIncrementalState(
                 spec.Id,
                 spec.Version,
                 planFingerprint,
                 stateFingerprint,
                 DateTimeOffset.UtcNow,
-                result.Watermark).Save(request.IncrementalStatePath!);
+                result.Watermark,
+                processedKeys).Save(request.IncrementalStatePath!);
         }
 
-        private static (string? SinceUtc, bool Incremental) ResolveIncremental(
+        private static (string? SinceUtc, bool Incremental, RecipeIncrementalState? State) ResolveIncremental(
             RecipeRunRequest request,
             RecipeSpec spec,
             string stateFingerprint)
         {
             if (!request.Incremental)
             {
-                return (null, false);
+                return (null, false, null);
             }
 
             if (string.IsNullOrWhiteSpace(request.IncrementalStatePath))
@@ -369,7 +385,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             if (!File.Exists(request.IncrementalStatePath))
             {
-                return (null, false);
+                return (null, false, null);
             }
 
             RecipeIncrementalState state = RecipeIncrementalState.Load(request.IncrementalStatePath);
@@ -377,13 +393,13 @@ namespace AnointedAutomation.ETL.Recipes
                 !string.Equals(state.Version, spec.Version, StringComparison.Ordinal) ||
                 !string.Equals(state.StateFingerprint, stateFingerprint, StringComparison.Ordinal))
             {
-                return (null, false);
+                return (null, false, null);
             }
 
-            return (state.Watermark, true);
+            return (state.Watermark, true, state);
         }
 
-        private static string ResolveOutputPath(RecipeOutput output, RecipeRunRequest request, bool incremental)
+        private static string ResolveOutputPath(RecipeOutput output, RecipeRunRequest request, string planFingerprint, bool incremental)
         {
             string path;
             if (request.OutputPaths.TryGetValue(output.Id, out string? configured))
@@ -399,7 +415,40 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new RecipeInputException("No output path or output directory is provided for '" + output.Id + "'.");
             }
 
-            return incremental ? path + ".incremental" : path;
+            if (!incremental)
+            {
+                return path;
+            }
+
+            string incrementalPath = path + ".incremental";
+            if (!File.Exists(incrementalPath))
+            {
+                return incrementalPath;
+            }
+
+            string stamp = planFingerprint.Substring(0, Math.Min(16, planFingerprint.Length));
+            string candidate = path + ".incremental." + stamp + "." + output.Kind;
+            int suffix = 1;
+            while (File.Exists(candidate))
+            {
+                candidate = path + ".incremental." + stamp + "-" + suffix + "." + output.Kind;
+                suffix++;
+            }
+
+            return candidate;
+        }
+
+        private static Dictionary<string, string> ResolveOutputPaths(
+            RecipeSpec spec,
+            RecipeRunRequest request,
+            string planFingerprint,
+            bool incremental)
+        {
+            Dictionary<string, string> paths = spec.Outputs.ToDictionary(
+                output => output.Id,
+                output => ResolveOutputPath(output, request, planFingerprint, incremental),
+                StringComparer.Ordinal);
+            return paths;
         }
 
         private static async Task<RecipeExecutionResult> RunRecipeAsync(
@@ -408,6 +457,7 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeParameters parameters,
             string? sinceUtc,
             bool incremental,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> processedKeys,
             CancellationToken cancellationToken)
         {
             RecipeExecutionContext context = new RecipeExecutionContext(
@@ -416,7 +466,8 @@ namespace AnointedAutomation.ETL.Recipes
                 parameters,
                 sinceUtc,
                 incremental,
-                cancellationToken);
+                cancellationToken,
+                processedKeys);
             return await definition.Recipe.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
         }
 
@@ -454,9 +505,9 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
-        private static void VerifyOrThrow(RecipeSpec spec, RecipeResult result, RecipeRunRequest request, bool incremental)
+        private static void VerifyOrThrow(RecipeSpec spec, RecipeResult result, Dictionary<string, string> outputPaths)
         {
-            List<string> issues = VerifyWrittenOutputs(spec, result, request, incremental);
+            List<string> issues = VerifyWrittenOutputs(spec, result, outputPaths);
             if (issues.Count > 0)
             {
                 throw new RecipeManifestException("The written outputs do not match the manifest: " + string.Join("; ", issues));
@@ -466,14 +517,13 @@ namespace AnointedAutomation.ETL.Recipes
         private static List<string> VerifyWrittenOutputs(
             RecipeSpec spec,
             RecipeResult result,
-            RecipeRunRequest request,
-            bool incremental)
+            Dictionary<string, string> outputPaths)
         {
             List<string> issues = new List<string>();
             RecipeManifest manifest = result.CreateManifest();
             foreach (RecipeOutput output in spec.Outputs)
             {
-                string path = ResolveOutputPath(output, request, incremental);
+                string path = outputPaths[output.Id];
                 if (!File.Exists(path))
                 {
                     issues.Add(RecipeSupport.OutputLabel + output.Id + "' was not written.");
@@ -501,16 +551,15 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static async Task WriteOutputsAsync(
             RecipeSpec spec,
-            RecipeRunRequest request,
             Dictionary<string, string> inputPaths,
             RecipeResult result,
-            bool incremental,
+            Dictionary<string, string> outputPaths,
             CancellationToken cancellationToken)
         {
-            EnsureOutputsDoNotOverlapInputs(spec, request, inputPaths, incremental);
+            EnsureOutputsDoNotOverlapInputs(inputPaths, outputPaths);
             foreach (RecipeOutput output in spec.Outputs)
             {
-                string path = ResolveOutputPath(output, request, incremental);
+                string path = outputPaths[output.Id];
                 EnsureWritableParent(path);
                 Table table = Table.FromRows(output.Columns, result.Outputs[output.Id]);
                 string text = string.Equals(output.Kind, "csv", StringComparison.Ordinal) ? table.ToCsv() : table.ToJson();
