@@ -861,7 +861,7 @@
     {
       "id": "AnointedAutomation.Ownership",
       "version": "1.0.0",
-      "targetFramework": "net10.0",
+      "targetFramework": "netstandard2.0",
       "description": "Explicit ownership contracts for .NET: ownership attributes, the allocation-free OwnershipCell state machine (freestanding compatible) and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release. Checked contracts for the documented patterns, not proven memory safety.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership",
@@ -916,7 +916,7 @@
       "id": "AnointedAutomation.Ownership.Analyzers",
       "version": "1.0.0",
       "targetFramework": "netstandard2.0",
-      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move) and AA1002 (two write leases) and AA1003 (double release) and AA1010 (write through read lease) and AA1014 (release during lease).",
+      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move) and AA1002 (two write leases) and AA1003 (read and write overlap) and AA1010 (write through read lease) and AA1014 (release during lease).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
       "dependencies": {
@@ -936,10 +936,10 @@
         "OwnershipSymbols",
         "OwnershipDiagnosticIds",
         "UseAfterMoveRule",
-        "TwoWriteLeasesRule",
-        "DoubleReleaseRule",
+        "ExclusiveWriteRule",
+        "ReadWriteOverlapRule",
         "WriteThroughReadLeaseRule",
-        "ReleaseDuringLeaseRule"
+        "ReleaseDuringLeaseRule",
       ],
       "notes": "Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies."
     },
