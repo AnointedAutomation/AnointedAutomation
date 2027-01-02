@@ -1,5 +1,3 @@
-#pragma warning disable CA1506
-#pragma warning disable CA1502
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
@@ -898,7 +896,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (operation is ILocalReferenceOperation localReference)
             {
                 int localResource = state.GetBinding(localReference.Local);
-                RecordNestedCaptureIfNeeded(operation, localReference.Local, state, analysisContext);
+                RecordNestedCaptureIfNeeded(operation, localReference.Local, state, analysisContext, recordEscapes);
                 if (collectUses)
                 {
                     RecordUseIfMoved(operation, localResource, state, analysisContext);
@@ -908,7 +906,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (operation is IParameterReferenceOperation parameterReference)
             {
                 int parameterResource = state.GetBinding(parameterReference.Parameter);
-                RecordNestedCaptureIfNeeded(operation, parameterReference.Parameter, state, analysisContext);
+                RecordNestedCaptureIfNeeded(operation, parameterReference.Parameter, state, analysisContext, recordEscapes);
                 if (collectUses)
                 {
                     RecordUseIfMoved(operation, parameterResource, state, analysisContext);
@@ -1351,6 +1349,10 @@ namespace AnointedAutomation.Ownership.Analyzers
                 recordEscapes,
                 collectUses,
                 cfg);
+            if (OwnershipSymbols.IsLeaseType(method.ReturnType))
+            {
+                return CreateResource(invocation, state, analysisContext, Provenance.Lease, owned: false);
+            }
             return -1;
         }
 
@@ -1733,23 +1735,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return -1;
             }
 
-            if (analysisContext.IsNested
-                && analysisContext.OuterSymbols != null
-                && analysisContext.OuterSymbols.Contains(symbol)
-                && !analysisContext.NestedIsStatic)
-            {
-                ResourceFacts? facts = state.GetFacts(resourceId);
-                if (facts != null && (facts.Provenance == Provenance.Lease || facts.Provenance == Provenance.Owner))
-                {
-                    analysisContext.AddEscape(new EscapeSite(
-                        EscapeSiteKind.Capture,
-                        operation.Syntax.GetLocation(),
-                        ToEscapeValueKind(facts.Provenance))
-                    { Operation = operation });
-                }
-            }
-
-                        if (collectUses)
+            if (collectUses)
             {
                 RecordUseIfMoved(operation, resourceId, state, analysisContext);
             }
@@ -1922,6 +1908,11 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return;
             }
 
+            if (analysisContext.IsNested && kind == EscapeSiteKind.Return)
+            {
+                return;
+            }
+
             EscapeValueKind escapeValueKind = ToEscapeValueKind(facts.Provenance);
             if (!analysisContext.TryRecordEscape((value, kind, escapeValueKind)))
             {
@@ -1938,9 +1929,11 @@ namespace AnointedAutomation.Ownership.Analyzers
             IOperation operation,
             ISymbol symbol,
             StateBuilder state,
-            AnalysisContext analysisContext)
+            AnalysisContext analysisContext,
+            bool recordEscapes)
         {
-            if (!analysisContext.IsNested
+            if (!recordEscapes
+                || !analysisContext.IsNested
                 || analysisContext.OuterSymbols == null
                 || !analysisContext.OuterSymbols.Contains(symbol)
                 || analysisContext.NestedIsStatic)
@@ -1955,14 +1948,22 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             ResourceFacts? facts = state.GetFacts(resourceId);
-            if (facts != null && (facts.Provenance == Provenance.Lease || facts.Provenance == Provenance.Owner))
+            if (facts == null || facts.Provenance == Provenance.None || facts.IsCopy)
             {
-                analysisContext.AddEscape(new EscapeSite(
-                    EscapeSiteKind.Capture,
-                    operation.Syntax.GetLocation(),
-                    ToEscapeValueKind(facts.Provenance))
-                { Operation = operation });
+                return;
             }
+
+            EscapeValueKind escapeValueKind = ToEscapeValueKind(facts.Provenance);
+            if (!analysisContext.TryRecordEscape((operation, EscapeSiteKind.Capture, escapeValueKind)))
+            {
+                return;
+            }
+
+            analysisContext.AddEscape(new EscapeSite(
+                EscapeSiteKind.Capture,
+                operation.Syntax.GetLocation(),
+                escapeValueKind)
+            { Operation = operation });
         }
 
         private static void RecordStoreEscape(
