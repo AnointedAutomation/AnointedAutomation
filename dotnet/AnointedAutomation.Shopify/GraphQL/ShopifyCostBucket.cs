@@ -19,7 +19,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>Cap on remembered per-query costs.</summary>
         public const int MaxRememberedQueries = 1024;
 
-        private readonly object _gate = new object();
+        private readonly System.Threading.Lock _gate = new System.Threading.Lock();
         private readonly ConcurrentDictionary<string, double> _requestedCost = new ConcurrentDictionary<string, double>(StringComparer.Ordinal);
         private double _available;
         private bool _known;
@@ -228,26 +228,6 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 throw new ArgumentOutOfRangeException(nameof(priority), priority, "A bucket priority is Interactive or Background.");
             }
-        }
-    }
-
-    /// <summary>One <see cref="ShopifyCostBucket"/> per shop domain (case-insensitive).</summary>
-    public sealed class ShopifyCostBucketRegistry
-    {
-        private readonly ConcurrentDictionary<string, ShopifyCostBucket> _buckets =
-            new ConcurrentDictionary<string, ShopifyCostBucket>(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>How many shops have a bucket.</summary>
-        public int Count => _buckets.Count;
-
-        /// <summary>The bucket of one shop, created on first use.</summary>
-        public ShopifyCostBucket For(string shopDomain)
-        {
-            if (string.IsNullOrWhiteSpace(shopDomain))
-            {
-                throw new ArgumentException("A shop domain is required.", nameof(shopDomain));
-            }
-            return _buckets.GetOrAdd(shopDomain.Trim(), _ => new ShopifyCostBucket());
         }
     }
 }

@@ -9,9 +9,9 @@ namespace AnointedAutomation.SEO.Cli
     /// <summary>The entry point of the <c>anointed-seo</c> dotnet tool.</summary>
     internal static class Program
     {
-        private static async Task<int> Main(string[] args)
+        private static Task<int> Main(string[] args)
         {
-            return await SeoCli.RunAsync(args, Console.Out, Console.Error).ConfigureAwait(false);
+            return SeoCli.RunAsync(args, Console.Out, Console.Error);
         }
     }
 }

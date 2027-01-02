@@ -132,32 +132,4 @@ namespace AnointedAutomation.Voice.Tests
         }
     }
 
-    /// <summary>One received chat frame.</summary>
-    internal sealed class ChatFrame
-    {
-        internal ChatFrame(ChatFrameType type, byte[] payload)
-        {
-            Type = type;
-            Payload = payload;
-        }
-
-        internal byte[] Payload { get; }
-
-        internal ChatFrameType Type { get; }
-    }
-
-    /// <summary>The relay closed the connection with a reason during the handshake.</summary>
-    public sealed class ChatRejectedException : Exception
-    {
-        /// <summary>Creates the exception with the close reason.</summary>
-        /// <param name="reason">The close reason the relay sent.</param>
-        public ChatRejectedException(VoiceCloseReason reason)
-            : base("The chat relay rejected the connection: " + reason.ToString() + ".")
-        {
-            Reason = reason;
-        }
-
-        /// <summary>The close reason the relay sent.</summary>
-        public VoiceCloseReason Reason { get; }
-    }
 }

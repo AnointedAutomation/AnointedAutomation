@@ -30,7 +30,8 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         public async Task Client_IndeterminateStoppedByBudget_LogsCriticalToTheSinkAndToLogMessage()
         {
             ShopifyGraphQlRequest keyed = new ShopifyGraphQlRequest(Bodies.KeyedMutation,
-                new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" }) { MaxPreSendWait = TimeSpan.FromSeconds(1) };
+                new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" })
+            { MaxPreSendWait = TimeSpan.FromSeconds(1) };
 
             Harness delegated = new Harness();
             RecordingLogSink sink = new RecordingLogSink();
@@ -84,7 +85,8 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Harness mutation = new Harness();
             mutation.Handler.Json(HttpStatusCode.InternalServerError, Bodies.Drained);
             ShopifyGraphQlRequest keyed = new ShopifyGraphQlRequest(Bodies.KeyedMutation,
-                new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" }) { MaxPreSendWait = TimeSpan.FromSeconds(1) };
+                new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" })
+            { MaxPreSendWait = TimeSpan.FromSeconds(1) };
             // Round 1 is sent (bucket unknown) and meets a 500; round 2 would need 2 s of bucket, over the 1 s budget.
             ShopifyGraphQlFinalResult m = await mutation.Client().SendFinalAsync(keyed, CancellationToken.None);
             Assert.Equal(ShopifyCallOutcome.Indeterminate, m.Outcome);
@@ -331,7 +333,11 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
         private static ShopifyQueryCost Status(double available, double requested = 100) => new ShopifyQueryCost
         {
-            RequestedQueryCost = requested, HasThrottleStatus = true, CurrentlyAvailable = available, MaximumAvailable = 1000, RestoreRate = 50,
+            RequestedQueryCost = requested,
+            HasThrottleStatus = true,
+            CurrentlyAvailable = available,
+            MaximumAvailable = 1000,
+            RestoreRate = 50,
         };
     }
 }

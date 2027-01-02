@@ -24,7 +24,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <summary>The convention-registry name used by the Anointed API and its tools.</summary>
         public const string ConventionName = "hybrid-anointed";
 
-        private static readonly object Gate = new object();
+        private static readonly System.Threading.Lock Gate = new System.Threading.Lock();
         private static readonly HashSet<string> RegisteredPrefixes = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>The type filter <see cref="Register"/> uses: namespace starts with the prefix and simple name not denied.</summary>

@@ -201,28 +201,28 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             // Arrange
             var httpContext = new DefaultHttpContext();
             string expectedIP = "198.51.100.2";
-            
+
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
-            
+
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
+
             // Create a mockable controller context
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var actionExecutingContext = new ActionExecutingContext(
                 actionContext,
                 new List<IFilterMetadata>(),
                 new Dictionary<string, object?>(),
                 controllerMock.Object
             );
-            
+
             // Act
             string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
-            
+
             // Assert
             Assert.Equal(expectedIP, resultIP);
         }
@@ -243,26 +243,26 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.201");
             httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
-            
+
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
+
             // Create a mockable controller context
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var actionExecutingContext = new ActionExecutingContext(
                 actionContext,
                 new List<IFilterMetadata>(),
                 new Dictionary<string, object?>(),
                 controllerMock.Object
             );
-            
+
             // Act
             string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
-            
+
             // Assert
             Assert.Equal(expectedIP, resultIP);
         }
@@ -326,10 +326,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             // Arrange
             var httpContext = new DefaultHttpContext();
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse("::1");
-            
+
             // Act
             string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
-            
+
             // Assert
             Assert.Equal("198.51.100.255", resultIP);
         }
@@ -381,12 +381,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             // Arrange
             var httpContext = new DefaultHttpContext();
             string expectedIP = "198.51.100.1";
-            
+
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
-            
+
             // Act
             string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
-            
+
             // Assert
             Assert.Equal(expectedIP, resultIP);
         }
@@ -427,10 +427,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
             httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
-            
+
             // Act
             string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
-            
+
             // Assert
             Assert.Equal(expectedIP, resultIP);
         }

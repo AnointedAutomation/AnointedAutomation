@@ -20,7 +20,7 @@ namespace AnointedAutomation.ETL
         }
 
         private readonly Dictionary<string, StoredCheckpoint> checkpoints = new Dictionary<string, StoredCheckpoint>(StringComparer.Ordinal);
-        private readonly object gate = new object();
+        private readonly System.Threading.Lock gate = new System.Threading.Lock();
 
         /// <summary>Loads checkpoint.</summary>
         public Task<MigrationCheckpoint?> LoadAsync(string planHash, string sourceFingerprint, CancellationToken cancellationToken)

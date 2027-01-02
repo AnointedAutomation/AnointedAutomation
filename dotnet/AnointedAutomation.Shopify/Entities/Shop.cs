@@ -9,7 +9,7 @@ using System;
 namespace AnointedAutomation.Shopify;
 
 /// <summary>Represents a Shopify shop.</summary>
-public class Shop: ShopifyObject
+public class Shop : ShopifyObject
 {
     /// <summary>
     /// The shop's street address.

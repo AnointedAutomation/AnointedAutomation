@@ -203,7 +203,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             HttpResponseMessage response = await _client.GetAsync("/test/sign-in");
             return Cookies(response);
         }
-        private static async Task SignInRequestAsync(HttpContext context)
+        private static Task SignInRequestAsync(HttpContext context)
         {
             ClaimsIdentity identity = new ClaimsIdentity(new[]
             {
@@ -213,7 +213,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             }, CookieAuthenticationDefaults.AuthenticationScheme);
             AuthenticationProperties properties = new AuthenticationProperties();
             properties.StoreTokens(new[] { new AuthenticationToken { Name = "id_token", Value = "SECRET-TOKEN" } });
-            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
+            return context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
         }
 
         private async Task<JsonElement> UserAsync(string? cookie)

@@ -5,45 +5,6 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Deliverability.Dmarc
 {
-    /// <summary>
-    /// The policy a DMARC record asks receivers to apply to mail that fails both SPF and DKIM alignment.
-    /// <see cref="None"/> is the undetermined value (the enum convention for value 0) and is reported only when DNS
-    /// gave no usable answer; <see cref="Missing"/> means the domain publishes no usable record, and
-    /// <see cref="NoneMonitor"/> is the published <c>p=none</c>, which monitors without blocking.
-    /// </summary>
-    public enum DmarcPolicy
-    {
-        /// <summary>Not determined: DNS timed out or failed, so the check knows no policy.</summary>
-        None = 0,
-
-        /// <summary>The domain publishes no usable DMARC record.</summary>
-        Missing = 1,
-
-        /// <summary><c>p=none</c>: receivers report but take no action.</summary>
-        NoneMonitor = 2,
-
-        /// <summary><c>p=quarantine</c>: receivers may treat a failed message as spam.</summary>
-        Quarantine = 3,
-
-        /// <summary><c>p=reject</c>: receivers reject a failed message outright.</summary>
-        Reject = 4
-    }
-
-    /// <summary>
-    /// Where the DMARC record that decided the policy was read. <see cref="None"/> is the undetermined value (the enum
-    /// convention for value 0) and is reported when no record was used.
-    /// </summary>
-    public enum DmarcRecordSource
-    {
-        /// <summary>No record was used.</summary>
-        None = 0,
-
-        /// <summary>The record sits at <c>_dmarc.&lt;domain&gt;</c>.</summary>
-        Domain = 1,
-
-        /// <summary>The record sits at <c>_dmarc.&lt;organizationalDomain&gt;</c> and covers the subdomain.</summary>
-        Organizational = 2
-    }
 
     /// <summary>
     /// What <see cref="DmarcChecker"/> found: the record it used, where it came from, the effective policy the

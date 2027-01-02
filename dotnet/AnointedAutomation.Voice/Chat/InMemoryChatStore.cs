@@ -19,7 +19,7 @@ namespace AnointedAutomation.Voice.Chat
         private readonly ConcurrentDictionary<string, DeviceRecord> _devices = new ConcurrentDictionary<string, DeviceRecord>(StringComparer.Ordinal);
         private readonly ChatRelayOptions _options;
         private readonly ConcurrentDictionary<string, DeviceQueue> _queues = new ConcurrentDictionary<string, DeviceQueue>(StringComparer.Ordinal);
-        private readonly object _reportGate = new object();
+        private readonly System.Threading.Lock _reportGate = new System.Threading.Lock();
         private readonly Dictionary<string, ChatReport> _reports = new Dictionary<string, ChatReport>(StringComparer.Ordinal);
         private readonly TimeProvider _time;
         private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _userDevices = new ConcurrentDictionary<string, ConcurrentDictionary<string, byte>>(StringComparer.Ordinal);
@@ -327,7 +327,7 @@ namespace AnointedAutomation.Voice.Chat
 
         private sealed class DeviceQueue
         {
-            internal object Gate { get; } = new object();
+            internal System.Threading.Lock Gate { get; } = new System.Threading.Lock();
 
             internal List<ChatQueuedMessage> Messages { get; } = new List<ChatQueuedMessage>();
         }
@@ -339,7 +339,7 @@ namespace AnointedAutomation.Voice.Chat
                 UserId = userId;
                 DeviceId = deviceId;
                 IdentityKey = bundle.IdentityKey.ToArray();
-                Gate = new object();
+                Gate = new System.Threading.Lock();
                 ReplaceBundle(bundle);
             }
 
@@ -347,7 +347,7 @@ namespace AnointedAutomation.Voice.Chat
 
             internal string DeviceId { get; }
 
-            internal object Gate { get; }
+            internal System.Threading.Lock Gate { get; }
 
             internal byte[] IdentityKey { get; }
 

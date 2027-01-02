@@ -10,7 +10,7 @@ using Newtonsoft.Json;
 namespace AnointedAutomation.Shopify;
 
 /// <summary>Represents a Shopify product listing variant.</summary>
-public class ProductListingVariant: ShopifyObject
+public class ProductListingVariant : ShopifyObject
 {
 
     /// <summary>

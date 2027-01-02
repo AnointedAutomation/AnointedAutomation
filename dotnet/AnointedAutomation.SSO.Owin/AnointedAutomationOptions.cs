@@ -166,5 +166,5 @@ namespace AnointedAutomation.SSO.Owin
                 throw new InvalidOperationException("AnointedAutomationOptions.AuthenticationType is required.");
             }
         }
-    }
+        }
 }

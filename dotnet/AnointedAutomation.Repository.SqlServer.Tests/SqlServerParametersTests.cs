@@ -191,10 +191,4 @@ namespace AnointedAutomation.Repository.SqlServer.Tests
             Assert.Equal(-1, large.Parameters["@p0"].Size);
         }
     }
-
-    internal enum ParameterKind
-    {
-        First = 1,
-        Second = 2,
-    }
 }

@@ -118,44 +118,4 @@ namespace AnointedAutomation.SEO.Audit
         [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<PageScore> WorstPages { get; }
     }
-
-    /// <summary>One page finding code and how often it appeared.</summary>
-    public sealed class PageFindingCount
-    {
-        /// <summary>Creates a count.</summary>
-        /// <param name="code">The finding code.</param>
-        /// <param name="count">How many page findings carry it.</param>
-        public PageFindingCount(string code, int count)
-        {
-            Code = code;
-            Count = count;
-        }
-
-        /// <summary>The finding code.</summary>
-        public string Code { get; }
-
-        /// <summary>How many page findings carry it.</summary>
-        public int Count { get; }
-    }
-
-    /// <summary>One page and its score.</summary>
-    public sealed class PageScore
-    {
-        /// <summary>Creates a page score.</summary>
-        /// <param name="url">The page URL.</param>
-        /// <param name="score">The page score.</param>
-        public PageScore(string url, int score)
-        {
-            Url = url;
-            Score = score;
-        }
-
-        /// <summary>The page score.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int Score { get; }
-
-        /// <summary>The page URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Url { get; }
-    }
 }

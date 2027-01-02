@@ -9,24 +9,6 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.ETL
 {
-    /// <summary>The result of reading an export file: the neutral records and the dropped sensitive columns.</summary>
-    public sealed class ExportSourceReadResult
-    {
-        /// <summary>Creates the result.</summary>
-        /// <param name="records">The parsed neutral records, in file order.</param>
-        /// <param name="droppedColumns">The sensitive columns that were present in the file and dropped at parse time.</param>
-        public ExportSourceReadResult(IReadOnlyList<ExportRecord> records, IReadOnlyList<string> droppedColumns)
-        {
-            Records = records;
-            DroppedColumns = droppedColumns;
-        }
-
-        /// <summary>Gets the parsed neutral records, in file order.</summary>
-        public IReadOnlyList<ExportRecord> Records { get; }
-
-        /// <summary>Gets the sensitive columns that were present in the file and dropped at parse time.</summary>
-        public IReadOnlyList<string> DroppedColumns { get; }
-    }
 
     /// <summary>
     /// A file-based, read-only export source reader: it validates the file header against a versioned column map,

@@ -11,32 +11,6 @@ using System.Threading;
 namespace AnointedAutomation.Logging
 {
     /// <summary>
-    /// One summary produced by <see cref="LogStoreThrottle"/> for a key that suppressed entries.
-    /// </summary>
-    public sealed class LogStoreThrottleSummary
-    {
-        internal LogStoreThrottleSummary(string category, MessageType level, int suppressed, string text)
-        {
-            Category = category;
-            Level = level;
-            Suppressed = suppressed;
-            Text = text;
-        }
-
-        /// <summary>The category of the suppressed entries.</summary>
-        public string Category { get; }
-
-        /// <summary>The level of the suppressed entries (persist the summary itself as a Warning).</summary>
-        public MessageType Level { get; }
-
-        /// <summary>How many entries were suppressed.</summary>
-        public int Suppressed { get; }
-
-        /// <summary>Human-readable summary with the template and a few sample texts.</summary>
-        public string Text { get; }
-    }
-
-    /// <summary>
     /// Shared log throttle so every path into a log store behaves the same. Per window: at most
     /// <see cref="MaxIdenticalPerWindow"/> rows with the same rendered text (category + level), and per (category, level,
     /// template) at most <see cref="MaxErrorsPerTemplatePerWindow"/> Errors or <see cref="MaxWarningsPerTemplatePerWindow"/>
@@ -65,7 +39,11 @@ namespace AnointedAutomation.Logging
         public static readonly TimeSpan DefaultWindow = TimeSpan.FromMinutes(10);
         private readonly TimeSpan _window;
         private readonly ConcurrentQueue<LogStoreThrottleSummary> _ready = new ConcurrentQueue<LogStoreThrottleSummary>();
+#if NET9_0_OR_GREATER
+        private readonly Lock _resetSync = new();
+#else
         private readonly object _resetSync = new object();
+#endif
 
         private readonly ConcurrentDictionary<string, State> _states = new ConcurrentDictionary<string, State>(StringComparer.Ordinal);
         private readonly Func<DateTime> _utcNow;
@@ -156,7 +134,7 @@ namespace AnointedAutomation.Logging
             while (true)
             {
                 State state = _states.GetOrAdd(key, _ => new State(now, category, shape, level));
-                lock (state)
+                lock (state.Gate)
                 {
                     if (state.Retired)
                     {
@@ -234,7 +212,7 @@ namespace AnointedAutomation.Logging
                 foreach (KeyValuePair<string, State> pair in _states)
                 {
                     State state = pair.Value;
-                    lock (state)
+                    lock (state.Gate)
                     {
                         if (state.Retired)
                         {
@@ -265,6 +243,11 @@ namespace AnointedAutomation.Logging
 
         private sealed class State
         {
+#if NET9_0_OR_GREATER
+            internal readonly Lock Gate = new();
+#else
+            internal readonly object Gate = new object();
+#endif
             internal readonly List<string> Samples = new List<string>();
             internal int Count;
             internal bool Retired;

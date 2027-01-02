@@ -53,45 +53,4 @@ namespace AnointedAutomation.Cryptography.Tests
             "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
             "dc2a4459e7369633a52b1bf277839a00201009a3efbf3ecb69bea2186c26b58909351fc9ac90b3ecfdfbc7c66431e0303dca179c138ac17ad9bef1177331a704");
     }
-
-    /// <summary>
-    /// One RFC 8032 vector: the seed, public key, message and signature, all in hexadecimal.
-    /// </summary>
-    internal sealed class RfcVector
-    {
-        /// <summary>
-        /// Creates a vector from hexadecimal text.
-        /// </summary>
-        /// <param name="secret">The seed in hexadecimal.</param>
-        /// <param name="publicKey">The public key in hexadecimal.</param>
-        /// <param name="message">The message in hexadecimal.</param>
-        /// <param name="signature">The signature in hexadecimal.</param>
-        internal RfcVector(string secret, string publicKey, string message, string signature)
-        {
-            Secret = secret;
-            PublicKey = publicKey;
-            Message = message;
-            Signature = signature;
-        }
-
-        /// <summary>
-        /// Gets the message in hexadecimal.
-        /// </summary>
-        internal string Message { get; }
-
-        /// <summary>
-        /// Gets the public key in hexadecimal.
-        /// </summary>
-        internal string PublicKey { get; }
-
-        /// <summary>
-        /// Gets the seed in hexadecimal.
-        /// </summary>
-        internal string Secret { get; }
-
-        /// <summary>
-        /// Gets the signature in hexadecimal.
-        /// </summary>
-        internal string Signature { get; }
-    }
 }

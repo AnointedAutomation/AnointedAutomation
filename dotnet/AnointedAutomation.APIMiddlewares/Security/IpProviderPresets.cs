@@ -6,47 +6,6 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.APIMiddleware.Security
 {
-    /// <summary>The format of a provider's published range list.</summary>
-    public enum IpProviderFormat
-    {
-        /// <summary>One CIDR per line (Cloudflare ips-v4 and ips-v6).</summary>
-        LineSeparated = 0,
-
-        /// <summary>Fastly public-ip-list JSON: addresses and ipv6_addresses arrays.</summary>
-        FastlyJson = 1,
-
-        /// <summary>AWS ip-ranges.json filtered to service CLOUDFRONT.</summary>
-        AwsCloudFrontJson = 2
-    }
-
-    /// <summary>Where a provider publishes its ranges.</summary>
-    public sealed class IpProviderSource
-    {
-        /// <summary>Initializes a new instance of the <see cref="IpProviderSource"/> class.</summary>
-        /// <param name="name">The preset name.</param>
-        /// <param name="urls">The official URLs.</param>
-        /// <param name="format">The published format.</param>
-        public IpProviderSource(string name, IReadOnlyList<string> urls, IpProviderFormat format)
-        {
-            ArgumentNullException.ThrowIfNull(name);
-            ArgumentNullException.ThrowIfNull(urls);
-            Name = name;
-            Urls = urls;
-            Format = format;
-        }
-
-        /// <summary>Gets the published format.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IpProviderFormat Format { get; }
-
-        /// <summary>Gets the preset name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name { get; }
-
-        /// <summary>Gets the official URLs the ranges are published at.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyList<string> Urls { get; }
-    }
 
     /// <summary>
     /// Built-in provider presets: the official published ranges shipped with the package (source URL and fetch

@@ -6,59 +6,6 @@ using System.Linq;
 
 namespace AnointedAutomation.SEO.Redirects
 {
-    /// <summary>What to do with a trailing slash on a path.</summary>
-    public enum TrailingSlashMode
-    {
-        /// <summary>Leave the path as it is.</summary>
-        None = 0,
-
-        /// <summary>Keep the slash that is there, add nothing.</summary>
-        Keep = 1,
-
-        /// <summary>Append a slash when the path has none.</summary>
-        Add = 2,
-
-        /// <summary>Remove a trailing slash (except on the root path).</summary>
-        Remove = 3
-    }
-
-    /// <summary>
-    /// Rules for the one canonical spelling of a URL: host case, path case, trailing slash, tracking parameters and
-    /// query ordering. Every default is safe for search: lowercase host, no tracking parameters, fragment removed.
-    /// </summary>
-    public sealed class CanonicalOptions
-    {
-        /// <summary>
-        /// Parameters to keep even when <see cref="removeTrackingParameters"/> is true, for example <c>utm_source</c>
-        /// when it is meaningful on a landing page.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public ISet<string>? keepQueryParameters { get; set; }
-
-        /// <summary>Lowercase the host. Default true; hosts are case-insensitive.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool lowercaseHost { get; set; } = true;
-
-        /// <summary>Lowercase the path. Default false; paths can be case-sensitive on the server.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public bool lowercasePath { get; set; }
-
-        /// <summary>Remove tracking parameters (see <see cref="CanonicalUrl.IsTrackingParameter"/>). Default true.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public bool removeTrackingParameters { get; set; } = true;
-
-        /// <summary>Sort the remaining query parameters by name, then value. Default true.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public bool sortQueryParameters { get; set; } = true;
-
-        /// <summary>Remove the fragment. Default true; fragments are never sent to the server.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool stripFragment { get; set; } = true;
-
-        /// <summary>What to do with a trailing slash. Default <see cref="TrailingSlashMode.Remove"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public TrailingSlashMode trailingSlash { get; set; } = TrailingSlashMode.Remove;
-    }
 
     /// <summary>
     /// Produces the canonical spelling of an absolute URL or a path. Used by the redirect table for matching, by the

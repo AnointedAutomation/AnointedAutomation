@@ -14,7 +14,7 @@ namespace AnointedAutomation.AiUseGuard.Audit
     public sealed class InMemoryAuditSink : IRedactionAuditSink
     {
         private readonly List<AuditEntry> _entries = new List<AuditEntry>();
-        private readonly object _gate = new object();
+        private readonly System.Threading.Lock _gate = new System.Threading.Lock();
 
         /// <summary>A copy of every entry written so far, in the order it arrived.</summary>
         public IReadOnlyList<AuditEntry> Entries

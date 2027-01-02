@@ -21,7 +21,7 @@ namespace AnointedAutomation.Voice.LoadClient
         private readonly Dictionary<string, long> _firstArrival = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _lastArrival = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly List<double> _latencies = new List<double>();
-        private readonly object _lock = new object();
+        private readonly Lock _lock = new Lock();
         private readonly Dictionary<string, long> _received = new Dictionary<string, long>(StringComparer.Ordinal);
         private long _gapsOver200Ms;
         private volatile bool _paused;

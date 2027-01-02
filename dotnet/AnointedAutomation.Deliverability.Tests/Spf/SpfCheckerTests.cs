@@ -30,11 +30,11 @@ namespace AnointedAutomation.Deliverability.Tests
 
         /// <summary>Proves a blank domain is refused before any DNS read, so a typo never becomes a lookup.</summary>
         [Fact]
-        public async Task BlankDomain_Throws()
+        public Task BlankDomain_Throws()
         {
             FakeDnsResolver resolver = new FakeDnsResolver();
 
-            await Assert.ThrowsAsync<ArgumentException>(() => SpfChecker.CheckAsync(" ", resolver));
+            return Assert.ThrowsAsync<ArgumentException>(() => SpfChecker.CheckAsync(" ", resolver));
         }
 
         /// <summary>Proves a TIMEOUT answer is a warning naming the name and the status, not an exception.</summary>

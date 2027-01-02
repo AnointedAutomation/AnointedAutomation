@@ -277,9 +277,9 @@ namespace AnointedAutomation.SEO.Tests
 
         /// <summary>A relative URL is rejected before any request is made.</summary>
         [Fact]
-        public async Task RelativeUrlIsRejected()
+        public Task RelativeUrlIsRejected()
         {
-            await Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckAsync("/pricing", Options(new StubHandler())));
+            return Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckAsync("/pricing", Options(new StubHandler())));
         }
 
         /// <summary>A name that resolves to a NAT64 or 6to4 address hiding a loopback IPv4 address is refused.</summary>

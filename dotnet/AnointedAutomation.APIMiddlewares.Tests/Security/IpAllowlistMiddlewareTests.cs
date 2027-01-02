@@ -160,11 +160,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
-        public async Task OffByDefault()
+        public Task OffByDefault()
         {
             Assert.False(new IpAllowlistOptions().Enabled);
             Assert.False(new IpAllowlistOptions().RefreshEnabled);
-            await Task.CompletedTask;
+            return Task.CompletedTask;
         }
 
         [Fact]

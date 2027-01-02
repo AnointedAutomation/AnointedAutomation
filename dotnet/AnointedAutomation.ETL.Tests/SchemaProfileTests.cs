@@ -183,7 +183,7 @@ namespace AnointedAutomation.ETL.Tests
 
         /// <summary>Proves sampling refuses a bound outside its declared range.</summary>
         [Fact]
-        public async Task Sample_RejectsInvalidBound()
+        public Task Sample_RejectsInvalidBound()
         {
             SchemaProfile profile = new SchemaProfile("src", "fake", new ProviderCapabilities(true, false, false, false, false), new[]
             {
@@ -197,7 +197,7 @@ namespace AnointedAutomation.ETL.Tests
                 })
             });
 
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SchemaSampler.SampleAsync(new FakeSource(new List<SourceRecord>()), profile, "docs", 0, CancellationToken.None));
+            return Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SchemaSampler.SampleAsync(new FakeSource(new List<SourceRecord>()), profile, "docs", 0, CancellationToken.None));
         }
 
         /// <summary>Proves sampling reads names under the profile's case rule: 'email' counts for a declared 'Email' only when the object is case-insensitive.</summary>

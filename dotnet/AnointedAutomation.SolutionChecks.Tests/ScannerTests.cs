@@ -98,12 +98,12 @@ public sealed class ScannerTests
             Directory.CreateDirectory(root);
             Directory.CreateDirectory(Path.Combine(root, "A"));
             Directory.CreateDirectory(Path.Combine(root, "B"));
-        WriteCsproj(Path.Combine(root, "A", "A.csproj"), "A.cs");
-        WriteCsproj(Path.Combine(root, "B", "B.csproj"), "B.g.cs");
-        File.WriteAllText(Path.Combine(root, "A", "A.cs"), "class A { " + shared + " }");
-        File.WriteAllText(Path.Combine(root, "B", "B.g.cs"), "class B { " + shared + " }");
-        File.WriteAllText(Path.Combine(root, "Test.sln"),
-@"Microsoft Visual Studio Solution File, Format Version 12.00
+            WriteCsproj(Path.Combine(root, "A", "A.csproj"), "A.cs");
+            WriteCsproj(Path.Combine(root, "B", "B.csproj"), "B.g.cs");
+            File.WriteAllText(Path.Combine(root, "A", "A.cs"), "class A { " + shared + " }");
+            File.WriteAllText(Path.Combine(root, "B", "B.g.cs"), "class B { " + shared + " }");
+            File.WriteAllText(Path.Combine(root, "Test.sln"),
+    @"Microsoft Visual Studio Solution File, Format Version 12.00
 
 Project(""{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}"") = ""A"", ""A\A.csproj"", ""{00000000-0000-0000-0000-000000000000}""
 EndProject
@@ -125,8 +125,8 @@ Global
     {00000000-0000-0000-0000-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
   EndGlobalSection
 EndGlobal");
-        int failures = RunAndCapture(Path.Combine(root, "Test.sln"), "Release", out _, out _);
-        Assert.Equal(0, failures);
+            int failures = RunAndCapture(Path.Combine(root, "Test.sln"), "Release", out _, out _);
+            Assert.Equal(0, failures);
         }
         finally
         {

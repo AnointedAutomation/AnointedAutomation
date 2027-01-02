@@ -131,7 +131,7 @@ namespace AnointedAutomation.Pagination.Tests
             List<Record> concatenated = new List<Record>();
             KeysetCursor<int, int>? cursor = null;
 
-            for (;;)
+            for (; ; )
             {
                 KeysetPage<Record, int, int> page = KeysetPager.Page(
                     orderedSource: source,

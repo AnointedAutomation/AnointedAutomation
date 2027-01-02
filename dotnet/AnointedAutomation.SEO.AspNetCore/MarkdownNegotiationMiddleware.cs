@@ -10,25 +10,6 @@ using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.SEO.AspNetCore
 {
-    /// <summary>Options for <see cref="MarkdownNegotiationMiddleware"/>.</summary>
-    public sealed class MarkdownNegotiationOptions
-    {
-        /// <summary>The documented default for <see cref="MaxBufferBytes"/>: 4 MB.</summary>
-        public const long DefaultMaxBufferBytes = 4L * 1024L * 1024L;
-
-        /// <summary>
-        /// When true (the default), a request for <c>/pricing.md</c> is rewritten to <c>/pricing</c> and answered with
-        /// that page's Markdown, so agents can ask for a Markdown URL as well as through the Accept header.
-        /// </summary>
-        public bool AllowMarkdownPath { get; set; } = true;
-
-        /// <summary>
-        /// The largest response body buffered for conversion. A body that grows past it is streamed through unchanged as
-        /// the original HTML, so one large page cannot hold unbounded memory. Must be positive; the middleware throws at
-        /// startup otherwise. Defaults to <see cref="DefaultMaxBufferBytes"/>.
-        /// </summary>
-        public long MaxBufferBytes { get; set; } = DefaultMaxBufferBytes;
-    }
 
     /// <summary>
     /// Serves a clean Markdown version of an HTML page when the request asks for it: <c>Accept: text/markdown</c>
@@ -210,13 +191,13 @@ namespace AnointedAutomation.SEO.AspNetCore
             }
         }
 
-        private static async Task PassThroughBufferedAsync(HttpContext context, Stream originalBody, CappedBufferStream buffer)
+        private static Task PassThroughBufferedAsync(HttpContext context, Stream originalBody, CappedBufferStream buffer)
         {
             if (!context.Response.HasStarted && IsNegotiable(context.Response.ContentType))
             {
                 AppendVaryAccept(context.Response);
             }
-            await buffer.CopyBufferedToAsync(originalBody, context.RequestAborted).ConfigureAwait(false);
+            return buffer.CopyBufferedToAsync(originalBody, context.RequestAborted);
         }
 
         private static async Task PassThroughWithoutNegotiationAsync(HttpContext context, RequestDelegate next)
@@ -228,7 +209,7 @@ namespace AnointedAutomation.SEO.AspNetCore
             }
         }
 
-        private static async Task WriteMarkdownAsync(HttpContext context, Stream originalBody, CappedBufferStream buffer)
+        private static Task WriteMarkdownAsync(HttpContext context, Stream originalBody, CappedBufferStream buffer)
         {
             string html = buffer.ReadBufferedText();
             byte[] markdown = Encoding.UTF8.GetBytes(HtmlMarkdownConverter.ToMarkdown(html));
@@ -237,8 +218,9 @@ namespace AnointedAutomation.SEO.AspNetCore
             AppendVaryAccept(context.Response);
             if (HttpMethods.IsGet(context.Request.Method))
             {
-                await originalBody.WriteAsync(markdown, 0, markdown.Length, context.RequestAborted).ConfigureAwait(false);
+                return originalBody.WriteAsync(markdown, 0, markdown.Length, context.RequestAborted);
             }
+            return Task.CompletedTask;
         }
 
         /// <summary>

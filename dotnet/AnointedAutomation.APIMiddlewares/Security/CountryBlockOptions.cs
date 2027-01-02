@@ -6,25 +6,6 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.APIMiddleware.Security
 {
-    /// <summary>Whether the country list is a block list or the only allowed countries.</summary>
-    public enum CountryBlockMode
-    {
-        /// <summary>Requests from a listed country are blocked.</summary>
-        Block = 1,
-
-        /// <summary>Only requests from a listed country are allowed.</summary>
-        AllowOnly = 2
-    }
-
-    /// <summary>What to do when the country of a request cannot be determined.</summary>
-    public enum UnknownCountryAction
-    {
-        /// <summary>Block the request.</summary>
-        Block = 1,
-
-        /// <summary>Let the request through.</summary>
-        Allow = 2
-    }
 
     /// <summary>
     /// Options for <see cref="CountryBlockMiddleware"/>. Off by default. When enabled, <see cref="Mode"/> and

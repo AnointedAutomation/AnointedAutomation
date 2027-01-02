@@ -7,7 +7,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+#if NETFRAMEWORK
+namespace AnointedAutomation.SSO.Owin
+#else
 namespace AnointedAutomation.SSO
+#endif
 {
     /// <summary>
     /// Settings for "Sign in with Anointed Automation". <see cref="ClientId"/>, <see cref="ClientSecret"/> and
@@ -115,4 +119,5 @@ namespace AnointedAutomation.SSO
             }
         }
     }
-}
+
+    }

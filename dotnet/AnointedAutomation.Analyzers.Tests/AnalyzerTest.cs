@@ -1,5 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -7,6 +10,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
+using Microsoft.CodeAnalysis.Text;
 
 namespace AnointedAutomation.Analyzers.Tests
 {
@@ -165,6 +169,60 @@ namespace AnointedAutomation.Analyzers.Tests
             }
 
             test.SolutionTransforms.Add(UseLatestLanguageVersion);
+
+            // Test snippets compile against an older reference-assembly set whose core library does not contain
+            // System.Threading.Tasks.Task or System.Threading.Lock. Append the runtime's net10
+            // System.Private.CoreLib (which contains object, Task and Lock) so the snippets used by the
+            // UseLockType and UnnecessaryAsync tests compile. It is appended after the default references so
+            // existing type binding is unchanged; Task and Lock resolve from the appended core lib.
+            test.SolutionTransforms.Add((solution, projectId) =>
+            {
+                string dir = "/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/10.0.16/ref/net10.0";
+                var refs = Directory.GetFiles(dir, "*.dll").Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToArray();
+                return solution.WithProjectMetadataReferences(projectId, refs);
+            });
+        }
+
+        internal static (int StartLine, int StartColumn, int EndLine, int EndColumn) SpanOf(string source, string text)
+        {
+            int index = source.IndexOf(text, StringComparison.Ordinal);
+            if (index < 0)
+            {
+                throw new ArgumentException("Text was not found in the source.", nameof(text));
+            }
+
+            int line = 0;
+            int column = 0;
+            for (int i = 0; i < index; i++)
+            {
+                if (source[i] == '\n')
+                {
+                    line++;
+                    column = 0;
+                }
+                else
+                {
+                    column++;
+                }
+            }
+
+            return (line, column, line, column + text.Length);
+        }
+
+        internal static async Task<bool> VerifyAnalyzerWithMessageAsync<TAnalyzer>(string id, string source, string text, string message)
+            where TAnalyzer : DiagnosticAnalyzer, new()
+        {
+            CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>
+            {
+                TestCode = source,
+            };
+
+            Configure(test, settings: null, assemblyName: null, globalSettings: null);
+            (int startLine, int startColumn, int endLine, int endColumn) = SpanOf(source, text);
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult(id, DiagnosticSeverity.Error).WithSpan(startLine, startColumn, endLine, endColumn).WithMessage(message));
+            await test.RunAsync();
+            return true;
         }
     }
 }

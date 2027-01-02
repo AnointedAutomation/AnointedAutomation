@@ -19,10 +19,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             // Arrange
             string unknownPath = "/api/unknown-" + Guid.NewGuid();
-            
+
             // Act
             bool result = EndpointAccessMiddleware.HasBeenHitRecently(unknownPath);
-            
+
             // Assert
             Assert.False(result, "Unknown path should not be marked as recently accessed");
         }
@@ -50,18 +50,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             // Arrange
             var nextCalled = false;
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 nextCalled = true;
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new EndpointAccessMiddleware(next);
             var context = new DefaultHttpContext();
-            
+
             // Act
             await middleware.Invoke(context);
-            
+
             // Assert
             Assert.True(nextCalled, "Next middleware should be called");
         }
@@ -100,21 +100,21 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             // Arrange
             RequestDelegate next = (context) => Task.CompletedTask;
             var middleware = new EndpointAccessMiddleware(next);
-            
+
             var path = "/api/test-" + Guid.NewGuid();
             var context = new DefaultHttpContext();
             context.Request.Path = path;
-            
+
             // Act - First request
             await middleware.Invoke(context);
             bool firstResult = EndpointAccessMiddleware.HasBeenHitRecently(path);
-            
+
             // Wait a tiny bit to ensure time difference
             await Task.Delay(10);
-            
+
             // Act - Second request
             await middleware.Invoke(context);
-            
+
             // Assert
             Assert.True(firstResult, "Path should be marked as recently accessed after first hit");
             Assert.True(EndpointAccessMiddleware.HasBeenHitRecently(path), "Path should be marked as recently accessed after second hit");
@@ -125,14 +125,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             // Arrange
             bool nextCalled = false;
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 nextCalled = true;
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new EndpointAccessMiddleware(next);
-            
+
             var context = new DefaultHttpContext();
             context.Request.Path = "/api/test";
 
@@ -164,7 +164,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
-        public async Task Invoke_WhenNextThrows_PropagatesException()
+        public Task Invoke_WhenNextThrows_PropagatesException()
         {
             // Arrange
             RequestDelegate next = (context) => throw new InvalidOperationException("Test exception");
@@ -174,7 +174,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             context.Request.Path = "/api/exception-test";
 
             // Act & Assert
-            await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.Invoke(context));
+            return Assert.ThrowsAsync<InvalidOperationException>(() => middleware.Invoke(context));
         }
 
         [Fact]

@@ -8,13 +8,6 @@ using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests
 {
-    /// <summary>
-    /// Runs the HTML parser tests alone so the timing test is not skewed by parallel work.
-    /// </summary>
-    [CollectionDefinition("HtmlParser", DisableParallelization = true)]
-    public sealed class HtmlParserCollection
-    {
-    }
 
     /// <summary>
     /// Covers #849: the dependency-free HTML parser. Every test proves one rule of the supported subset the package

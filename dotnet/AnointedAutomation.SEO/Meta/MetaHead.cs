@@ -7,66 +7,6 @@ using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.SEO.Meta
 {
-    /// <summary>
-    /// One <c>&lt;meta&gt;</c> tag: the identifying attribute it uses (<c>name</c> or <c>property</c>) and its content.
-    /// </summary>
-    public sealed class MetaTag
-    {
-        /// <summary>Creates a meta tag.</summary>
-        /// <param name="name">The <c>name</c> attribute, when present.</param>
-        /// <param name="property">The <c>property</c> attribute (Open Graph), when present.</param>
-        /// <param name="content">The <c>content</c> attribute. Null becomes an empty string.</param>
-        public MetaTag(string? name, string? property, string content)
-        {
-            Name = name;
-            Property = property;
-            Content = content == null ? string.Empty : content;
-        }
-
-        /// <summary>The <c>content</c> attribute.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string Content { get; }
-
-        /// <summary>The <c>name</c> attribute, when present.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string? Name { get; }
-
-        /// <summary>The <c>property</c> attribute (Open Graph), when present.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string? Property { get; }
-    }
-
-    /// <summary>
-    /// One <c>&lt;link rel="alternate" hreflang="..."/&gt;</c> alternate.
-    /// </summary>
-    public sealed class HreflangLink
-    {
-        /// <summary>Creates an alternate link.</summary>
-        /// <param name="hreflang">The <c>hreflang</c> value, for example <c>en-US</c> or <c>x-default</c>.</param>
-        /// <param name="href">The target URL.</param>
-        /// <exception cref="ArgumentException">Either value is null or empty.</exception>
-        public HreflangLink(string hreflang, string href)
-        {
-            if (string.IsNullOrWhiteSpace(hreflang))
-            {
-                throw new ArgumentException("An alternate needs an hreflang value.", nameof(hreflang));
-            }
-            if (string.IsNullOrWhiteSpace(href))
-            {
-                throw new ArgumentException("An alternate needs an href.", nameof(href));
-            }
-            Hreflang = hreflang;
-            Href = href;
-        }
-
-        /// <summary>The target URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Href { get; }
-
-        /// <summary>The <c>hreflang</c> value, for example <c>en-US</c> or <c>x-default</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Hreflang { get; }
-    }
 
     /// <summary>
     /// The parts of a document head that search engines and agents read: title, description, canonical, robots, language,

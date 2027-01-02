@@ -79,13 +79,13 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Returns true if any entity exists (optionally matching the predicate).
         /// </summary>
-        public async Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
+        public Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
         {
             if (predicate == null)
             {
-                return await Database.Set<T>().AnyAsync();
+                return Database.Set<T>().AnyAsync();
             }
-            return await Database.Set<T>().AnyAsync(predicate);
+            return Database.Set<T>().AnyAsync(predicate);
         }
 
         /// <summary>
@@ -120,13 +120,13 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Counts entities that match the predicate.
         /// </summary>
-        public async Task<int> CountAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
+        public Task<int> CountAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
         {
             if (predicate == null)
             {
-                return await Database.Set<T>().CountAsync();
+                return Database.Set<T>().CountAsync();
             }
-            return await Database.Set<T>().CountAsync(predicate);
+            return Database.Set<T>().CountAsync(predicate);
         }
 
         /// <summary>
@@ -202,33 +202,33 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Executes a raw, parameterized non-query SQL statement (INSERT/UPDATE/DELETE/DDL).
         /// </summary>
-        public async Task<int> ExecuteRawSqlAsync(string sql, params object[] parameters)
+        public Task<int> ExecuteRawSqlAsync(string sql, params object[] parameters)
         {
-            return await Database.Database.ExecuteSqlRawAsync(sql, parameters);
+            return Database.Database.ExecuteSqlRawAsync(sql, parameters);
         }
 
         /// <summary>
         /// Checks if any entity matches the specified predicate.
         /// </summary>
-        public async Task<bool> ExistsAsync<T>(Expression<Func<T, bool>> predicate) where T : class
+        public Task<bool> ExistsAsync<T>(Expression<Func<T, bool>> predicate) where T : class
         {
-            return await Database.Set<T>().AnyAsync(predicate);
+            return Database.Set<T>().AnyAsync(predicate);
         }
 
         /// <summary>
         /// Gets the first entity matching the predicate, or null if none matches.
         /// </summary>
-        public async Task<T?> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class
+        public Task<T?> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class
         {
-            return await Database.Set<T>().FirstOrDefaultAsync(predicate);
+            return Database.Set<T>().FirstOrDefaultAsync(predicate);
         }
 
         /// <summary>
         /// Gets all entities of the specified type.
         /// </summary>
-        public async Task<List<T>> GetAllAsync<T>() where T : class
+        public Task<List<T>> GetAllAsync<T>() where T : class
         {
-            return await Database.Set<T>().ToListAsync();
+            return Database.Set<T>().ToListAsync();
         }
 
         /// <summary>
@@ -242,9 +242,9 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets entities that match the specified predicate.
         /// </summary>
-        public async Task<List<T>> GetFilteredAsync<T>(Expression<Func<T, bool>> predicate) where T : class
+        public Task<List<T>> GetFilteredAsync<T>(Expression<Func<T, bool>> predicate) where T : class
         {
-            return await Database.Set<T>().Where(predicate).ToListAsync();
+            return Database.Set<T>().Where(predicate).ToListAsync();
         }
 
         /// <summary>
@@ -259,7 +259,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets entities (optionally filtered) ordered by a key.
         /// </summary>
-        public async Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null) where T : class
+        public Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null) where T : class
         {
             IQueryable<T> query = Database.Set<T>();
             if (predicate != null)
@@ -267,13 +267,13 @@ namespace AnointedAutomation.Repository.MySql
                 query = query.Where(predicate);
             }
             query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
-            return await query.ToListAsync();
+            return query.ToListAsync();
         }
 
         /// <summary>
         /// Gets a page of entities: filter (optional), order by a key, then skip/take.
         /// </summary>
-        public async Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class
+        public Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class
         {
             IQueryable<T> query = Database.Set<T>();
             if (predicate != null)
@@ -281,7 +281,7 @@ namespace AnointedAutomation.Repository.MySql
                 query = query.Where(predicate);
             }
             query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
-            return await query.Skip(skip).Take(take).ToListAsync();
+            return query.Skip(skip).Take(take).ToListAsync();
         }
 
         /// <summary>
@@ -349,14 +349,14 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Projects matching entities to a smaller shape, selecting only what you need.
         /// </summary>
-        public async Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector) where T : class
+        public Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector) where T : class
         {
             IQueryable<T> query = Database.Set<T>();
             if (predicate != null)
             {
                 query = query.Where(predicate);
             }
-            return await query.Select(selector).ToListAsync();
+            return query.Select(selector).ToListAsync();
         }
 
         /// <summary>
@@ -454,28 +454,6 @@ namespace AnointedAutomation.Repository.MySql
         private static void LogConnectorFailure(string connectionString, Exception ex)
         {
             AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
-        }
-    }
-
-    /// <summary>
-    /// Dynamic DbContext that can be used without predefined entity configurations.
-    /// For production use, inherit from this class and add your DbSet properties.
-    /// </summary>
-    public class DynamicDbContext : DbContext
-    {
-        /// <summary>
-        /// Constructor with options.
-        /// </summary>
-        public DynamicDbContext(DbContextOptions<DynamicDbContext> options) : base(options)
-        {
-        }
-
-        /// <summary>
-        /// Override to configure the model.
-        /// </summary>
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
         }
     }
 }

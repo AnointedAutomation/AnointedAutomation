@@ -13,45 +13,6 @@ using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Voice
 {
-    /// <summary>One frame read by <see cref="VoiceClient.ReceiveAsync"/>. Opus bytes live in the caller's buffer.</summary>
-    public struct VoiceReceivedFrame
-    {
-        /// <summary>Why the server closed (Closing only).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public VoiceCloseReason CloseReason { get; set; }
-
-        /// <summary>Encrypted media payload bytes (MediaOut only, 0 otherwise).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public int MediaLength { get; set; }
-
-        /// <summary>Offset of the encrypted media payload in the buffer (MediaOut only, 0 otherwise).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public int MediaOffset { get; set; }
-
-        /// <summary>False when the stream ended or the frame was malformed.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public bool Ok { get; set; }
-
-        /// <summary>Opus bytes (AudioOut only).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public int OpusLength { get; set; }
-
-        /// <summary>Offset of the Opus packet in the buffer (AudioOut only).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public int OpusOffset { get; set; }
-
-        /// <summary>Server-stamped sender (AudioOut only).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public string? SenderId { get; set; }
-
-        /// <summary>Sender's sequence number (AudioOut only).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public uint Sequence { get; set; }
-
-        /// <summary>AudioOut, Pong, Closing or HelloOk.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public VoiceFrameType Type { get; set; }
-    }
 
     /// <summary>
     /// Minimal voice protocol client (TLS, framing, send audio and media, receive frames). The launcher builds Opus, video
@@ -249,35 +210,35 @@ namespace AnointedAutomation.Voice
             switch (frame.Type)
             {
                 case VoiceFrameType.AudioOut:
-                {
-                    int idLength;
-                    uint sequence;
-                    int opusOffset;
-                    if (!VoiceProtocol.TryParseAudioOut(buffer.AsSpan(0, length), out idLength, out sequence, out opusOffset))
                     {
+                        int idLength;
+                        uint sequence;
+                        int opusOffset;
+                        if (!VoiceProtocol.TryParseAudioOut(buffer.AsSpan(0, length), out idLength, out sequence, out opusOffset))
+                        {
+                            return frame;
+                        }
+                        frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
+                        frame.Sequence = sequence;
+                        frame.OpusOffset = opusOffset;
+                        frame.OpusLength = length - opusOffset;
+                        frame.Ok = true;
                         return frame;
                     }
-                    frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
-                    frame.Sequence = sequence;
-                    frame.OpusOffset = opusOffset;
-                    frame.OpusLength = length - opusOffset;
-                    frame.Ok = true;
-                    return frame;
-                }
                 case VoiceFrameType.MediaOut:
-                {
-                    int idLength;
-                    int clientOffset;
-                    if (!VoiceProtocol.TryParseMediaOut(buffer.AsSpan(0, length), out idLength, out clientOffset))
                     {
+                        int idLength;
+                        int clientOffset;
+                        if (!VoiceProtocol.TryParseMediaOut(buffer.AsSpan(0, length), out idLength, out clientOffset))
+                        {
+                            return frame;
+                        }
+                        frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
+                        frame.MediaOffset = clientOffset;
+                        frame.MediaLength = length - clientOffset;
+                        frame.Ok = true;
                         return frame;
                     }
-                    frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
-                    frame.MediaOffset = clientOffset;
-                    frame.MediaLength = length - clientOffset;
-                    frame.Ok = true;
-                    return frame;
-                }
                 case VoiceFrameType.Closing:
                     frame.CloseReason = length == 1 ? (VoiceCloseReason)buffer[0] : VoiceCloseReason.None;
                     frame.Ok = length == 1;
@@ -290,116 +251,6 @@ namespace AnointedAutomation.Voice
                 default:
                     return frame;
             }
-        }
-    }
-
-    /// <summary>The server refused a voice or control connection; <see cref="Reason"/> says why.</summary>
-    public sealed class VoiceRejectedException : Exception
-    {
-        /// <summary>Creates the exception.</summary>
-        public VoiceRejectedException(VoiceCloseReason reason) : base("Voice server refused the connection: " + reason.ToString())
-        {
-            Reason = reason;
-        }
-
-        /// <summary>The server's close reason (None when the stream just ended).</summary>
-        public VoiceCloseReason Reason { get; }
-    }
-
-    /// <summary>
-    /// Control channel client for the host API: authenticates with the shared secret and sends commands, one ack each.
-    /// Mute, kick, invalidate and allowed sets take effect on the server before the ack returns.
-    /// </summary>
-    public sealed class VoiceControlClient : IDisposable
-    {
-        private readonly byte[] _ack = new byte[VoiceProtocol.HeaderSize + 1];
-        private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
-        private readonly SslStream _ssl;
-        private readonly TcpClient _tcp;
-
-        private VoiceControlClient(TcpClient tcp, SslStream ssl)
-        {
-            _tcp = tcp;
-            _ssl = ssl;
-        }
-
-        /// <summary>Connects and authenticates. Throws <see cref="VoiceRejectedException"/> when the secret is refused.</summary>
-        public static Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, RemoteCertificateValidationCallback? certificateValidation, CancellationToken cancellationToken)
-        {
-            return ConnectAsync(host, port, controlSecret, VoiceClient.DefaultTlsOptions(host, certificateValidation), cancellationToken);
-        }
-
-        /// <summary>Same as the callback overload, with full control of the TLS client options. Disposes everything on failure.</summary>
-        public static async Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
-        {
-            TcpClient tcp = new TcpClient();
-            SslStream ssl = await VoiceClient.OpenTlsAsync(tcp, host, port, tls, cancellationToken).ConfigureAwait(false);
-            VoiceControlClient client = new VoiceControlClient(tcp, ssl);
-            try
-            {
-                return await client.AuthenticateAsync(controlSecret, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                LogMessage.Warning("Voice control connect failed; connection disposed", ex, ("port", port));
-                client.Dispose();
-                throw;
-            }
-        }
-
-        /// <inheritdoc/>
-        public void Dispose()
-        {
-            _ssl.Dispose();
-            _tcp.Dispose();
-            _lock.Dispose();
-        }
-
-        /// <summary>Sends one command and returns the server's status.</summary>
-        public async Task<VoiceControlStatus> SendAsync(VoiceControlCommand command, CancellationToken cancellationToken)
-        {
-            byte[] frame = VoiceProtocol.BuildFrame(VoiceFrameType.Control, VoiceControlCodec.Encode(command));
-            await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                await _ssl.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
-                if (!await VoiceProtocol.ReadExactAsync(_ssl, _ack, 0, _ack.Length, cancellationToken).ConfigureAwait(false))
-                {
-                    return VoiceControlStatus.Unknown;
-                }
-                if ((VoiceFrameType)_ack[0] != VoiceFrameType.ControlAck)
-                {
-                    return VoiceControlStatus.Unknown;
-                }
-                return (VoiceControlStatus)_ack[VoiceProtocol.HeaderSize];
-            }
-            finally
-            {
-                _lock.Release();
-            }
-        }
-
-        private async Task<VoiceControlClient> AuthenticateAsync(byte[] controlSecret, CancellationToken cancellationToken)
-        {
-            VoiceControlClient client = this;
-            SslStream ssl = _ssl;
-            await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.ControlHello, controlSecret), cancellationToken).ConfigureAwait(false);
-            if (!await VoiceProtocol.ReadExactAsync(ssl, client._ack, 0, VoiceProtocol.HeaderSize, cancellationToken).ConfigureAwait(false))
-            {
-                throw new VoiceRejectedException(VoiceCloseReason.None);
-            }
-            int length = (client._ack[1] << 8) | client._ack[2];
-            if ((VoiceFrameType)client._ack[0] == VoiceFrameType.HelloOk && length == 0)
-            {
-                return client;
-            }
-            VoiceCloseReason reason = VoiceCloseReason.None;
-            if ((VoiceFrameType)client._ack[0] == VoiceFrameType.Closing && length == 1
-                && await VoiceProtocol.ReadExactAsync(ssl, client._ack, VoiceProtocol.HeaderSize, 1, cancellationToken).ConfigureAwait(false))
-            {
-                reason = (VoiceCloseReason)client._ack[VoiceProtocol.HeaderSize];
-            }
-            throw new VoiceRejectedException(reason);
         }
     }
 }

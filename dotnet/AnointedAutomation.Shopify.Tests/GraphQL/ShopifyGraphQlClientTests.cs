@@ -330,11 +330,11 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public async Task SuccessWithEmptyBody_Fails()
+        public Task SuccessWithEmptyBody_Fails()
         {
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, "");
-            await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
+            return Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
         }
 
         [Fact]

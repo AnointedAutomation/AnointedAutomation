@@ -13,27 +13,4 @@ namespace AnointedAutomation.GrantKit
         /// <summary>The current instant, always with a zero offset.</summary>
         DateTimeOffset utcNow { get; }
     }
-
-    /// <summary>
-    /// A clock fixed at one instant, for tests and for a repeatable run.
-    /// </summary>
-    public sealed class FixedGrantClock : IGrantClock
-    {
-        /// <summary>Creates a clock at one instant.</summary>
-        /// <param name="utcNow">The instant to report. Its offset must be zero.</param>
-        /// <exception cref="ArgumentException">The offset of <paramref name="utcNow"/> is not zero.</exception>
-        public FixedGrantClock(DateTimeOffset utcNow)
-        {
-            if (utcNow.Offset != TimeSpan.Zero)
-            {
-                throw new ArgumentException(
-                    "The fixed clock instant must use a zero offset, not " + utcNow.Offset.ToString() + ".",
-                    nameof(utcNow));
-            }
-            this.utcNow = utcNow;
-        }
-
-        /// <summary>The instant this clock always reports.</summary>
-        public DateTimeOffset utcNow { get; }
-    }
 }

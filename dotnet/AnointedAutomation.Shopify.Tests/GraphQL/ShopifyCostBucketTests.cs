@@ -88,7 +88,11 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
         private static ShopifyQueryCost Status(double available, double requested = 100) => new ShopifyQueryCost
         {
-            RequestedQueryCost = requested, HasThrottleStatus = true, CurrentlyAvailable = available, MaximumAvailable = 1000, RestoreRate = 50,
+            RequestedQueryCost = requested,
+            HasThrottleStatus = true,
+            CurrentlyAvailable = available,
+            MaximumAvailable = 1000,
+            RestoreRate = 50,
         };
     }
 }

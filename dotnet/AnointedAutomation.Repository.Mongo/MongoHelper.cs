@@ -997,13 +997,13 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="callback">The work; the session is null when no transaction is used.</param>
         /// <param name="cancellationToken">Cancels validation, session start and the transaction.</param>
         /// <returns>A task that completes when the work (and commit) is done.</returns>
-        public async Task RunInTransactionAsync(Func<IClientSessionHandle?, Task> callback, CancellationToken cancellationToken = default)
+        public Task RunInTransactionAsync(Func<IClientSessionHandle?, Task> callback, CancellationToken cancellationToken = default)
         {
             if (callback == null)
             {
                 throw new ArgumentNullException(nameof(callback));
             }
-            await RunInTransactionAsync<bool>(async session =>
+            return RunInTransactionAsync<bool>(async session =>
             {
                 await callback(session);
                 return true;

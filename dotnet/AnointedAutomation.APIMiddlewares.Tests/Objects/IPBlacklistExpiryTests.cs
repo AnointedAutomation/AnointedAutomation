@@ -184,24 +184,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             List<BannedIP> list = new List<BannedIP> { new BannedIP("id", "192.0.2.19", null, "x") };
             using (System.Threading.CancellationTokenSource stop = new System.Threading.CancellationTokenSource())
             {
-            Task reader = Task.Run(() =>
-            {
-                while (!stop.IsCancellationRequested)
+                Task reader = Task.Run(() =>
                 {
-                    IPBlacklist.IsIPBlocked("192.0.2.19");
-                    IPBlacklist.AddBannedIP("192.0.2.20", "y", TimeSpan.FromMinutes(1));
-                    IPBlacklist.Remove("192.0.2.20");
+                    while (!stop.IsCancellationRequested)
+                    {
+                        IPBlacklist.IsIPBlocked("192.0.2.19");
+                        IPBlacklist.AddBannedIP("192.0.2.20", "y", TimeSpan.FromMinutes(1));
+                        IPBlacklist.Remove("192.0.2.20");
+                    }
+                });
+
+                for (int i = 0; i < 2000; i++)
+                {
+                    IPBlacklist.ReplaceAll(list);
                 }
-            });
+                await stop.CancelAsync();
+                await reader;
 
-            for (int i = 0; i < 2000; i++)
-            {
-                IPBlacklist.ReplaceAll(list);
-            }
-            await stop.CancelAsync();
-            await reader;
-
-            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.19"));
+                Assert.True(IPBlacklist.IsIPBlocked("192.0.2.19"));
             }
         }
 

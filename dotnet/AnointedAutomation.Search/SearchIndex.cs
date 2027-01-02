@@ -25,7 +25,7 @@ namespace AnointedAutomation.Search
     public sealed class SearchIndex<TDocument>
     {
         private readonly FastFieldDefinition<TDocument>[] _fastFields;
-        private readonly object _rebuildLock = new object();
+        private readonly System.Threading.Lock _rebuildLock = new System.Threading.Lock();
         private readonly SearchSchema<TDocument> _schema;
         private readonly TextFieldDefinition<TDocument>[] _textFields;
         private IndexSnapshot<TDocument>? _current;

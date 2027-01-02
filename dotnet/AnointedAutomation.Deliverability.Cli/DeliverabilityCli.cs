@@ -26,81 +26,6 @@ using static AnointedAutomation.Utility.CommandLine.CommandArguments;
 
 namespace AnointedAutomation.Deliverability.Cli
 {
-    /// <summary>The command a run carries out. <see cref="None"/> is the undetermined value and a run never dispatches it.</summary>
-    internal enum CliCommand
-    {
-        /// <summary>Not determined.</summary>
-        None = 0,
-
-        /// <summary>Check a sending domain.</summary>
-        Check = 1,
-
-        /// <summary>Check the unsubscribe headers of a message.</summary>
-        Headers = 2,
-
-        /// <summary>Check a 10DLC campaign registration.</summary>
-        Sms = 3
-    }
-
-    /// <summary>
-    /// The parsed command line. Every value has meaning: <see cref="Profile"/> is marketing or transactional and is never
-    /// chosen by the tool, and a null <see cref="SpamRatePercent"/> or <see cref="TimeoutMs"/> means the caller did not
-    /// give them, not a hidden default.
-    /// </summary>
-    internal sealed class DeliverabilityCliOptions
-    {
-        internal bool Bulk { get; set; }
-
-        internal CliCommand Command { get; set; }
-
-        internal bool DiscoverSelectors { get; set; }
-
-        internal int? FailUnder { get; set; }
-
-        internal bool Help { get; set; }
-
-        internal bool Json { get; set; }
-
-        internal List<string> Nameservers { get; } = new List<string>();
-
-        internal MessageKind Profile { get; set; }
-
-        internal bool ProfileGiven { get; set; }
-
-        internal List<string> Selectors { get; } = new List<string>();
-
-        internal List<string> SenderIps { get; } = new List<string>();
-
-        internal decimal? SpamRatePercent { get; set; }
-
-        internal string? Target { get; set; }
-
-        internal int? TimeoutMs { get; set; }
-
-        internal bool Version { get; set; }
-    }
-
-    /// <summary>
-    /// The outcome of one run: the exit code and, when an error ended the run, its cause. The cause is returned rather
-    /// than kept in a static, so two runs at the same time cannot read each other's error.
-    /// </summary>
-    internal sealed class CliRunResult
-    {
-        /// <summary>Creates the outcome.</summary>
-        /// <param name="exitCode">The process exit code.</param>
-        /// <param name="cause">The message of the error that ended the run, or null when no error ended it.</param>
-        internal CliRunResult(int exitCode, string? cause)
-        {
-            ExitCode = exitCode;
-            Cause = cause;
-        }
-
-        /// <summary>The cause of the error that ended the run, or null when the run ended normally.</summary>
-        internal string? Cause { get; }
-
-        /// <summary>The process exit code: 0 passed, 1 failed, 2 invalid arguments.</summary>
-        internal int ExitCode { get; }
-    }
 
     /// <summary>
     /// The <c>anointed-deliverability</c> tool: runs the <c>check</c>, <c>headers</c> and <c>sms</c> commands over one
@@ -497,20 +422,20 @@ namespace AnointedAutomation.Deliverability.Cli
         /// <summary>Logs the handled error at Warning through AnointedAutomation.Logging, then writes the same line for the user.</summary>
         /// <param name="error">Standard error.</param>
         /// <param name="message">The message.</param>
-        private static async Task LogAsync(TextWriter error, string message)
+        private static Task LogAsync(TextWriter error, string message)
         {
             LogMessage.Warning(message);
-            await error.WriteLineAsync("warning: " + message).ConfigureAwait(false);
+            return error.WriteLineAsync("warning: " + message);
         }
 
         /// <summary>Logs the handled error and the exception behind it at Warning, then writes the line for the user.</summary>
         /// <param name="error">Standard error.</param>
         /// <param name="message">The message.</param>
         /// <param name="exception">The cause the log keeps.</param>
-        private static async Task LogAsync(TextWriter error, string message, Exception exception)
+        private static Task LogAsync(TextWriter error, string message, Exception exception)
         {
             LogMessage.Warning(message, exception);
-            await error.WriteLineAsync("warning: " + message).ConfigureAwait(false);
+            return error.WriteLineAsync("warning: " + message);
         }
 
         /// <summary>Logs at Warning, through LogAsync, a file that could not be read with the cause, writes it for the user and returns a usage error.</summary>

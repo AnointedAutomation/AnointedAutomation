@@ -18,50 +18,8 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.Mongo.Tests
 {
-    /// <summary>A minimal document for exercising the query methods.</summary>
-    public class TestDoc
-    {
-        [BsonId]
-        [BsonRepresentation(BsonType.ObjectId)]
-        public string? Id { get; set; }
 
-        public string? Name { get; set; }
 
-        public int Value { get; set; }
-    }
-
-    /// <summary>Projection shape used by GetProjectedAsync tests.</summary>
-    public class NameOnly
-    {
-        public string? Name { get; set; }
-    }
-
-    /// <summary>Starts a single ephemeral mongod for the test class and exposes a wired MongoHelper.</summary>
-    public class MongoServerFixture : IAsyncLifetime
-    {
-        private IMongoHelper? _helper;
-
-        public IMongoHelper Helper => _helper ?? throw new InvalidOperationException("The fixture has not been initialized.");
-
-        public IMongoRunner? Runner { get; private set; }
-
-        public Task DisposeAsync()
-        {
-            IMongoRunner? runner = Runner;
-            if (runner != null)
-            {
-                runner.Dispose();
-            }
-            return Task.CompletedTask;
-        }
-
-        public async Task InitializeAsync()
-        {
-            IMongoRunner runner = await MongoRunner.RunAsync(new MongoRunnerOptions { UseSingleNodeReplicaSet = false });
-            Runner = runner;
-            _helper = new MongoHelper("standard_query_tests", runner.ConnectionString);
-        }
-    }
 
     public class StandardQueryTests : IClassFixture<MongoServerFixture>
     {

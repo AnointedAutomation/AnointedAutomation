@@ -487,37 +487,4 @@ namespace AnointedAutomation.Deliverability.Dns
             return name;
         }
     }
-
-    /// <summary>The status and records of one parsed response.</summary>
-    internal sealed class DnsParsed
-    {
-        /// <summary>Creates a parsed response.</summary>
-        /// <param name="status">The outcome.</param>
-        /// <param name="records">The records of the asked type, empty unless the status is Ok.</param>
-        internal DnsParsed(DnsStatus status, IReadOnlyList<string> records)
-        {
-            Status = status;
-            Records = records;
-        }
-
-        /// <summary>The records of the asked type, empty unless the status is <see cref="DnsStatus.Ok"/>.</summary>
-        internal IReadOnlyList<string> Records { get; }
-
-        /// <summary>The outcome.</summary>
-        internal DnsStatus Status { get; }
-    }
-
-    /// <summary>
-    /// A response that cannot be trusted: a bad id or question, a cut message, a forward or looping compression pointer
-    /// or an over-long name. The resolver turns it into <see cref="DnsStatus.ServerFail"/> at its own boundary.
-    /// </summary>
-    public sealed class DnsParseException : Exception
-    {
-        /// <summary>Creates the exception.</summary>
-        /// <param name="message">What is wrong with the response.</param>
-        internal DnsParseException(string message)
-            : base(message)
-        {
-        }
-    }
 }

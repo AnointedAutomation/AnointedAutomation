@@ -8,7 +8,7 @@ using Newtonsoft.Json;
 namespace AnointedAutomation.Shopify;
 
 /// <summary>Represents a Shopify address.</summary>
-public class Address: ShopifyObject
+public class Address : ShopifyObject
 {
     /// <summary>
     /// The mailing address.

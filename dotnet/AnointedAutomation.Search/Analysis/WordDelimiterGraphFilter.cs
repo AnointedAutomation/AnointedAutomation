@@ -13,37 +13,6 @@ using System.Text;
 
 namespace AnointedAutomation.Search.Analysis
 {
-    /// <summary>Which word delimiter outputs to produce (Lucene's WordDelimiterGraphFilter flags).</summary>
-    public sealed class WordDelimiterOptions
-    {
-        /// <summary>Whether to emit all parts joined into one token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public bool CatenateAll { get; init; }
-        /// <summary>Whether to emit the number parts joined into one token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public bool CatenateNumbers { get; init; }
-        /// <summary>Whether to emit the word parts joined into one token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public bool CatenateWords { get; init; }
-        /// <summary>Whether to emit the number parts of a split term.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool GenerateNumberParts { get; init; }
-        /// <summary>Whether to emit the word parts of a split term.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public bool GenerateWordParts { get; init; }
-        /// <summary>Whether to also emit the original term.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool PreserveOriginal { get; init; }
-        /// <summary>Whether to split where letter case changes.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public bool SplitOnCaseChange { get; init; }
-        /// <summary>Whether to split between letters and digits.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public bool SplitOnNumerics { get; init; }
-        /// <summary>Whether to remove a trailing possessive "s".</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public bool StemEnglishPossessive { get; init; }
-    }
 
     /// <summary>Splits words into subwords and emits catenations as a token graph (position lengths).</summary>
     public sealed class WordDelimiterGraphFilter : ITokenFilter

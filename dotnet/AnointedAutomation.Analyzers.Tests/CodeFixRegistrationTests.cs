@@ -19,6 +19,8 @@ namespace AnointedAutomation.Analyzers.Tests
         [InlineData("AA0001")]
         [InlineData("AA0002")]
         [InlineData("AA0003")]
+        [InlineData("AA0033")]
+        [InlineData("AA0034")]
         [InlineData("AA0007")]
         [InlineData("AA0011")]
         [InlineData("AA0012")]

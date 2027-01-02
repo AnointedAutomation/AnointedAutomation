@@ -13,24 +13,6 @@ using AnointedAutomation.Shopify.GraphQL;
 
 namespace AnointedAutomation.Shopify.Bulk
 {
-    /// <summary>One staged upload target: POST the parameters as form fields, then the file, to <see cref="Url"/>.</summary>
-    public sealed record ShopifyStagedTarget(string Url, string? ResourceUrl, IReadOnlyList<KeyValuePair<string, string>> Parameters)
-    {
-        /// <summary>The "key" form parameter: what bulkOperationRunMutation takes as stagedUploadPath. Throws when missing.</summary>
-        public string Key
-        {
-            get
-            {
-                string? key = Parameters.FirstOrDefault(p =>
-                    string.Equals(p.Key, "key", StringComparison.Ordinal) && !string.IsNullOrEmpty(p.Value)).Value;
-                if (key != null)
-                {
-                    return key;
-                }
-                throw new InvalidOperationException("The staged upload target has no 'key' parameter.");
-            }
-        }
-    }
 
     /// <summary>stagedUploadsCreate request builder and target reader.</summary>
     public static class ShopifyStagedUploads

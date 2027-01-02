@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Threading;
 
 namespace AnointedAutomation.Ownership
 {
@@ -13,7 +14,11 @@ namespace AnointedAutomation.Ownership
     /// <typeparam name="T">The reference payload type.</typeparam>
     public sealed class Owner<T> : IDisposable where T : class
     {
-        private readonly object gate;
+#if NET9_0_OR_GREATER
+        private readonly Lock gate;
+#else
+            private readonly object gate;
+#endif
         private readonly Action<T> release;
         private readonly T value;
         private OwnershipCell cell;
@@ -23,7 +28,11 @@ namespace AnointedAutomation.Ownership
             this.cell = cell;
             this.value = value;
             this.release = release;
+#if NET9_0_OR_GREATER
+            this.gate = new Lock();
+#else
             this.gate = new object();
+#endif
             IsAdopted = isAdopted;
         }
 

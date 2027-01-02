@@ -272,41 +272,4 @@ namespace AnointedAutomation.SSO.Tests
         }
     }
 
-    public partial class AnointedClaimsTests
-    {
-
-        [Fact]
-        public void EmailVerified_Missing_False()
-        {
-            Assert.False(Principal(new Claim("sub", "u1")).IsAnointedEmailVerified());
-        }
-
-        [Fact]
-        public void MissingOptional_ReturnsNull()
-        {
-            ClaimsPrincipal principal = Principal(new Claim("sub", "u1"));
-            Assert.Null(principal.GetAnointedSessionId());
-            Assert.Null(principal.GetAnointedEmail());
-        }
-
-        [Fact]
-        public void MissingSub_Throws()
-        {
-            Assert.Throws<InvalidOperationException>(() => Principal(new Claim("email", "a@b.c")).GetAnointedSubject());
-        }
-
-        [Fact]
-        public void NullPrincipal_Throws()
-        {
-            ClaimsPrincipal principal = NullArgument.Of<ClaimsPrincipal>();
-            Assert.Throws<ArgumentNullException>(() => principal.GetAnointedEmail());
-        }
-        /// <summary>A principal with the given claims.</summary>
-        /// <param name="claims">The claims.</param>
-        /// <returns>The principal.</returns>
-        private static ClaimsPrincipal Principal(params Claim[] claims)
-        {
-            return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
-        }
-    }
 }

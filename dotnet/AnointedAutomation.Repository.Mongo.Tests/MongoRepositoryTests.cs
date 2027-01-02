@@ -15,14 +15,6 @@ using Xunit;
 
 namespace AnointedAutomation.Repository.Mongo.Tests
 {
-    /// <summary>Concrete subclass so the abstract base can be instantiated in tests.</summary>
-    public class TestDocRepository : MongoRepository<TestDoc>
-    {
-        public TestDocRepository(IMongoHelper mongo, string collectionName)
-            : base(mongo, collectionName)
-        {
-        }
-    }
 
     public class MongoRepositoryTests
     {

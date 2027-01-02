@@ -25,7 +25,7 @@ namespace AnointedAutomation.Voice
         /// <summary>How long an empty room keeps host state after its last host write (the token lifetime plus skew).</summary>
         public const long EmptyRoomMaxAgeSeconds = VoiceTokenFormat.MaxLifetimeSeconds + VoiceTokenFormat.ClockSkewSeconds;
         private readonly Func<long> _clock;
-        private readonly object _createLock = new object();
+        private readonly System.Threading.Lock _createLock = new System.Threading.Lock();
         private readonly ConcurrentDictionary<string, long> _invalidatedAt = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
         private readonly VoiceMetrics _metrics;
         private readonly VoiceServerOptions _options;
@@ -117,22 +117,22 @@ namespace AnointedAutomation.Voice
                 case VoiceControlOp.Unmute:
                     return ApplyToRoom(command);
                 case VoiceControlOp.Kick:
-                {
-                    Kick(command);
-                    return VoiceControlStatus.Ok;
-                }
+                    {
+                        Kick(command);
+                        return VoiceControlStatus.Ok;
+                    }
                 case VoiceControlOp.Invalidate:
                     Invalidate(command.UserId, nowUnixSeconds);
                     return VoiceControlStatus.Ok;
                 case VoiceControlOp.CloseRoom:
-                {
-                    VoiceRoom? room;
-                    if (_rooms.TryRemove(command.RoomId, out room))
                     {
-                        CloseMembers(room, VoiceCloseReason.RoomClosed);
+                        VoiceRoom? room;
+                        if (_rooms.TryRemove(command.RoomId, out room))
+                        {
+                            CloseMembers(room, VoiceCloseReason.RoomClosed);
+                        }
+                        return VoiceControlStatus.Ok;
                     }
-                    return VoiceControlStatus.Ok;
-                }
                 default:
                     return VoiceControlStatus.Malformed;
             }

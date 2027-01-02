@@ -122,7 +122,7 @@ namespace AnointedAutomation.ETL.Tests
                 await File.WriteAllTextAsync(corruptPath, "{ not valid json ");
 
                 List<LogMessage> captured = new List<LogMessage>();
-                object gate = new object();
+                System.Threading.Lock gate = new();
                 LogMessage.LogAddedEventHandler handler = (sender, e) =>
                 {
                     lock (gate)

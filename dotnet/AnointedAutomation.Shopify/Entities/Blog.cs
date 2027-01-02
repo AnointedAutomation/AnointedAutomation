@@ -11,7 +11,7 @@ namespace AnointedAutomation.Shopify;
 /// <summary>
 /// Represents a Blog � not a blog post � on a merchant's Shopify store.
 /// </summary>
-public class Blog: ShopifyObject
+public class Blog : ShopifyObject
 {
     /// <summary>
     /// Indicates whether readers can post comments to the blog and if comments are moderated or not. Possible values are:

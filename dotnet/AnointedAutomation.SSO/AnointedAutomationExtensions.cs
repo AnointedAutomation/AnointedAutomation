@@ -184,4 +184,19 @@ namespace AnointedAutomation.SSO
             services.TryAddSingleton<AnointedBackchannelLogoutHandler>();
         }
     }
+
+    public static partial class AnointedAutomationExtensions
+    {
+        /// <summary>
+        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
+        /// </summary>
+        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
+        /// <param name="issuer">The issuer whose discovery document is read.</param>
+        /// <returns>A configuration manager over https discovery.</returns>
+        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
+        {
+            return AnointedAutomationConfiguration.CreateConfigurationManager(httpClient, issuer);
+        }
+    }
+
 }

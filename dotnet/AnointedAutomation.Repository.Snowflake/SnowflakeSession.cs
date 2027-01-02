@@ -132,18 +132,18 @@ public sealed class SnowflakeSession
     /// <param name="options">Optional per-command options.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
     /// <returns>Execution outcome, query ID and error accounting.</returns>
-    public async Task<SnowflakeExecutionResult> ExecuteWithResultAsync(
+    public Task<SnowflakeExecutionResult> ExecuteWithResultAsync(
         string sql,
         IEnumerable<SnowflakeParameter> parameters,
         SnowflakeCommandOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        return await ExecuteWithResultAsync(
+        return ExecuteWithResultAsync(
             sql,
             parameters,
             options,
             cancellationToken,
-            "SnowflakeSession.ExecuteWithResultAsync").ConfigureAwait(false);
+            "SnowflakeSession.ExecuteWithResultAsync");
     }
 
     /// <summary>Returns the current session metadata.</summary>
@@ -184,7 +184,7 @@ public sealed class SnowflakeSession
     /// <param name="map">Row mapper.</param>
     /// <param name="cancellationToken">Cancels the command and reads.</param>
     /// <returns>At most the requested page size.</returns>
-    public async Task<IReadOnlyList<T>> KeysetQueryAsync<T>(
+    public Task<IReadOnlyList<T>> KeysetQueryAsync<T>(
         SnowflakeKeysetRequest request,
         Func<DbDataReader, T> map,
         CancellationToken cancellationToken = default)
@@ -205,8 +205,7 @@ public sealed class SnowflakeSession
         }
 
         parameters.Add(SnowflakeParameter.FromValue("@snowflake_max_rows", request.MaxRows, SnowflakeType.Int64));
-        return await QueryAsync<T>(sql, parameters, request.MaxRows, map, request.Options, cancellationToken)
-            .ConfigureAwait(false);
+        return QueryAsync<T>(sql, parameters, request.MaxRows, map, request.Options, cancellationToken);
     }
 
     /// <summary>Runs one guarded MERGE after cross-batch source and target uniqueness checks.</summary>
@@ -423,14 +422,13 @@ public sealed class SnowflakeSession
         }
     }
 
-    private async Task<SnowflakeExecutionResult> ExecuteMergeAsync<T>(
+    private Task<SnowflakeExecutionResult> ExecuteMergeAsync<T>(
         SnowflakeMergeRequest<T> request,
         string mergeSql,
         IReadOnlyList<SnowflakeParameter> parameters,
         CancellationToken cancellationToken)
     {
-        return await ExecuteWithResultAsync(mergeSql, parameters, request.CommandOptions, cancellationToken, "SnowflakeSession.ExecuteMergeAsync")
-            .ConfigureAwait(false);
+        return ExecuteWithResultAsync(mergeSql, parameters, request.CommandOptions, cancellationToken, "SnowflakeSession.ExecuteMergeAsync");
     }
 
     private async Task<SnowflakeExecutionResult> ExecuteNonQueryCoreAsync(

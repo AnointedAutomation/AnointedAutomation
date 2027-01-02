@@ -9,60 +9,6 @@ using Xunit;
 
 namespace AnointedAutomation.Serialization.Tests
 {
-    public enum Status
-    {
-        Unknown = 0,
-
-        [EnumMember(Value = "in-progress")]
-        InProgress = 1,
-
-        [EnumMember(Value = "done/ok")]
-        Done = 2,
-
-        Pending = 3,
-    }
-
-    public class EnumHolder
-    {
-        [JsonProperty(Order = 1)]
-        [JsonConverter(typeof(TolerantEnumConverter))]
-        public Status? Maybe { get; set; }
-
-        [JsonProperty(Order = 0)]
-        [JsonConverter(typeof(TolerantEnumConverter))]
-        public Status Plain { get; set; }
-    }
-
-    public class BoolHolder
-    {
-        [JsonConverter(typeof(StringOrBoolConverter))]
-        public bool? Flag { get; set; }
-    }
-
-    public class DateHolder
-    {
-        [JsonConverter(typeof(DateFormatConverter), "yyyy-MM-dd")]
-        public DateTime? Expires { get; set; }
-    }
-
-    public class ErrorHolder
-    {
-        [JsonProperty(Order = 0)]
-        [JsonConverter(typeof(NullOnErrorConverter))]
-        public DateTimeOffset? At { get; set; }
-
-        [JsonProperty(Order = 2)]
-        [JsonConverter(typeof(NullOnErrorConverter))]
-        public int? Number { get; set; }
-
-        [JsonProperty(Order = 3)]
-        [JsonConverter(typeof(NullOnErrorConverter))]
-        public string? Text { get; set; }
-
-        [JsonProperty(Order = 1)]
-        [JsonConverter(typeof(NullOnErrorConverter))]
-        public DateTime? When { get; set; }
-    }
 
     public class NewtonsoftConverterTests
     {

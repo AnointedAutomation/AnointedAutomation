@@ -24,16 +24,4 @@ namespace AnointedAutomation.Objects.Apple
         [JsonProperty("name", Order = 0)]
         public AppleUserName? Name { get; set; }
     }
-
-    /// <summary>The <c>name</c> member of Apple's first-consent <see cref="AppleUser"/> object.</summary>
-    public class AppleUserName
-    {
-        /// <summary>Given name.</summary>
-        [JsonProperty("firstName")]
-        public string? FirstName { get; set; }
-
-        /// <summary>Family name.</summary>
-        [JsonProperty("lastName")]
-        public string? LastName { get; set; }
-    }
 }

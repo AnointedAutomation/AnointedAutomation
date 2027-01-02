@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 namespace AnointedAutomation.Shopify;
 
 /// <summary>Represents a Shopify payment sales channel.</summary>
-public class PaymentSalesChannel: ShopifyObject
+public class PaymentSalesChannel : ShopifyObject
 {
     /// <summary>Gets or sets the checkout.</summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
@@ -45,12 +45,4 @@ public class PaymentSalesChannel: ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
     [JsonProperty("unique_token", Order = -1000)]
     public string? UniqueToken { get; set; }
-}
-
-/// <summary>Represents a Shopify next action.</summary>
-public class NextAction
-{
-    /// <summary>Gets or sets the redirect URL.</summary>
-    [JsonProperty("redirect_url")]
-    public Uri? RedirectUrl { get; set; }
 }

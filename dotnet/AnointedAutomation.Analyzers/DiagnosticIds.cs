@@ -54,6 +54,15 @@ namespace AnointedAutomation.Analyzers
         /// <summary>Keep a method, constructor, local function or delegate to the maximum parameter count, unless a smaller overload exists.</summary>
         public const string Rule19 = "AA0019";
 
+        /// <summary>File name must match type name.</summary>
+        public const string Rule30 = "AA0032";
+
+        /// <summary>Use System.Threading.Lock instead of object.</summary>
+        public const string Rule31 = "AA0033";
+
+        /// <summary>Unnecessary async/await.</summary>
+        public const string Rule32 = "AA0034";
+
         /// <summary>
         /// The id reserved for the second rule.
         /// </summary>

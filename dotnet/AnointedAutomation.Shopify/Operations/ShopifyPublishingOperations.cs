@@ -16,9 +16,6 @@ using AnointedAutomation.Shopify.GraphQL.Models;
 
 namespace AnointedAutomation.Shopify.Operations
 {
-    /// <summary>One PublicationInput: the Publication gid.</summary>
-    public sealed record ShopifyPublicationInput(
-        [property: JsonPropertyName("publicationId")] string PublicationId);
 
     /// <summary>The publishing, selling plan and fulfillment order builders and their pinned query texts.</summary>
     public static class ShopifyPublishingOperations

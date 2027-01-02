@@ -28,6 +28,17 @@ namespace AnointedAutomation.SSO.Owin
         private static readonly HttpClient SharedBackchannelClient = new HttpClient();
 
         /// <summary>
+        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
+        /// </summary>
+        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
+        /// <param name="issuer">The issuer whose discovery document is read.</param>
+        /// <returns>A configuration manager over https discovery.</returns>
+        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
+        {
+            return AnointedAutomationConfiguration.CreateConfigurationManager(httpClient, issuer);
+        }
+
+        /// <summary>
         /// Adds the Anointed Automation OpenID Connect middleware (authorization code + PKCE S256). The options
         /// are validated immediately, so a missing ClientId, ClientSecret or RedirectUri throws while the app is
         /// starting. The back-channel Logout Token validator is prepared too, ready for
@@ -163,19 +174,6 @@ namespace AnointedAutomation.SSO.Owin
                     await next(notification).ConfigureAwait(false);
                 }
             };
-        }
-    }
-
-    /// <summary>
-    /// A sign-in this package refused (for example an unverified email). Handle it in the
-    /// <c>AuthenticationFailed</c> notification and show the user a generic message.
-    /// </summary>
-    public class AnointedSignInRejectedException : Exception
-    {
-        /// <summary>Creates the exception.</summary>
-        /// <param name="message">Why the sign-in was refused (for your logs).</param>
-        public AnointedSignInRejectedException(string message) : base(message)
-        {
         }
     }
 }

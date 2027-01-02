@@ -40,3 +40,12 @@ dotnet_diagnostic.IDE0059.severity = error
 dotnet_diagnostic.MA0046.severity = none
 dotnet_code_quality.CA1003.api_surface = all
 dotnet_diagnostic.CA1003.severity = error
+
+# AA0032 replaces MA0048
+dotnet_diagnostic.MA0048.severity = none
+
+# AA0033 replaces MA0158
+dotnet_diagnostic.MA0158.severity = none
+
+# AA0034 replaces AsyncFixer01
+dotnet_diagnostic.AsyncFixer01.severity = none

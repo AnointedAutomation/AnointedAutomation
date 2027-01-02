@@ -7,19 +7,6 @@ using System.Collections.Concurrent;
 //Stewarded by Alexander Fields
 namespace AnointedAutomation.Repository.Mongo
 {
-    /// <summary>
-    /// Interface for factory creating MongoDB helper instances.
-    /// </summary>
-    public interface IMongoHelperFactory
-    {
-        /// <summary>
-        /// Creates a MongoDB helper instance for the specified database.
-        /// </summary>
-        /// <param name="dbName">The name of the database.</param>
-        /// <param name="connectionString">The MongoDB connection string.</param>
-        /// <returns>A MongoDB helper instance.</returns>
-        IMongoHelper Create(string dbName, string connectionString);
-    }
 
     /// <summary>
     /// Factory class for creating and caching MongoDB helper instances.

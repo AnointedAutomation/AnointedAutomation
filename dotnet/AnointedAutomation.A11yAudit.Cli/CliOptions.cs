@@ -7,40 +7,6 @@ using AnointedAutomation.A11yAudit.Crawl;
 
 namespace AnointedAutomation.A11yAudit.Cli
 {
-    /// <summary>The report format a call asks for.</summary>
-    internal enum ReportFormat
-    {
-        /// <summary>Plain text for a terminal or a plain file.</summary>
-        Text = 1,
-
-        /// <summary>Markdown for a pull request or a wiki page.</summary>
-        Markdown = 2,
-
-        /// <summary>One HTML page for a person who does not read a terminal.</summary>
-        Html = 3,
-
-        /// <summary>The run as JSON, in the shape the npm kit writes.</summary>
-        Json = 4,
-
-        /// <summary>SARIF 2.1.0 for code scanning.</summary>
-        Sarif = 5
-    }
-
-    /// <summary>What the gate counts: the failures a run adds, every failure, or nothing.</summary>
-    internal enum FailOn
-    {
-        /// <summary>Not determined; the enum convention for value 0. A call never runs the gate in this mode.</summary>
-        Unknown = 0,
-
-        /// <summary>Count the failed findings the baseline does not accept. The default.</summary>
-        New = 1,
-
-        /// <summary>Count every failed finding, accepted by the baseline or not.</summary>
-        Any = 2,
-
-        /// <summary>Count nothing, so the gate always passes; the report still lists every problem.</summary>
-        Never = 3
-    }
 
     /// <summary>
     /// The arguments of one call, parsed once and checked before anything is fetched, so a bad argument fails with a
@@ -436,17 +402,6 @@ namespace AnointedAutomation.A11yAudit.Cli
             {
                 throw new CliArgumentException("Name the site to audit, or ask for --help.");
             }
-        }
-    }
-
-    /// <summary>A bad argument: the call cannot run, and the tool answers with exit code 2.</summary>
-    public sealed class CliArgumentException : Exception
-    {
-        /// <summary>Creates the exception.</summary>
-        /// <param name="message">The message for the user.</param>
-        public CliArgumentException(string message)
-            : base(message)
-        {
         }
     }
 }

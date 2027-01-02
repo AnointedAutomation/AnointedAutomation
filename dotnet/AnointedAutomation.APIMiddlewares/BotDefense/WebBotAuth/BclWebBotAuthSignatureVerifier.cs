@@ -6,39 +6,6 @@ using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
-    /// <summary>
-    /// What a signature verifier decided. <see cref="None"/> is the undetermined value (the enum convention for
-    /// value 0) and is never returned.
-    /// </summary>
-    public enum WebBotAuthSignatureCheck
-    {
-        /// <summary>Not determined.</summary>
-        None = 0,
-
-        /// <summary>The signature is valid for this key and base.</summary>
-        Valid = 1,
-
-        /// <summary>The signature is not valid.</summary>
-        Invalid = 2,
-
-        /// <summary>This verifier does not implement the algorithm.</summary>
-        Unsupported = 3
-    }
-
-    /// <summary>
-    /// Verifies one signature. The default implementation covers ECDSA P-256/P-384 and RSA; a host can register
-    /// another implementation for Ed25519, which the .NET base class library does not provide.
-    /// </summary>
-    public interface IWebBotAuthSignatureVerifier
-    {
-        /// <summary>Verifies a signature over a signature base.</summary>
-        /// <param name="algorithm">The algorithm, in JOSE (ES256) or RFC 9421 (ecdsa-p256-sha256) spelling.</param>
-        /// <param name="key">The public key from the agent's directory.</param>
-        /// <param name="signatureBase">The UTF-8 signature base bytes.</param>
-        /// <param name="signature">The signature bytes.</param>
-        /// <returns>Valid, Invalid or Unsupported.</returns>
-        WebBotAuthSignatureCheck Verify(string algorithm, WebBotAuthKey key, byte[] signatureBase, byte[] signature);
-    }
 
     /// <summary>
     /// The base class library verifier: ECDSA P-256/P-384 (JOSE ES256/ES384, RFC 9421 ecdsa-p256-sha256 and
@@ -228,44 +195,5 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-    }
-
-    /// <summary>Base64url without padding, the encoding JWK members and HTTP Message Signature bytes use.</summary>
-    public static class Base64Url
-    {
-        /// <summary>Decodes base64url (padding optional).</summary>
-        /// <param name="value">The encoded text.</param>
-        /// <returns>The bytes.</returns>
-        /// <exception cref="FormatException">The text is not valid base64url.</exception>
-        public static byte[] Decode(string value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-            string padded = value.Replace('-', '+').Replace('_', '/');
-            switch (padded.Length % 4)
-            {
-                case 2:
-                    padded += "==";
-                    break;
-                case 3:
-                    padded += "=";
-                    break;
-            }
-            return Convert.FromBase64String(padded);
-        }
-
-        /// <summary>Encodes bytes as base64url without padding.</summary>
-        /// <param name="value">The bytes.</param>
-        /// <returns>The encoded text.</returns>
-        public static string Encode(byte[] value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-            return Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        }
     }
 }

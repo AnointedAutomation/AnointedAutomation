@@ -108,35 +108,35 @@ namespace AnointedAutomation.Search.Index
             switch (def.Kind)
             {
                 case FastFieldKind.Integer:
-                {
-                    long[] values = new long[n];
-                    bool[] has = new bool[n];
-                    for (int d = 0; d < n; d++)
                     {
-                        long? v = def.Integer(docs[d]);
-                        if (v.HasValue)
+                        long[] values = new long[n];
+                        bool[] has = new bool[n];
+                        for (int d = 0; d < n; d++)
                         {
-                            values[d] = v.Value;
-                            has[d] = true;
+                            long? v = def.Integer(docs[d]);
+                            if (v.HasValue)
+                            {
+                                values[d] = v.Value;
+                                has[d] = true;
+                            }
                         }
+                        return new FastFieldColumn(def.Name, def.Kind, values, Array.Empty<decimal>(), has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
                     }
-                    return new FastFieldColumn(def.Name, def.Kind, values, Array.Empty<decimal>(), has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
-                }
                 case FastFieldKind.Decimal:
-                {
-                    decimal[] values = new decimal[n];
-                    bool[] has = new bool[n];
-                    for (int d = 0; d < n; d++)
                     {
-                        decimal? v = def.Decimal(docs[d]);
-                        if (v.HasValue)
+                        decimal[] values = new decimal[n];
+                        bool[] has = new bool[n];
+                        for (int d = 0; d < n; d++)
                         {
-                            values[d] = v.Value;
-                            has[d] = true;
+                            decimal? v = def.Decimal(docs[d]);
+                            if (v.HasValue)
+                            {
+                                values[d] = v.Value;
+                                has[d] = true;
+                            }
                         }
+                        return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
                     }
-                    return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
-                }
                 case FastFieldKind.Keyword:
                     return BuildKeywords(def, docs, n);
                 default:

@@ -35,7 +35,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Act
             LogMessage? logMessage = null;
-            await TestAsyncMethodAsync(() => 
+            await TestAsyncMethodAsync(() =>
             {
                 logMessage = new LogMessage(MessageType.Informational, "Test async logging");
             });
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Celebration message";
-            
+
             // Act
             var logMessage = LogMessage.Celebrate(messageText);
 
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 1;
             var messageText = "Celebration message with id";
-            
+
             // Act
             var logMessage = LogMessage.Celebrate(id, messageText);
 
@@ -214,7 +214,7 @@ namespace AnointedAutomation.Logging.Tests
             int id = 42;
             var messageType = MessageType.Warning;
             var messageText = "Test warning message";
-            
+
             // Act
             var logMessage = new LogMessage(id, messageType, messageText);
 
@@ -259,7 +259,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             var messageType = MessageType.Informational;
             var messageText = "Test message";
-            
+
             // Act
             var logMessage = new LogMessage(messageType, messageText);
 
@@ -353,7 +353,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Critical message";
-            
+
             // Act
             var logMessage = LogMessage.Critical(messageText);
 
@@ -383,7 +383,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 2;
             var messageText = "Critical message with id";
-            
+
             // Act
             var logMessage = LogMessage.Critical(id, messageText);
 
@@ -422,7 +422,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Error message";
-            
+
             // Act
             var logMessage = LogMessage.Error(messageText);
 
@@ -452,7 +452,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 3;
             var messageText = "Error message with id";
-            
+
             // Act
             var logMessage = LogMessage.Error(id, messageText);
 
@@ -515,7 +515,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Informational message";
-            
+
             // Act
             var logMessage = LogMessage.Informational(messageText);
 
@@ -545,7 +545,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 4;
             var messageText = "Informational message with id";
-            
+
             // Act
             var logMessage = LogMessage.Informational(id, messageText);
 
@@ -575,10 +575,10 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var logMessage = new LogMessage(MessageType.Informational, "Test message");
-            
+
             // Act
             var args = new LogMessageEventArgs(logMessage);
-            
+
             // Assert
             Assert.Same(logMessage, args.Log);
         }
@@ -599,14 +599,14 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             string originalValue = LogMessage.MessageSourceSetter;
             string newValue = "TestApplication";
-            
+
             // Act
             LogMessage.MessageSourceSetter = newValue;
             var logMessage = new LogMessage(MessageType.Informational, "Test message");
-            
+
             // Cleanup (restore original value)
             LogMessage.MessageSourceSetter = originalValue;
-            
+
             // Assert
             Assert.Equal(newValue, logMessage.MessageSource);
         }
@@ -616,7 +616,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Regular message";
-            
+
             // Act
             var logMessage = LogMessage.General(messageText);
 
@@ -646,7 +646,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 5;
             var messageText = "Regular message with id";
-            
+
             // Act
             var logMessage = LogMessage.General(id, messageText);
 
@@ -676,7 +676,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Success message";
-            
+
             // Act
             var logMessage = LogMessage.Success(messageText);
 
@@ -706,7 +706,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 6;
             var messageText = "Success message with id";
-            
+
             // Act
             var logMessage = LogMessage.Success(id, messageText);
 
@@ -736,7 +736,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageText = "Warning message";
-            
+
             // Act
             var logMessage = LogMessage.Warning(messageText);
 
@@ -766,7 +766,7 @@ namespace AnointedAutomation.Logging.Tests
             // Arrange
             int id = 7;
             var messageText = "Warning message with id";
-            
+
             // Act
             var logMessage = LogMessage.Warning(id, messageText);
 

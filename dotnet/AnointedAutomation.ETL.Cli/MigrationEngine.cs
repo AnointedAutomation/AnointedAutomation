@@ -15,16 +15,6 @@ using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.ETL.Cli
 {
-    /// <summary>The outcome of applying one source record to the target.</summary>
-    internal enum ApplyOutcome
-    {
-        /// <summary>The record was written to the target.</summary>
-        Written = 0,
-        /// <summary>The record was skipped because its key already exists.</summary>
-        Skipped = 1,
-        /// <summary>The record has no usable target key.</summary>
-        Rejected = 2,
-    }
 
     /// <summary>
     /// The local migration engine shared by the CLI and the graphical client host. It reads a file
@@ -85,10 +75,10 @@ namespace AnointedAutomation.ETL.Cli
         /// <param name="approvedMode">The approved mode.</param>
         /// <param name="ct">Cancellation token.</param>
         /// <returns>The job.</returns>
-        public async Task<MigrationJob> ApplyAsync(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode, CancellationToken ct)
+        public Task<MigrationJob> ApplyAsync(MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode, CancellationToken ct)
         {
             string runId = Guid.NewGuid().ToString("N");
-            return await this.ApplyWithRunIdAsync(runId, plan, approvedDigest, approvedTarget, approvedMode, ct).ConfigureAwait(false);
+            return this.ApplyWithRunIdAsync(runId, plan, approvedDigest, approvedTarget, approvedMode, ct);
         }
 
         /// <summary>Applies a plan using an existing run id.</summary>

@@ -67,7 +67,7 @@ public class GiftCard : ShopifyObject
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
     [JsonProperty("expires_on", Order = -994)]
-    [JsonConverter(typeof(DateFormatConverter),"yyyy-MM-dd")]
+    [JsonConverter(typeof(DateFormatConverter), "yyyy-MM-dd")]
     public DateTimeOffset? ExpiresOn { get; set; }
 
 

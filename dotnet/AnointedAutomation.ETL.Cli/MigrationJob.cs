@@ -5,44 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace AnointedAutomation.ETL.Cli
 {
-    /// <summary>The lifecycle status of a migration job.</summary>
-    public enum MigrationJobStatus
-    {
-        /// <summary>Not yet started.</summary>
-        Pending = 0,
-        /// <summary>Running.</summary>
-        Running = 1,
-        /// <summary>Completed successfully.</summary>
-        Completed = 2,
-        /// <summary>Failed.</summary>
-        Failed = 3,
-        /// <summary>Cancelled by the user.</summary>
-        Cancelled = 4,
-        /// <summary>Paused or awaiting resume.</summary>
-        Paused = 5,
-    }
-
-    /// <summary>Per-run counts.</summary>
-    public sealed class MigrationCounts
-    {
-        /// <summary>Gets or sets the failed row count.</summary>
-        public int Failed { get; set; }
-
-        /// <summary>Gets or sets the quarantined row count.</summary>
-        public int Quarantined { get; set; }
-
-        /// <summary>Gets or sets the skipped row count.</summary>
-        public int Skipped { get; set; }
-
-        /// <summary>Gets or sets the source row count.</summary>
-        public int SourceRows { get; set; }
-
-        /// <summary>Gets or sets the unknown-outcome row count.</summary>
-        public int Unknown { get; set; }
-
-        /// <summary>Gets or sets the written row count.</summary>
-        public int Written { get; set; }
-    }
 
     /// <summary>A persisted migration job.</summary>
     public sealed class MigrationJob

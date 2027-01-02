@@ -10,41 +10,6 @@ using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.APIMiddleware.Security
 {
-    /// <summary>Downloads a provider's published list.</summary>
-    public interface IProviderRangeFetcher
-    {
-        /// <summary>
-        /// Downloads one URL.
-        /// </summary>
-        /// <param name="url">The URL.</param>
-        /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>The response body.</returns>
-        Task<string> FetchAsync(string url, CancellationToken cancellationToken);
-    }
-
-    /// <summary>
-    /// <see cref="IProviderRangeFetcher"/> over <see cref="HttpClient"/>.
-    /// </summary>
-    public sealed class HttpProviderRangeFetcher : IProviderRangeFetcher
-    {
-        private readonly HttpClient _client;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="HttpProviderRangeFetcher"/> class.
-        /// </summary>
-        /// <param name="client">The HTTP client (its Timeout applies to each download).</param>
-        public HttpProviderRangeFetcher(HttpClient client)
-        {
-            ArgumentNullException.ThrowIfNull(client);
-            _client = client;
-        }
-
-        /// <inheritdoc />
-        public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
-        {
-            return HttpTextFetcher.FetchAsync(_client, url, cancellationToken);
-        }
-    }
 
     /// <summary>
     /// Refreshes provider ranges. A failure of any kind (network, HTTP status, malformed or empty list) logs at

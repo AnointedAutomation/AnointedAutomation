@@ -10,19 +10,6 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.Repository.Snowflake;
 
-/// <summary>Snowflake table kind. Unknown means the kind was not determined.</summary>
-public enum SnowflakeTableKind
-{
-    /// <summary>The kind is unknown and no capability may be claimed.</summary>
-    Unknown = 0,
-
-    /// <summary>A standard table with unenforced primary key, unique and foreign key constraints.</summary>
-    Standard = 1,
-
-    /// <summary>A hybrid table with enforced constraints and row-level locking.</summary>
-    Hybrid = 2
-}
-
 /// <summary>Capabilities proven for one table. Unknown claims no capabilities.</summary>
 public sealed class SnowflakeTableCapabilities
 {

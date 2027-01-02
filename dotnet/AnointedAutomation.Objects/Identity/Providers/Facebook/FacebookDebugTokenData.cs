@@ -64,16 +64,4 @@ namespace AnointedAutomation.Objects.Facebook
         [JsonProperty("user_id", Order = 8)]
         public string? UserId { get; set; }
     }
-
-    /// <summary>One <c>granular_scopes</c> entry of <c>/debug_token</c>: <c>{ scope, target_ids }</c>.</summary>
-    public class FacebookGranularScope
-    {
-        /// <summary>The permission name.</summary>
-        [JsonProperty("scope")]
-        public string? Scope { get; set; }
-
-        /// <summary>Object ids the permission is limited to; absent means all.</summary>
-        [JsonProperty("target_ids")]
-        public List<string>? TargetIds { get; set; }
-    }
 }

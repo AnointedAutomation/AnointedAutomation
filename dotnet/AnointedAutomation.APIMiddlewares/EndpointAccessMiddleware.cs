@@ -40,14 +40,14 @@ namespace AnointedAutomation.APIMiddleware
         /// </summary>
         /// <param name="context">The HTTP context.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        public async Task Invoke(HttpContext context)
+        public Task Invoke(HttpContext context)
         {
             string path = context.Request.Path.ToString();
 
             // Update the last accessed time
             _lastAccessed[path] = DateTime.UtcNow;
 
-            await _next(context);
+            return _next(context);
         }
     }
 }

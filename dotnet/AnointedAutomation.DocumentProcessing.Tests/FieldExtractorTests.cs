@@ -538,15 +538,4 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
         private static TextDocument Parse(string text) => TextDocument.Parse(text);
     }
-
-    /// <summary>
-    /// A converter that succeeds with null to test the InvalidOperationException path.
-    /// </summary>
-    internal sealed class NullConverter : IFieldConverter
-    {
-        public ConversionResult Convert(string text)
-        {
-            return ConversionResult.Success(null!);
-        }
-    }
 }

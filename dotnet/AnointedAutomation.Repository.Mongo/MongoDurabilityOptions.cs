@@ -9,100 +9,6 @@ using DriverWriteConcern = MongoDB.Driver.WriteConcern;
 
 namespace AnointedAutomation.Repository.Mongo
 {
-    /// <summary>The write concern a <see cref="MongoHelper"/> asks for.</summary>
-    public enum MongoWriteConcernMode
-    {
-        /// <summary>Leave the write concern alone: the driver or connection string default applies.</summary>
-        Default = 0,
-        /// <summary>Acknowledged by the primary only (<c>w: 1</c>).</summary>
-        W1 = 1,
-        /// <summary>Acknowledged by a majority of replica set members (<c>w: "majority"</c>). Needs a replica set or sharded cluster.</summary>
-        Majority = 2
-    }
-
-    /// <summary>How <see cref="MongoHelper.RunInTransactionAsync(System.Func{IClientSessionHandle, System.Threading.Tasks.Task}, System.Threading.CancellationToken)"/> uses transactions.</summary>
-    public enum MongoTransactionMode
-    {
-        /// <summary>Never start a session or transaction; the callback runs with a null session.</summary>
-        Off = 0,
-        /// <summary>Use a transaction only when a replica set or sharded cluster is detected; on a standalone run without one.</summary>
-        Auto = 1,
-        /// <summary>Always use a transaction; a standalone server makes validation throw.</summary>
-        Required = 2
-    }
-
-    /// <summary>The server topology detected by the <c>hello</c> command.</summary>
-    public enum MongoTopologyKind
-    {
-        /// <summary>Not detected yet.</summary>
-        Unknown = 0,
-        /// <summary>A single mongod with no replica set name. No transactions, no majority guarantee.</summary>
-        Standalone = 1,
-        /// <summary>A replica set member (the reply carries <c>setName</c>).</summary>
-        ReplicaSet = 2,
-        /// <summary>A mongos router (the reply carries <c>msg: "isdbgrid"</c>).</summary>
-        Sharded = 3
-    }
-
-    /// <summary>
-    /// An immutable write durability policy: a write concern mode plus an optional journal flag.
-    /// </summary>
-    public sealed class MongoDurabilityPolicy
-    {
-        /// <summary>No override at all: today's behavior.</summary>
-        public static readonly MongoDurabilityPolicy Default = new MongoDurabilityPolicy(MongoWriteConcernMode.Default, null);
-
-        /// <summary>The stricter policy meant for money collections: majority acknowledged and journaled.</summary>
-        public static readonly MongoDurabilityPolicy MoneyWrites = new MongoDurabilityPolicy(MongoWriteConcernMode.Majority, true);
-
-        /// <summary>Creates a policy.</summary>
-        /// <param name="writeConcern">The write concern mode.</param>
-        /// <param name="journal">True or false to set <c>j</c>; null keeps the server default.</param>
-        /// <exception cref="ArgumentOutOfRangeException">The mode is not a defined value.</exception>
-        public MongoDurabilityPolicy(MongoWriteConcernMode writeConcern, bool? journal)
-        {
-            if (!Enum.IsDefined(typeof(MongoWriteConcernMode), writeConcern))
-            {
-                throw new ArgumentOutOfRangeException(nameof(writeConcern), writeConcern, "Unknown write concern mode.");
-            }
-            WriteConcern = writeConcern;
-            Journal = journal;
-        }
-
-        /// <summary>True when this policy changes nothing.</summary>
-        public bool IsDefault => WriteConcern == MongoWriteConcernMode.Default && !Journal.HasValue;
-
-        /// <summary>The journal flag; null keeps the server default.</summary>
-        public bool? Journal { get; }
-
-        /// <summary>The write concern mode.</summary>
-        public MongoWriteConcernMode WriteConcern { get; }
-
-        /// <summary>Applies the policy on top of <paramref name="current"/>, keeping what the policy leaves unset (such as wtimeout).</summary>
-        /// <param name="current">The write concern the collection has now.</param>
-        /// <returns>The resulting write concern.</returns>
-        internal DriverWriteConcern ApplyTo(DriverWriteConcern current)
-        {
-            if (current == null)
-            {
-                throw new ArgumentNullException(nameof(current));
-            }
-            DriverWriteConcern result = current;
-            if (WriteConcern == MongoWriteConcernMode.W1)
-            {
-                result = result.With(w: new DriverWriteConcern.WCount(1));
-            }
-            else if (WriteConcern == MongoWriteConcernMode.Majority)
-            {
-                result = result.With(w: DriverWriteConcern.WMode.Majority);
-            }
-            if (Journal.HasValue)
-            {
-                result = result.With(journal: Journal);
-            }
-            return result;
-        }
-    }
 
     /// <summary>
     /// Immutable durability settings for a <see cref="MongoHelper"/>: a write concern, a journal flag, a transaction
@@ -256,27 +162,5 @@ namespace AnointedAutomation.Repository.Mongo
             }
             return transactions;
         }
-    }
-
-    /// <summary>
-    /// Immutable read settings for a <see cref="MongoHelper"/>. Separate from durability: a read preference picks which
-    /// member serves reads and says nothing about how safely writes are stored.
-    /// </summary>
-    public sealed class MongoReadOptions
-    {
-        /// <summary>Creates read options.</summary>
-        /// <param name="readPreference">The read preference applied to every collection handle.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="readPreference"/> is null.</exception>
-        public MongoReadOptions(ReadPreference readPreference)
-        {
-            if (readPreference == null)
-            {
-                throw new ArgumentNullException(nameof(readPreference));
-            }
-            ReadPreference = readPreference;
-        }
-
-        /// <summary>The read preference.</summary>
-        public ReadPreference ReadPreference { get; }
     }
 }

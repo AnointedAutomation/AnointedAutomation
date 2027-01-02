@@ -405,9 +405,9 @@ CREATE TABLE dbo.SqlServerTestPaging (
             await helper.CommitAsync();
         }
 
-        private static async Task ClearTablesAsync(SqlServerHelper helper)
+        private static Task ClearTablesAsync(SqlServerHelper helper)
         {
-            await helper.ExecuteAsync(ClearTablesSql);
+            return helper.ExecuteAsync(ClearTablesSql);
         }
 
         private static async Task<SqlServerHelper> CreateHelperAsync()

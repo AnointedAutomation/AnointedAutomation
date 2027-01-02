@@ -13,7 +13,7 @@ namespace AnointedAutomation.Algorithms.Verification
     /// </summary>
     public class Finding
     {
-        private readonly object gate = new object();
+        private readonly System.Threading.Lock gate = new System.Threading.Lock();
         private int auxiliaryRescueCount;
         private int predictionLocked;
         private string prediction;

@@ -241,47 +241,4 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
     }
-
-    /// <summary>
-    /// Represents the status of a dispute.
-    /// </summary>
-    public enum DisputeStatus
-    {
-        /// <summary>
-        /// Unknown or unspecified status.
-        /// </summary>
-        Unknown = 0,
-        /// <summary>
-        /// Dispute requires a response with evidence.
-        /// </summary>
-        NeedsResponse = 1,
-        /// <summary>
-        /// Dispute is under review by the payment network.
-        /// </summary>
-        UnderReview = 2,
-        /// <summary>
-        /// Dispute was won by the merchant.
-        /// </summary>
-        Won = 3,
-        /// <summary>
-        /// Dispute was lost by the merchant.
-        /// </summary>
-        Lost = 4,
-        /// <summary>
-        /// Dispute requires additional action or information.
-        /// </summary>
-        WarningNeedsResponse = 5,
-        /// <summary>
-        /// Warning is under review.
-        /// </summary>
-        WarningUnderReview = 6,
-        /// <summary>
-        /// Warning was closed in merchant's favor.
-        /// </summary>
-        WarningClosed = 7,
-        /// <summary>
-        /// Merchant accepted the dispute without contesting.
-        /// </summary>
-        ChargeRefunded = 8
-    }
 }

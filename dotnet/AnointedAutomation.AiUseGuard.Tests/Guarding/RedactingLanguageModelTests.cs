@@ -151,7 +151,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
 
         /// <summary>Proves the constructor and the call reject a null model, null options and a null prompt.</summary>
         [Fact]
-        public async Task Constructor_AndComplete_RejectNulls()
+        public Task Constructor_AndComplete_RejectNulls()
         {
             RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
             RedactingLanguageModelOptions options = GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id);
@@ -159,7 +159,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(null!, options));
             Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(inner, null!));
             RedactingLanguageModel model = new RedactingLanguageModel(inner, options);
-            await Assert.ThrowsAsync<ArgumentNullException>(() => model.Complete(null!, CancellationToken.None));
+            return Assert.ThrowsAsync<ArgumentNullException>(() => model.Complete(null!, CancellationToken.None));
         }
 
         /// <summary>Proves the name records the guard after the inner model's own name.</summary>

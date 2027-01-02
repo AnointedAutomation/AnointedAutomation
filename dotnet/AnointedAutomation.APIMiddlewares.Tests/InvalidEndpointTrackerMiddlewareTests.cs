@@ -176,32 +176,32 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public async Task InvokeAsync_With401Response_RecordsFailedAttempt()
         {
             // Arrange
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             string testIP = "203.0.113.53";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/unauthorized-endpoint";
-            
+
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
             {
                 // Skip test if we can't unblock the IP
                 return;
             }
-            
+
             // Clear logs before test to ensure clean state
             IPBlacklistMiddleware.ClearLogs();
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             // Check that a log was added
             var logs = IPBlacklistMiddleware.GetLogs();
@@ -220,32 +220,32 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public async Task InvokeAsync_With403Response_RecordsFailedAttempt()
         {
             // Arrange
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             string testIP = "203.0.113.54";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/forbidden-endpoint";
-            
+
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
             {
                 // Skip test if we can't unblock the IP
                 return;
             }
-            
+
             // Clear logs before test to ensure clean state
             IPBlacklistMiddleware.ClearLogs();
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             // Check that a log was added
             var logs = IPBlacklistMiddleware.GetLogs();
@@ -304,24 +304,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             // Arrange
             bool nextCalled = false;
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 nextCalled = true;
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             string testIP = "203.0.113.50";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
-            
+
             // Add IP to blacklist
             IPBlacklist.AddBannedIP(testIP, "Test blocking for InvalidEndpointTrackerMiddleware test");
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
             Assert.False(nextCalled, "Next delegate should not be called for blocked IP");
@@ -459,34 +459,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public async Task InvokeAsync_WithExistingEndpointReturning404_DoesNotRecordFailedAttempt()
         {
             // Arrange
-            RequestDelegate next = async (context) => 
+            RequestDelegate next = async (context) =>
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 // Write some content to simulate an endpoint that executed but returned 404
                 await context.Response.WriteAsync("{\"error\": \"User not found\"}");
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
             string testIP = "203.0.113.56";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/api/users/999"; // Existing endpoint but user not found
-            
+
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
             {
                 // Skip test if we can't unblock the IP
                 return;
             }
-            
+
             // Get initial log count to compare after
             int initialLogCount = IPBlacklistMiddleware.GetLogs().Count;
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             // Check that NO log was added (legitimate 404 from existing endpoint that wrote content)
             int newLogCount = IPBlacklistMiddleware.GetLogs().Count;
@@ -547,28 +547,28 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             // Arrange
             bool nextCalled = false;
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 nextCalled = true;
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             string testIP = "203.0.113.51";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
-            
+
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
             {
                 // Skip test if we can't unblock the IP
                 return;
             }
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             Assert.True(nextCalled, "Next delegate should be called for non-blocked IP");
         }
@@ -582,34 +582,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public async Task InvokeAsync_WithNonExistentEndpoint_RecordsFailedAttempt()
         {
             // Arrange
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 // Don't write any content - simulating a truly non-existent endpoint
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
             string testIP = "203.0.113.52";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/nonexistent-endpoint";
-            
+
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
             {
                 // Skip test if we can't unblock the IP
                 return;
             }
-            
+
             // Get initial log count to compare after
             int initialLogCount = IPBlacklistMiddleware.GetLogs().Count;
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             // Check that a log was added
             int newLogCount = IPBlacklistMiddleware.GetLogs().Count;
@@ -625,34 +625,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public async Task InvokeAsync_WithRootPath404_DoesNotRecordFailedAttempt()
         {
             // Arrange
-            RequestDelegate next = (context) => 
+            RequestDelegate next = (context) =>
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 // Don't write any content - simulating no endpoint at root
                 return Task.CompletedTask;
             };
-            
+
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
-            
+
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
             string testIP = "203.0.113.57";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/"; // Root path
-            
+
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
             {
                 // Skip test if we can't unblock the IP
                 return;
             }
-            
+
             // Get initial log count to compare after
             int initialLogCount = IPBlacklistMiddleware.GetLogs().Count;
-            
+
             // Act
             await middleware.InvokeAsync(context);
-            
+
             // Assert
             // Check that NO log was added (root path is excluded from tracking)
             int newLogCount = IPBlacklistMiddleware.GetLogs().Count;

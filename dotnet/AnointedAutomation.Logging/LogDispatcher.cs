@@ -17,7 +17,11 @@ namespace AnointedAutomation.Logging
     {
         private readonly int _capacity;
         private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
+#if NET9_0_OR_GREATER
+        private readonly Lock _sync = new();
+#else
         private readonly object _sync = new object();
+#endif
         private bool _buffering;
         private long _dropped;
         private bool _everSubscribed;

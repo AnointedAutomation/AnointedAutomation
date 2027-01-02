@@ -679,10 +679,10 @@ namespace AnointedAutomation.Analyzers
         {
             // Reading a helper's body needs that tree's semantic model. RS1030 discourages the call; it is made
             // once per delegate candidate, which is rare, and only for a method in the same compilation.
-            #pragma warning disable RS1030
+#pragma warning disable RS1030
             SyntaxNode node = reference.GetSyntax();
             SemanticModel model = compilation.GetSemanticModel(node.SyntaxTree);
-            #pragma warning restore RS1030
+#pragma warning restore RS1030
             SyntaxNode? bodyNode = BodyNode(node);
             return bodyNode == null ? null : model.GetOperation(bodyNode);
         }

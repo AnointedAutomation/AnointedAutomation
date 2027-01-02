@@ -273,20 +273,4 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
     }
 
-    public partial class AnointedClaimsTests
-    {
-
-        [Fact]
-        public void MissingSub_Throws()
-        {
-            Assert.Throws<InvalidOperationException>(() => Principal(new Claim("email", "a@b.c")).GetAnointedSubject());
-        }
-        /// <summary>A principal with the given claims.</summary>
-        /// <param name="claims">The claims.</param>
-        /// <returns>The principal.</returns>
-        private static ClaimsPrincipal Principal(params Claim[] claims)
-        {
-            return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
-        }
-    }
 }

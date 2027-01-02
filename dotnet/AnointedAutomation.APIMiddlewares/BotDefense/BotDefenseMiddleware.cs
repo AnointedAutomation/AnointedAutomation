@@ -425,7 +425,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return client != null && client.IsIPv4MappedToIPv6 ? client.MapToIPv4() : client;
         }
 
-        private async Task ServeZipBombAsync(HttpContext context, string ip)
+        private Task ServeZipBombAsync(HttpContext context, string ip)
         {
             byte[] bomb = ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
             context.Response.StatusCode = StatusCodes.Status200OK;
@@ -434,7 +434,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "BotDefense: Secrets-honeypot-banned IP returned (path " + context.Request.Path.Value + "), served zip bomb (" + bomb.Length + " bytes, expands to "
                 + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + AddressLog.ForLog(ip) + " " + ApiUtility.DescribeRequest(context)));
-            await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
+            return context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
         private static void Throttle(HttpContext context, string ip, string rule, TimeSpan retryAfter)
@@ -473,13 +473,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
         }
 
-        private async Task WriteBannedAsync(HttpContext context, string message)
+        private Task WriteBannedAsync(HttpContext context, string message)
         {
             bool withLink = _options.UnbanRequestUrl != null && WantsUnbanLink(context);
-            await WriteJsonAsync(context, message, withLink ? _options.UnbanRequestUrl : null);
+            return WriteJsonAsync(context, message, withLink ? _options.UnbanRequestUrl : null);
         }
 
-        private static async Task WriteJsonAsync(HttpContext context, string message, string? unbanRequestUrl = null)
+        private static Task WriteJsonAsync(HttpContext context, string message, string? unbanRequestUrl = null)
         {
             string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
                 + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture);
@@ -492,7 +492,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             byte[] body = Encoding.UTF8.GetBytes(json);
             context.Response.ContentType = "application/json";
             context.Response.ContentLength = body.Length;
-            await context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
+            return context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
         }
     }
 }

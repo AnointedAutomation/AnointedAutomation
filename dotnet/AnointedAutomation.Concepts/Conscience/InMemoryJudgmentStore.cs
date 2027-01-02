@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Conscience
     public sealed class InMemoryJudgmentStore : IJudgmentStore
     {
         private readonly Dictionary<string, JudgmentRecord> byKey = new Dictionary<string, JudgmentRecord>(StringComparer.Ordinal);
-        private readonly object gate = new object();
+        private readonly System.Threading.Lock gate = new System.Threading.Lock();
 
         /// <inheritdoc/>
         /// <exception cref="ArgumentNullException">The record is null.</exception>

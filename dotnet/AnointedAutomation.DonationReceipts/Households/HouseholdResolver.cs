@@ -347,7 +347,8 @@ namespace AnointedAutomation.DonationReceipts
 
             internal int First { get; }
 
-            internal int Joining { get; }        }
+            internal int Joining { get; }
+        }
 
         private sealed class HouseholdGroups
         {

@@ -34,7 +34,7 @@ namespace AnointedAutomation.Voice.Chat
 
         private readonly ChatRelayOptions _options;
         private readonly ConcurrentDictionary<IPAddress, int> _perAddress = new ConcurrentDictionary<IPAddress, int>();
-        private readonly object _reportGate = new object();
+        private readonly System.Threading.Lock _reportGate = new System.Threading.Lock();
         private readonly Dictionary<string, Queue<long>> _reportWindows = new Dictionary<string, Queue<long>>(StringComparer.Ordinal);
         private readonly IChatStore _store;
         private readonly VoiceTokenValidator _validator;
@@ -747,7 +747,7 @@ namespace AnointedAutomation.Voice.Chat
         {
             private readonly long _id;
             private readonly string _deviceId;
-            private readonly object _enqueueGate = new object();
+            private readonly System.Threading.Lock _enqueueGate = new System.Threading.Lock();
             private readonly RelayLifetime _lifetime;
             private readonly BoundedFrameQueue _queue = new BoundedFrameQueue(ConnectionQueueCapacity);
             private readonly TokenBucket _sends;
