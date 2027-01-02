@@ -19,6 +19,9 @@ namespace AnointedAutomation.Shopify
     public static class ShopifyMoney
     {
 
+        private const string AaDuplicateLiteral1 = "amount";
+        private const string AaDuplicateLiteral2 = "Shopify MoneyBag field '";
+
         /// <summary>
         /// Reads (<c>amount</c> as decimal, <c>currencyCode</c>) of <c>parent.setName.shopMoney</c>, like
         /// <see cref="TryRead"/>, but throws a <see cref="FormatException"/> naming the missing or invalid field
@@ -47,13 +50,13 @@ namespace AnointedAutomation.Shopify
         /// </summary>
         public static double ReadAmountDoubleOrFlatOrZero(JsonElement parent, string setName)
         {
-            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault("amount");
+            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault(AaDuplicateLiteral1);
             if (amount.TryGetDoubleLenient(out double d))
             {
                 return d;
             }
 
-            return parent.GetElementOrDefault("amount").TryGetDoubleLenient(out double flat) ? flat : 0;
+            return parent.GetElementOrDefault(AaDuplicateLiteral1).TryGetDoubleLenient(out double flat) ? flat : 0;
         }
 
         /// <summary>
@@ -62,7 +65,7 @@ namespace AnointedAutomation.Shopify
         /// </summary>
         public static double ReadAmountDoubleOrZero(JsonElement parent, string setName)
         {
-            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault("amount");
+            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault(AaDuplicateLiteral1);
             return amount.TryGetDoubleLenient(out double d) ? d : 0;
         }
 
@@ -94,7 +97,7 @@ namespace AnointedAutomation.Shopify
         /// </summary>
         public static bool TryReadAmount(JsonElement parent, string setName, out decimal amount)
         {
-            decimal? parsed = ShopMoneyElement(parent, setName).GetDecimalCoercedOrNull("amount", NumberStyles.Number);
+            decimal? parsed = ShopMoneyElement(parent, setName).GetDecimalCoercedOrNull(AaDuplicateLiteral1, NumberStyles.Number);
             amount = parsed.HasValue ? parsed.Value : 0m;
             return parsed.HasValue;
         }
@@ -115,21 +118,21 @@ namespace AnointedAutomation.Shopify
                 return "Shopify MoneyBag '" + setName + ".shopMoney' is missing or not an object.";
             }
 
-            if (money.GetElementOrDefault("amount").ValueKind == JsonValueKind.Undefined)
+            if (money.GetElementOrDefault(AaDuplicateLiteral1).ValueKind == JsonValueKind.Undefined)
             {
-                return "Shopify MoneyBag field '" + setName + ".shopMoney.amount' is missing.";
+                return AaDuplicateLiteral2 + setName + ".shopMoney.amount' is missing.";
             }
 
-            decimal? parsed = money.GetDecimalCoercedOrNull("amount", NumberStyles.Number);
+            decimal? parsed = money.GetDecimalCoercedOrNull(AaDuplicateLiteral1, NumberStyles.Number);
             if (!parsed.HasValue)
             {
-                return "Shopify MoneyBag field '" + setName + ".shopMoney.amount' is not a parseable decimal.";
+                return AaDuplicateLiteral2 + setName + ".shopMoney.amount' is not a parseable decimal.";
             }
 
             string? code = money.GetStringOrNull("currencyCode");
             if (string.IsNullOrEmpty(code))
             {
-                return "Shopify MoneyBag field '" + setName + ".shopMoney.currencyCode' is missing or empty.";
+                return AaDuplicateLiteral2 + setName + ".shopMoney.currencyCode' is missing or empty.";
             }
 
             amount = parsed.Value;

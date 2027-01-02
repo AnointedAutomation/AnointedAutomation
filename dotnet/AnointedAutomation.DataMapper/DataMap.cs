@@ -12,6 +12,8 @@ namespace AnointedAutomation.DataMapper
     /// </summary>
     public sealed class DataMap
     {
+        private const string PathQuote = " path '";
+
         private readonly ImmutableArray<ParsedMapping> _mappings;
 
         private DataMap(ImmutableArray<ParsedMapping> mappings)
@@ -117,7 +119,7 @@ namespace AnointedAutomation.DataMapper
                 string part = parts[i];
                 if (part.Length == 0)
                 {
-                    problems.Add("The " + pathType + " path '" + path + "' contains an empty segment.");
+                    problems.Add("The " + pathType + PathQuote + path + "' contains an empty segment.");
                     return new PathSegments(path, Array.Empty<PathSegment>(), 0);
                 }
 
@@ -130,7 +132,7 @@ namespace AnointedAutomation.DataMapper
                     name = part.Substring(0, part.Length - 2);
                     if (name.Length == 0)
                     {
-                        problems.Add("The " + pathType + " path '" + path + "' contains an empty array segment.");
+                        problems.Add("The " + pathType + PathQuote + path + "' contains an empty array segment.");
                         return new PathSegments(path, Array.Empty<PathSegment>(), 0);
                     }
                     arraySegmentCount++;
@@ -138,7 +140,7 @@ namespace AnointedAutomation.DataMapper
 
                 if (name.IndexOf('[') >= 0 || name.IndexOf(']') >= 0)
                 {
-                    problems.Add("The " + pathType + " path '" + path + "' contains invalid path syntax in segment '" + part + "'.");
+                    problems.Add("The " + pathType + PathQuote + path + "' contains invalid path syntax in segment '" + part + "'.");
                     return new PathSegments(path, Array.Empty<PathSegment>(), 0);
                 }
 

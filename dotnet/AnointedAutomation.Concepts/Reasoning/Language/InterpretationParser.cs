@@ -41,11 +41,18 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     /// </summary>
     public static class InterpretationParser
     {
+
+        private const string AaDuplicateLiteral1 = "relation";
+        private const string AaDuplicateLiteral2 = "truth";
+        private const string AaDuplicateLiteral3 = "explanation";
+        private const string AaDuplicateLiteral4 = "scripture";
+        private const string AaDuplicateLiteral5 = "sinIds";
+        private const string AaDuplicateLiteral6 = "reply";
         private const string ConfidenceFieldName = "confidence";
         private const string LanguageOwnerLabel = "prompt";
         private const string LanguageReplyKind = "Language";
 
-        private static readonly string[] AssertionFields = { "subject", "relation", "object" };
+        private static readonly string[] AssertionFields = { "subject", AaDuplicateLiteral1, "object" };
 
         private static readonly string[] ConceptFields = { "kind", "id" };
 
@@ -63,7 +70,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             CanonFacts.CharacterKind,
         });
 
-        private static readonly string[] RootFields = { "classification", "truth", "confidence", "explanation", "scripture", "sinIds", "assertions" };
+        private static readonly string[] RootFields = { "classification", AaDuplicateLiteral2, "confidence", AaDuplicateLiteral3, AaDuplicateLiteral4, AaDuplicateLiteral5, "assertions" };
 
         /// <summary>
         /// Parses a reply.
@@ -94,7 +101,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 throw LogRejected(
                     new InterpretationRejectedException(
                         ex is FormatException ? RejectionCode.InvalidReference : RejectionCode.OutOfRange,
-                        ex is ArgumentOutOfRangeException range && !string.IsNullOrEmpty(range.ParamName) ? range.ParamName : "reply",
+                        ex is ArgumentOutOfRangeException range && !string.IsNullOrEmpty(range.ParamName) ? range.ParamName : AaDuplicateLiteral6,
                         reply),
                     context,
                     reply);
@@ -103,7 +110,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
 
         internal static InterpretationRejectedException FromJson(JsonException exception, string reply)
         {
-            InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.MalformedJson, "reply", reply);
+            InterpretationRejectedException rejected = new InterpretationRejectedException(RejectionCode.MalformedJson, AaDuplicateLiteral6, reply);
             if (exception.LineNumber.HasValue && exception.BytePositionInLine.HasValue)
             {
                 rejected.Position = new ReplyPosition(exception.LineNumber.Value, exception.BytePositionInLine.Value);
@@ -267,13 +274,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         {
             if (string.IsNullOrWhiteSpace(reply))
             {
-                throw new InterpretationRejectedException(RejectionCode.EmptyReply, "reply", reply);
+                throw new InterpretationRejectedException(RejectionCode.EmptyReply, AaDuplicateLiteral6, reply);
             }
 
             using (JsonDocument document = JsonDocument.Parse(reply))
             {
                 JsonElement root = document.RootElement;
-                RequireExactFields(root, "reply", RootFields, reply);
+                RequireExactFields(root, AaDuplicateLiteral6, RootFields, reply);
 
                 List<ConceptRef> classification = new List<ConceptRef>();
                 foreach (JsonElement item in RequireArray(root, "classification", reply).EnumerateArray())
@@ -281,27 +288,27 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                     classification.Add(ReadConcept(item, "classification item", reply));
                 }
 
-                TruthValue truth = ReadTruth(RequireString(root, "truth", reply), "truth", reply);
+                TruthValue truth = ReadTruth(RequireString(root, AaDuplicateLiteral2, reply), AaDuplicateLiteral2, reply);
 
                 double confidence = ReadConfidence(root, reply);
 
-                string explanation = RequireString(root, "explanation", reply);
+                string explanation = RequireString(root, AaDuplicateLiteral3, reply);
                 if (string.IsNullOrWhiteSpace(explanation))
                 {
-                    throw new InterpretationRejectedException(RejectionCode.BlankField, "explanation", reply);
+                    throw new InterpretationRejectedException(RejectionCode.BlankField, AaDuplicateLiteral3, reply);
                 }
 
                 List<ScriptureReference> scripture = new List<ScriptureReference>();
-                foreach (JsonElement item in RequireArray(root, "scripture", reply).EnumerateArray())
+                foreach (JsonElement item in RequireArray(root, AaDuplicateLiteral4, reply).EnumerateArray())
                 {
                     string text = RequireStringValue(item, "scripture item", reply);
-                    scripture.Add(ReadReference(text, "scripture", reply, context));
+                    scripture.Add(ReadReference(text, AaDuplicateLiteral4, reply, context));
                 }
 
                 List<SinId> sinIds = new List<SinId>();
-                foreach (JsonElement item in RequireArray(root, "sinIds", reply).EnumerateArray())
+                foreach (JsonElement item in RequireArray(root, AaDuplicateLiteral5, reply).EnumerateArray())
                 {
-                    sinIds.Add(ReadSin(RequireStringValue(item, "sinIds item", reply), "sinIds", reply));
+                    sinIds.Add(ReadSin(RequireStringValue(item, "sinIds item", reply), AaDuplicateLiteral5, reply));
                 }
 
                 List<Assertion> assertions = new List<Assertion>();
@@ -310,7 +317,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                     RequireExactFields(item, "assertion", AssertionFields, reply);
                     assertions.Add(new Assertion(
                         ReadConcept(item.GetProperty("subject"), "assertion subject", reply),
-                        ReadRelation(RequireString(item, "relation", reply), reply),
+                        ReadRelation(RequireString(item, AaDuplicateLiteral1, reply), reply),
                         ReadConcept(item.GetProperty("object"), "assertion object", reply)));
                 }
 
@@ -368,7 +375,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out RelationKind relation)
                 || !relation.ToString().Equals(name, StringComparison.Ordinal) || relation == RelationKind.None)
             {
-                throw new InterpretationRejectedException(RejectionCode.InvalidChoice, "relation", reply);
+                throw new InterpretationRejectedException(RejectionCode.InvalidChoice, AaDuplicateLiteral1, reply);
             }
 
             return relation;

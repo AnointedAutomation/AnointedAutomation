@@ -12,6 +12,8 @@ namespace AnointedAutomation.Logging.Tests
     public class LogMessageTests
     {
 
+        private const string AaDuplicateLiteral1 = "Test message";
+
         [Fact]
         public async Task AsyncMethodDirectCall_LogsCorrectOperationName()
         {
@@ -258,7 +260,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             var messageType = MessageType.Informational;
-            var messageText = "Test message";
+            var messageText = AaDuplicateLiteral1;
             
             // Act
             var logMessage = new LogMessage(messageType, messageText);
@@ -574,7 +576,7 @@ namespace AnointedAutomation.Logging.Tests
         public void LogMessageEventArgs_Constructor_SetsLogProperty()
         {
             // Arrange
-            var logMessage = new LogMessage(MessageType.Informational, "Test message");
+            var logMessage = new LogMessage(MessageType.Informational, AaDuplicateLiteral1);
             
             // Act
             var args = new LogMessageEventArgs(logMessage);
@@ -602,7 +604,7 @@ namespace AnointedAutomation.Logging.Tests
             
             // Act
             LogMessage.MessageSourceSetter = newValue;
-            var logMessage = new LogMessage(MessageType.Informational, "Test message");
+            var logMessage = new LogMessage(MessageType.Informational, AaDuplicateLiteral1);
             
             // Cleanup (restore original value)
             LogMessage.MessageSourceSetter = originalValue;

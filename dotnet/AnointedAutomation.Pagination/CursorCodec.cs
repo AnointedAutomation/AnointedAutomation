@@ -13,6 +13,9 @@ namespace AnointedAutomation.Pagination
     /// </summary>
     public static class CursorCodec
     {
+
+        private const string AaDuplicateLiteral1 = "Malformed pagination cursor";
+        private const string AaDuplicateLiteral2 = "length";
         /// <summary>
         /// Decodes a cursor token and checks that its direction matches <paramref name="expectedDirection"/>.
         /// </summary>
@@ -115,7 +118,7 @@ namespace AnointedAutomation.Pagination
             }
             catch (FormatException ex)
             {
-                LogMessage.Warning("Malformed pagination cursor", ex, ("length", token.Length));
+                LogMessage.Warning(AaDuplicateLiteral1, ex, (AaDuplicateLiteral2, token.Length));
                 throw new CursorFormatException("The cursor token is not valid base64url.", ex);
             }
         }
@@ -172,7 +175,7 @@ namespace AnointedAutomation.Pagination
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("Malformed pagination cursor", ex, ("length", token.Length));
+                LogMessage.Warning(AaDuplicateLiteral1, ex, (AaDuplicateLiteral2, token.Length));
                 throw new CursorFormatException("The cursor token field '" + field + "' is not valid.", ex);
             }
         }
@@ -197,7 +200,7 @@ namespace AnointedAutomation.Pagination
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("Malformed pagination cursor", ex, ("length", token.Length));
+                LogMessage.Warning(AaDuplicateLiteral1, ex, (AaDuplicateLiteral2, token.Length));
                 throw new CursorFormatException("The cursor token is not valid JSON.", ex);
             }
         }

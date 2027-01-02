@@ -15,6 +15,7 @@ namespace AnointedAutomation.Imaging.QrCode
     /// </summary>
     public static class QrRenderer
     {
+        private const string HeightAttribute = "\" height=\"";
 
         /// <summary>
         /// Renders the matrix as an 8-bit grayscale PNG byte array.
@@ -75,9 +76,9 @@ namespace AnointedAutomation.Imaging.QrCode
             int dim = (matrix.Size + (2 * quietZone)) * moduleSize;
             StringBuilder sb = new StringBuilder();
             sb.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"").Append(dim)
-              .Append("\" height=\"").Append(dim).Append("\" viewBox=\"0 0 ").Append(dim)
+              .Append(HeightAttribute).Append(dim).Append("\" viewBox=\"0 0 ").Append(dim)
               .Append(' ').Append(dim).Append("\" shape-rendering=\"crispEdges\">");
-            sb.Append("<rect width=\"").Append(dim).Append("\" height=\"").Append(dim).Append("\" fill=\"#ffffff\"/>");
+            sb.Append("<rect width=\"").Append(dim).Append(HeightAttribute).Append(dim).Append("\" fill=\"#ffffff\"/>");
             for (int y = 0; y < matrix.Size; y++)
             {
                 for (int x = 0; x < matrix.Size; x++)
@@ -90,7 +91,7 @@ namespace AnointedAutomation.Imaging.QrCode
                     int py = (y + quietZone) * moduleSize;
                     sb.Append("<rect x=\"").Append(px.ToString(CultureInfo.InvariantCulture))
                       .Append("\" y=\"").Append(py.ToString(CultureInfo.InvariantCulture))
-                      .Append("\" width=\"").Append(moduleSize).Append("\" height=\"").Append(moduleSize)
+                      .Append("\" width=\"").Append(moduleSize).Append(HeightAttribute).Append(moduleSize)
                       .Append("\" fill=\"#000000\"/>");
                 }
             }

@@ -13,6 +13,8 @@ namespace AnointedAutomation.Workflows.Tests
     public class WorkflowGraphTests
     {
 
+        private const string AaDuplicateLiteral1 = "missing";
+
         /// <summary>
         /// Proves that callers cannot apply the internal Block event directly.
         /// </summary>
@@ -227,7 +229,7 @@ namespace AnointedAutomation.Workflows.Tests
                 {
                     new WorkflowStep("A", Array.Empty<string>()),
                     new WorkflowStep("A", Array.Empty<string>()),
-                    new WorkflowStep("B", new string[] { "missing" }),
+                    new WorkflowStep("B", new string[] { AaDuplicateLiteral1 }),
                     new WorkflowStep("C", new string[] { "D" }),
                     new WorkflowStep("D", new string[] { "C" })
                 }));
@@ -247,13 +249,13 @@ namespace AnointedAutomation.Workflows.Tests
             WorkflowDefinitionException exception = Assert.Throws<WorkflowDefinitionException>(
                 () => WorkflowGraph.Create(new List<WorkflowStep>
                 {
-                    new WorkflowStep("A", new string[] { "missing" })
+                    new WorkflowStep("A", new string[] { AaDuplicateLiteral1 })
                 }));
 
             WorkflowProblem problem = Assert.Single(exception.Problems);
             Assert.Equal("unknown-prerequisite", problem.Code);
             Assert.Contains("A", problem.StepIds);
-            Assert.Contains("missing", problem.StepIds);
+            Assert.Contains(AaDuplicateLiteral1, problem.StepIds);
             Assert.Equal(2, problem.StepIds.Count);
         }
         /// <summary>
@@ -314,7 +316,7 @@ namespace AnointedAutomation.Workflows.Tests
             });
             WorkflowSnapshot snapshot = graph.CreateSnapshot();
 
-            Assert.Throws<ArgumentException>(() => snapshot.StatusOf("missing"));
+            Assert.Throws<ArgumentException>(() => snapshot.StatusOf(AaDuplicateLiteral1));
         }
 
         /// <summary>

@@ -60,6 +60,15 @@ namespace AnointedAutomation.Repository.MySql.Tests
     public class GenericRepositoryTests
     {
 
+        private const string AaDuplicateLiteral1 = "Test1";
+        private const string AaDuplicateLiteral2 = "Test2";
+        private const string AaDuplicateLiteral3 = "Test3";
+        private const string AaDuplicateLiteral4 = "Desc1";
+        private const string AaDuplicateLiteral5 = "Desc2";
+        private const string AaDuplicateLiteral6 = "Desc3";
+        private const string AaDuplicateLiteral7 = "Alpha";
+        private const string AaDuplicateLiteral8 = "Updated";
+
         [Fact]
         public async Task AddAsync_ShouldAddEntity()
         {
@@ -85,9 +94,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
             List<TestEntity> entities = new List<TestEntity>
             {
-                new TestEntity { Name = "Test1", Description = "Desc1", CreatedAt = DateTime.Now },
-                new TestEntity { Name = "Test2", Description = "Desc2", CreatedAt = DateTime.Now },
-                new TestEntity { Name = "Test3", Description = "Desc3", CreatedAt = DateTime.Now }
+                new TestEntity { Name = AaDuplicateLiteral1, Description = AaDuplicateLiteral4, CreatedAt = DateTime.Now },
+                new TestEntity { Name = AaDuplicateLiteral2, Description = AaDuplicateLiteral5, CreatedAt = DateTime.Now },
+                new TestEntity { Name = AaDuplicateLiteral3, Description = AaDuplicateLiteral6, CreatedAt = DateTime.Now }
             };
 
             // Act
@@ -106,7 +115,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = await SeedAsync(context, "Test1", "Test2", "Test3");
+            GenericRepository<TestEntity> repository = await SeedAsync(context, AaDuplicateLiteral1, AaDuplicateLiteral2, AaDuplicateLiteral3);
 
             // Act
             int result = await repository.CountAsync();
@@ -120,10 +129,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = await SeedAsync(context, "Alpha", "Beta", "Alpha2");
+            GenericRepository<TestEntity> repository = await SeedAsync(context, AaDuplicateLiteral7, "Beta", "Alpha2");
 
             // Act
-            int result = await repository.CountAsync(e => e.Name != null && e.Name.StartsWith("Alpha"));
+            int result = await repository.CountAsync(e => e.Name != null && e.Name.StartsWith(AaDuplicateLiteral7));
 
             // Assert
             Assert.Equal(2, result);
@@ -185,9 +194,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
             GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = "Keep", Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Delete1", Description = "Desc2", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Delete2", Description = "Desc3", CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = "Keep", Description = AaDuplicateLiteral4, CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = "Delete1", Description = AaDuplicateLiteral5, CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = "Delete2", Description = AaDuplicateLiteral6, CreatedAt = DateTime.Now });
 
             // Act
             int deletedCount = await repository.DeleteRangeAsync(e => e.Name != null && e.Name.StartsWith("Delete"));
@@ -234,10 +243,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = await SeedAsync(context, "Alpha", "Beta", "Alpha2");
+            GenericRepository<TestEntity> repository = await SeedAsync(context, AaDuplicateLiteral7, "Beta", "Alpha2");
 
             // Act
-            IEnumerable<TestEntity> result = await repository.FindAsync(e => e.Name != null && e.Name.StartsWith("Alpha"));
+            IEnumerable<TestEntity> result = await repository.FindAsync(e => e.Name != null && e.Name.StartsWith(AaDuplicateLiteral7));
 
             // Assert
             Assert.NotNull(result);
@@ -250,8 +259,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
             GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = "Beta", Description = "Desc2", CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = AaDuplicateLiteral7, Description = AaDuplicateLiteral4, CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = "Beta", Description = AaDuplicateLiteral5, CreatedAt = DateTime.Now });
 
             // Act
             TestEntity? result = await repository.FindSingleAsync(e => e.Name == "Beta");
@@ -266,7 +275,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             using TestDbContext context = CreateInMemoryContext();
-            GenericRepository<TestEntity> repository = await SeedAsync(context, "Test1", "Test2", "Test3");
+            GenericRepository<TestEntity> repository = await SeedAsync(context, AaDuplicateLiteral1, AaDuplicateLiteral2, AaDuplicateLiteral3);
 
             // Act
             IEnumerable<TestEntity> result = await repository.GetAllAsync();
@@ -318,17 +327,17 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await repository.AddAsync(entity);
 
             // Act
-            entity.Name = "Updated";
+            entity.Name = AaDuplicateLiteral8;
             TestEntity result = await repository.UpdateAsync(entity);
 
             // Assert
             Assert.NotNull(result);
-            Assert.Equal("Updated", result.Name);
+            Assert.Equal(AaDuplicateLiteral8, result.Name);
 
             // Verify in database
             TestEntity? fromDb = await repository.GetByIdAsync(entity.Id);
             Assert.NotNull(fromDb);
-            Assert.Equal("Updated", fromDb.Name);
+            Assert.Equal(AaDuplicateLiteral8, fromDb.Name);
         }
         private static TestDbContext CreateInMemoryContext()
         {
@@ -342,9 +351,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         private static async Task<GenericRepository<TestEntity>> SeedAsync(TestDbContext context, string first, string second, string third)
         {
             GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
-            await repository.AddAsync(new TestEntity { Name = first, Description = "Desc1", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = second, Description = "Desc2", CreatedAt = DateTime.Now });
-            await repository.AddAsync(new TestEntity { Name = third, Description = "Desc3", CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = first, Description = AaDuplicateLiteral4, CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = second, Description = AaDuplicateLiteral5, CreatedAt = DateTime.Now });
+            await repository.AddAsync(new TestEntity { Name = third, Description = AaDuplicateLiteral6, CreatedAt = DateTime.Now });
             return repository;
         }
     }
@@ -467,12 +476,15 @@ namespace AnointedAutomation.Repository.MySql.Tests
     public class MySqlHelperTests
     {
 
+        private const string AaDuplicateLiteral1 = "AddLog";
+        private const string AaDuplicateLiteral2 = "Server=localhost;Database=test;";
+
         [Fact]
         public void AddLog_AddsLogToQueue()
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
 
@@ -499,7 +511,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             };
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
 
@@ -519,7 +531,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_EmptiesLogQueue()
         {
             // Arrange - Add some logs using reflection
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 1") });
@@ -669,7 +681,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             mockHelper.SetupProperty(x => x.ConnectionString);
             mockHelper.Setup(x => x.TestConnection()).Returns(true);
 
-            string connectionString = "Server=localhost;Database=test;";
+            string connectionString = AaDuplicateLiteral2;
 
             MySqlHelper.ClearLogs();
 
@@ -693,12 +705,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Act
             helper.Database = mockContext.Object;
             helper.DbName = "test-database";
-            helper.ConnectionString = "Server=localhost;Database=test;";
+            helper.ConnectionString = AaDuplicateLiteral2;
 
             // Assert
             Assert.Equal(mockContext.Object, helper.Database);
             Assert.Equal("test-database", helper.DbName);
-            Assert.Equal("Server=localhost;Database=test;", helper.ConnectionString);
+            Assert.Equal(AaDuplicateLiteral2, helper.ConnectionString);
         }
     }
 
@@ -777,14 +789,20 @@ namespace AnointedAutomation.Repository.MySql.Tests
     [Collection("MySqlHelperLogs")]
     public class MySqlHelperAsyncCrudTests
     {
+
+        private const string AaDuplicateLiteral1 = "Test1";
+        private const string AaDuplicateLiteral2 = "Desc1";
+        private const string AaDuplicateLiteral3 = "Test2";
+        private const string AaDuplicateLiteral4 = "Alpha";
+        private const string AaDuplicateLiteral5 = "Updated";
         [Fact]
         public async Task CountAsync_HandlesNullPredicate_ReturnsAllCount()
         {
             // Arrange
             MySqlHelper helper = new MySqlHelper();
             helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = "Test1", Description = "Desc1", CreatedAt = DateTime.Now });
-            await helper.CreateAsync(new TestEntity { Name = "Test2", Description = "Desc2", CreatedAt = DateTime.Now });
+            await helper.CreateAsync(new TestEntity { Name = AaDuplicateLiteral1, Description = AaDuplicateLiteral2, CreatedAt = DateTime.Now });
+            await helper.CreateAsync(new TestEntity { Name = AaDuplicateLiteral3, Description = "Desc2", CreatedAt = DateTime.Now });
 
             // Act - CountAsync explicitly handles null predicate by returning total count
             int result = await helper.CountAsync<TestEntity>(null);
@@ -797,10 +815,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task CountAsync_ShouldReturnFilteredCount_WhenPredicateProvided()
         {
             // Arrange
-            MySqlHelper helper = await SeedAsync("Alpha", "Beta", "Alpha2");
+            MySqlHelper helper = await SeedAsync(AaDuplicateLiteral4, "Beta", "Alpha2");
 
             // Act
-            int result = await helper.CountAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Alpha"));
+            int result = await helper.CountAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith(AaDuplicateLiteral4));
 
             // Assert
             Assert.Equal(2, result);
@@ -810,7 +828,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task CountAsync_ShouldReturnTotalCount_WhenNoPredicateProvided()
         {
             // Arrange
-            MySqlHelper helper = await SeedAsync("Test1", "Test2", "Test3");
+            MySqlHelper helper = await SeedAsync(AaDuplicateLiteral1, AaDuplicateLiteral3, "Test3");
 
             // Act
             int result = await helper.CountAsync<TestEntity>();
@@ -989,7 +1007,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task GetAllAsync_ShouldReturnAllEntities()
         {
             // Arrange
-            MySqlHelper helper = await SeedAsync("Test1", "Test2", "Test3");
+            MySqlHelper helper = await SeedAsync(AaDuplicateLiteral1, AaDuplicateLiteral3, "Test3");
 
             // Act
             List<TestEntity> result = await helper.GetAllAsync<TestEntity>();
@@ -1075,7 +1093,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Arrange
             MySqlHelper helper = new MySqlHelper();
             helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
+            await helper.CreateAsync(new TestEntity { Name = AaDuplicateLiteral4, Description = AaDuplicateLiteral2, CreatedAt = DateTime.Now });
 
             // Act
             List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Beta"));
@@ -1089,10 +1107,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public async Task GetFilteredAsync_ShouldReturnMatchingEntities()
         {
             // Arrange
-            MySqlHelper helper = await SeedAsync("Alpha", "Beta", "Alpha2");
+            MySqlHelper helper = await SeedAsync(AaDuplicateLiteral4, "Beta", "Alpha2");
 
             // Act
-            List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Alpha"));
+            List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith(AaDuplicateLiteral4));
 
             // Assert
             Assert.NotNull(result);
@@ -1133,17 +1151,17 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await helper.CreateAsync(entity);
 
             // Act
-            entity.Name = "Updated";
+            entity.Name = AaDuplicateLiteral5;
             TestEntity result = await helper.UpdateAsync(entity);
 
             // Assert
             Assert.NotNull(result);
-            Assert.Equal("Updated", result.Name);
+            Assert.Equal(AaDuplicateLiteral5, result.Name);
 
             // Verify in database
             TestEntity? fromDb = await helper.GetByIdAsync<TestEntity>(entity.Id);
             Assert.NotNull(fromDb);
-            Assert.Equal("Updated", fromDb.Name);
+            Assert.Equal(AaDuplicateLiteral5, fromDb.Name);
         }
 
         [Fact]
@@ -1186,7 +1204,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             MySqlHelper helper = new MySqlHelper();
             helper.Database = CreateInMemoryContext();
-            await helper.CreateAsync(new TestEntity { Name = first, Description = "Desc1", CreatedAt = DateTime.Now });
+            await helper.CreateAsync(new TestEntity { Name = first, Description = AaDuplicateLiteral2, CreatedAt = DateTime.Now });
             await helper.CreateAsync(new TestEntity { Name = second, Description = "Desc2", CreatedAt = DateTime.Now });
             await helper.CreateAsync(new TestEntity { Name = third, Description = "Desc3", CreatedAt = DateTime.Now });
             return helper;
@@ -1200,6 +1218,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
     public class MySqlHelperFactoryAdditionalTests
     {
 
+        private const string AaDuplicateLiteral1 = "_cache";
+
         [Fact]
         public void ClearCache_RemovesAllCachedInstances()
         {
@@ -1210,7 +1230,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Use reflection to access the private _cache field
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField(AaDuplicateLiteral1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1272,7 +1292,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Use reflection to pre-populate cache
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField(AaDuplicateLiteral1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1300,7 +1320,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Use reflection to access the private _cache field and pre-populate it
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField(AaDuplicateLiteral1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1327,7 +1347,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Use reflection to access the private _cache field
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField(AaDuplicateLiteral1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1367,7 +1387,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Use reflection to access the private _cache field
             System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
-                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                .GetField(AaDuplicateLiteral1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.NotNull(cacheField);
             ConcurrentDictionary<string, IMySqlHelper>? cache =
                 (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
@@ -1393,12 +1413,15 @@ namespace AnointedAutomation.Repository.MySql.Tests
     public class ConnectionStringBuilderEdgeCaseTests
     {
 
+        private const string AaDuplicateLiteral1 = "localhost";
+        private const string AaDuplicateLiteral2 = "testdb";
+
         [Fact]
         public void ConnectionStringBuilder_WithDefaultPort_UsesPort3306()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "pass";
 
@@ -1413,7 +1436,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithEmptyDatabase_ReturnsStringWithEmptyDatabase()
         {
             // Arrange
-            string server = "localhost";
+            string server = AaDuplicateLiteral1;
             string database = "";
             string username = "root";
             string password = "pass";
@@ -1429,8 +1452,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithEmptyPassword_ReturnsStringWithEmptyPassword()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "";
 
@@ -1445,7 +1468,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             string server = "";
-            string database = "testdb";
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "pass";
 
@@ -1461,8 +1484,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithEmptyUsername_ReturnsStringWithEmptyUser()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "";
             string password = "pass";
 
@@ -1477,8 +1500,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithMaxIntPort_IncludesMaxPort()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "pass";
             int port = int.MaxValue;
@@ -1494,8 +1517,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithNegativePort_IncludesNegativePort()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "pass";
             int port = -1;
@@ -1511,8 +1534,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithSpecialCharactersInPassword_IncludesSpecialCharacters()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "p@ss!word#123$%^&*";
 
@@ -1527,8 +1550,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithUnicodeCharacters_IncludesUnicodeCharacters()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "pass\u4e2d\u6587\u03b1\u03b2\u03b3";
 
@@ -1581,8 +1604,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ConnectionStringBuilder_WithZeroPort_IncludesZeroPort()
         {
             // Arrange
-            string server = "localhost";
-            string database = "testdb";
+            string server = AaDuplicateLiteral1;
+            string database = AaDuplicateLiteral2;
             string username = "root";
             string password = "pass";
             int port = 0;
@@ -1602,12 +1625,14 @@ namespace AnointedAutomation.Repository.MySql.Tests
     public class MySqlHelperLoggingEdgeCaseTests
     {
 
+        private const string AaDuplicateLiteral1 = "AddLog";
+
         [Fact]
         public void AddLog_WithMultipleLogs_MaintainsOrder()
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
 
@@ -1628,7 +1653,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_MultipleTimes_DoesNotThrow()
         {
             // Arrange
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test") });
@@ -1663,7 +1688,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log") });
@@ -1685,7 +1710,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             EventHandler<LogMessageEventArgs> handler = (sender, e) => capturedArgs = e;
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod(AaDuplicateLiteral1,
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.NotNull(addLogMethod);
             LogMessage testMessage = LogMessage.Warning("Test warning");

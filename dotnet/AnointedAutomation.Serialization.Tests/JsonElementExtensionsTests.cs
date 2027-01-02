@@ -15,6 +15,12 @@ namespace AnointedAutomation.Serialization.Tests
     public class JsonElementExtensionsTests
     {
 
+        private const string AaDuplicateLiteral1 = "missing";
+        private const string AaDuplicateLiteral2 = "9007199254740993";
+        private const string AaDuplicateLiteral3 = "Service Unavailable";
+        private const string AaDuplicateLiteral4 = "created";
+        private const string AaDuplicateLiteral5 = "created_at";
+
         private static readonly JsonElement NonObject = P("[1,2]");
         private static readonly JsonElement Undefined = default;
 
@@ -30,11 +36,11 @@ namespace AnointedAutomation.Serialization.Tests
 
             Assert.False(e.TryGetArray("text", out JsonElement notArray));
             Assert.Equal(JsonValueKind.Undefined, notArray.ValueKind);
-            Assert.False(e.TryGetArray("missing", out JsonElement missing));
+            Assert.False(e.TryGetArray(AaDuplicateLiteral1, out JsonElement missing));
             Assert.Equal(JsonValueKind.Undefined, missing.ValueKind);
 
             Assert.Empty(e.GetStringArray("text"));
-            Assert.Empty(e.GetStringArray("missing"));
+            Assert.Empty(e.GetStringArray(AaDuplicateLiteral1));
             Assert.Equal(new List<string> { "a", "b" }, e.GetStringArray("arr"));
         }
 
@@ -174,7 +180,7 @@ namespace AnointedAutomation.Serialization.Tests
         public void GetFirstNonBlankStringOrNull()
         {
             JsonElement e = P("{\"a\":\" \",\"b\":5,\"c\":\" x \",\"d\":\"y\"}");
-            Assert.Equal(" x ", e.GetFirstNonBlankStringOrNull("missing", "a", "b", "c", "d"));
+            Assert.Equal(" x ", e.GetFirstNonBlankStringOrNull(AaDuplicateLiteral1, "a", "b", "c", "d"));
             Assert.Null(e.GetFirstNonBlankStringOrNull("a", "b"));
             Assert.Null(e.GetFirstNonBlankStringOrNull(null));
         }
@@ -219,7 +225,7 @@ namespace AnointedAutomation.Serialization.Tests
                 expectedOrEmpty = expected;
             }
             Assert.Equal(expectedOrEmpty, V(json).GetStringOrEmpty("v"));
-            Assert.Null(V(json).GetStringOrNull("missing"));
+            Assert.Null(V(json).GetStringOrNull(AaDuplicateLiteral1));
         }
 
         [Theory]
@@ -263,8 +269,8 @@ namespace AnointedAutomation.Serialization.Tests
         {
             Assert.Equal(expected, V(json).GetStringOrToString("v"));
             Assert.Equal(expected, V(json).GetToStringOrEmpty("v"));
-            Assert.Null(V(json).GetStringOrToString("missing"));
-            Assert.Equal(string.Empty, V(json).GetToStringOrEmpty("missing"));
+            Assert.Null(V(json).GetStringOrToString(AaDuplicateLiteral1));
+            Assert.Equal(string.Empty, V(json).GetToStringOrEmpty(AaDuplicateLiteral1));
         }
 
         [Fact]
@@ -305,11 +311,11 @@ namespace AnointedAutomation.Serialization.Tests
         [Fact]
         public void Int64_IsExactAbove2Pow53()
         {
-            Assert.Equal(9007199254740993L, V("9007199254740993").GetInt64OrNull("v"));
+            Assert.Equal(9007199254740993L, V(AaDuplicateLiteral2).GetInt64OrNull("v"));
             Assert.Equal(9223372036854775807L, V("\"9223372036854775807\"").GetInt64CoercedOrNull("v"));
             Assert.Null(V("9223372036854775808").GetInt64OrNull("v"));
             Assert.Null(V("\"9223372036854775808\"").GetInt64CoercedOrNull("v"));
-            Assert.Equal("9007199254740993", V("9007199254740993").GetStringOrNumberStringOrNull("v"));
+            Assert.Equal(AaDuplicateLiteral2, V(AaDuplicateLiteral2).GetStringOrNumberStringOrNull("v"));
         }
 
         [Theory]
@@ -381,7 +387,7 @@ namespace AnointedAutomation.Serialization.Tests
         {
             Assert.Null(ResponseJson.TryParse(null));
             Assert.Null(ResponseJson.TryParse("   "));
-            Assert.Null(ResponseJson.TryParse("Service Unavailable"));
+            Assert.Null(ResponseJson.TryParse(AaDuplicateLiteral3));
             using (JsonDocument? d = ResponseJson.TryParse("{\"a\":1}"))
             {
                 Assert.NotNull(d);
@@ -403,27 +409,27 @@ namespace AnointedAutomation.Serialization.Tests
         {
             using (LogStoreCapture logs = LogStoreCapture.Start())
             {
-                Assert.Null(ResponseJson.TryParse("Service Unavailable"));
+                Assert.Null(ResponseJson.TryParse(AaDuplicateLiteral3));
 
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
                 Assert.StartsWith("System.Text.Json.Json", Assert.IsType<string>(log.ExceptionType));
-                Assert.DoesNotContain("Service Unavailable", Assert.IsType<string>(log.Message).Split('\n')[0]);
+                Assert.DoesNotContain(AaDuplicateLiteral3, Assert.IsType<string>(log.Message).Split('\n')[0]);
             }
         }
 
         [Fact]
         public void UnixSecondsFirst()
         {
-            DateTime? fromSecs = P("{\"created\":1700000000,\"created_at\":\"2020-01-01T00:00:00Z\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
+            DateTime? fromSecs = P("{\"created\":1700000000,\"created_at\":\"2020-01-01T00:00:00Z\"}").GetUnixSecondsOrIsoUtcOrNull(AaDuplicateLiteral4, AaDuplicateLiteral5);
             Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), fromSecs);
             Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromSecs).Kind);
 
-            DateTime? fromIso = P("{\"created\":\"1700000000\",\"created_at\":\"2020-01-01T05:00:00+05:00\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
+            DateTime? fromIso = P("{\"created\":\"1700000000\",\"created_at\":\"2020-01-01T05:00:00+05:00\"}").GetUnixSecondsOrIsoUtcOrNull(AaDuplicateLiteral4, AaDuplicateLiteral5);
             Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), fromIso);
             Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromIso).Kind);
 
-            Assert.Null(P("{\"created\":1.5,\"created_at\":\"nope\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
-            Assert.Null(P("{\"created\":99999999999999}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
+            Assert.Null(P("{\"created\":1.5,\"created_at\":\"nope\"}").GetUnixSecondsOrIsoUtcOrNull(AaDuplicateLiteral4, AaDuplicateLiteral5));
+            Assert.Null(P("{\"created\":99999999999999}").GetUnixSecondsOrIsoUtcOrNull(AaDuplicateLiteral4, AaDuplicateLiteral5));
         }
 
         // ---------------- dates

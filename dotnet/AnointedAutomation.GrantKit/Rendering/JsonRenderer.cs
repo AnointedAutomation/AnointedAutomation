@@ -16,6 +16,9 @@ namespace AnointedAutomation.GrantKit.Rendering
     /// </summary>
     public sealed class JsonRenderer : IReportRenderer
     {
+
+        private const string AaDuplicateLiteral1 = "answerId";
+        private const string AaDuplicateLiteral2 = "fieldId";
         /// <summary>Creates a JSON renderer.</summary>
         public JsonRenderer()
         {
@@ -84,11 +87,11 @@ namespace AnointedAutomation.GrantKit.Rendering
             }
             if (value == null || value.AnswerId == null)
             {
-                writer.WriteNull("answerId");
+                writer.WriteNull(AaDuplicateLiteral1);
             }
             else
             {
-                writer.WriteString("answerId", value.AnswerId);
+                writer.WriteString(AaDuplicateLiteral1, value.AnswerId);
             }
             if (value == null || value.answerVersion == null)
             {
@@ -126,8 +129,8 @@ namespace AnointedAutomation.GrantKit.Rendering
             {
                 SummaryAnswerUse row = summary.AnswersUsed[i];
                 writer.WriteStartObject();
-                writer.WriteString("fieldId", row.FieldId);
-                writer.WriteString("answerId", row.AnswerId);
+                writer.WriteString(AaDuplicateLiteral2, row.FieldId);
+                writer.WriteString(AaDuplicateLiteral1, row.AnswerId);
                 writer.WriteNumber("version", row.version);
                 writer.WriteEndObject();
             }
@@ -142,11 +145,11 @@ namespace AnointedAutomation.GrantKit.Rendering
                 writer.WriteString("message", finding.Message);
                 if (finding.FieldId == null)
                 {
-                    writer.WriteNull("fieldId");
+                    writer.WriteNull(AaDuplicateLiteral2);
                 }
                 else
                 {
-                    writer.WriteString("fieldId", finding.FieldId);
+                    writer.WriteString(AaDuplicateLiteral2, finding.FieldId);
                 }
                 if (finding.Path == null)
                 {

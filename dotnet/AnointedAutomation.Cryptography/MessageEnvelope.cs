@@ -252,6 +252,8 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static class MessageEnvelope
     {
+
+        private const string AaDuplicateLiteral1 = "A message can hold at most ";
         private const int ContentKeyLength = AesGcm256.KeyLength;
         private const int EphemeralKeyLength = X25519.KeyLength;
         private const byte Format = 0x01;
@@ -381,7 +383,7 @@ namespace AnointedAutomation.Cryptography
             int needed = devices.Count;
             if (needed > MaxRecipients)
             {
-                throw new ArgumentException("A message can hold at most " + MaxRecipients.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recipients.", nameof(devices));
+                throw new ArgumentException(AaDuplicateLiteral1 + MaxRecipients.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recipients.", nameof(devices));
             }
 
             byte[] ephemeralPrivateKey = SecretBuffer.Allocate(EphemeralKeyLength);
@@ -935,7 +937,7 @@ namespace AnointedAutomation.Cryptography
             ArgumentNullException.ThrowIfNull(randomness);
             if (content.Length > MaxContentBytes)
             {
-                throw new ArgumentOutOfRangeException(nameof(content), "A message can hold at most " + MaxContentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes.");
+                throw new ArgumentOutOfRangeException(nameof(content), AaDuplicateLiteral1 + MaxContentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes.");
             }
 
             if (randomness.EphemeralPrivateKey.Length != EphemeralKeyLength || randomness.ContentKey.Length != ContentKeyLength || randomness.ContentNonce.Length != NonceLength)
@@ -945,7 +947,7 @@ namespace AnointedAutomation.Cryptography
 
             if (devices.Count > MaxRecipients)
             {
-                throw new ArgumentException("A message can hold at most " + MaxRecipients.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recipients.", nameof(devices));
+                throw new ArgumentException(AaDuplicateLiteral1 + MaxRecipients.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recipients.", nameof(devices));
             }
         }
 

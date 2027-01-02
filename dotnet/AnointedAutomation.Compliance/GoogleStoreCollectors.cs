@@ -135,6 +135,12 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GooglePermissionsCollector : AppStoreCollector
     {
+
+        private const string AaDuplicateLiteral1 = "CallLog";
+        private const string AaDuplicateLiteral2 = "FusedLocationProviderClient";
+        private const string AaDuplicateLiteral3 = "LocationManager";
+        private const string AaDuplicateLiteral4 = "requestLocationUpdates";
+        private const string AaDuplicateLiteral5 = "manifest";
         private const string SmsManagerName = "SmsManager";
         private const string TelephonySmsName = "Telephony.Sms";
 
@@ -160,15 +166,15 @@ namespace AnointedAutomation.Compliance
             ["SEND_SMS"] = new[] { SmsManagerName, TelephonySmsName, "sendTextMessage" },
             ["RECEIVE_SMS"] = new[] { SmsManagerName, TelephonySmsName, "SMS_RECEIVED" },
             ["RECEIVE_MMS"] = new[] { SmsManagerName, TelephonySmsName },
-            ["READ_CALL_LOG"] = new[] { "CallLog" },
-            ["WRITE_CALL_LOG"] = new[] { "CallLog" },
-            ["PROCESS_OUTGOING_CALLS"] = new[] { "CallLog", "NEW_OUTGOING_CALL" },
+            ["READ_CALL_LOG"] = new[] { AaDuplicateLiteral1 },
+            ["WRITE_CALL_LOG"] = new[] { AaDuplicateLiteral1 },
+            ["PROCESS_OUTGOING_CALLS"] = new[] { AaDuplicateLiteral1, "NEW_OUTGOING_CALL" },
             ["READ_CONTACTS"] = new[] { "ContactsContract" },
             ["WRITE_CONTACTS"] = new[] { "ContactsContract" },
             ["GET_ACCOUNTS"] = new[] { "AccountManager" },
-            ["ACCESS_FINE_LOCATION"] = new[] { "FusedLocationProviderClient", "LocationManager", "getLastLocation", "requestLocationUpdates" },
-            ["ACCESS_COARSE_LOCATION"] = new[] { "FusedLocationProviderClient", "LocationManager", "getLastLocation", "requestLocationUpdates" },
-            ["ACCESS_BACKGROUND_LOCATION"] = new[] { "FusedLocationProviderClient", "LocationManager", "requestLocationUpdates" },
+            ["ACCESS_FINE_LOCATION"] = new[] { AaDuplicateLiteral2, AaDuplicateLiteral3, "getLastLocation", AaDuplicateLiteral4 },
+            ["ACCESS_COARSE_LOCATION"] = new[] { AaDuplicateLiteral2, AaDuplicateLiteral3, "getLastLocation", AaDuplicateLiteral4 },
+            ["ACCESS_BACKGROUND_LOCATION"] = new[] { AaDuplicateLiteral2, AaDuplicateLiteral3, AaDuplicateLiteral4 },
             ["CAMERA"] = new[] { "CameraX", "CameraManager", "android.hardware.camera" },
             ["RECORD_AUDIO"] = new[] { "AudioRecord", "MediaRecorder" },
             ["READ_CALENDAR"] = new[] { "CalendarContract" },
@@ -213,7 +219,7 @@ namespace AnointedAutomation.Compliance
                 result.status = ControlStatus.Pass;
                 result.Evidence.Add(new EvidenceItem
                 {
-                    Kind = "manifest",
+                    Kind = AaDuplicateLiteral5,
                     Description = "The manifest declares no permission.",
                     FilePath = Scan.AndroidManifests[0].Path,
                     line = 0
@@ -239,7 +245,7 @@ namespace AnointedAutomation.Compliance
 
                 result.Evidence.Add(new EvidenceItem
                 {
-                    Kind = "manifest",
+                    Kind = AaDuplicateLiteral5,
                     Description = "Sensitive permissions used by code: " + string.Join(", ", used) + ".",
                     FilePath = Scan.AndroidManifests[0].Path,
                     line = 0
@@ -250,7 +256,7 @@ namespace AnointedAutomation.Compliance
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
             {
-                Kind = "manifest",
+                Kind = AaDuplicateLiteral5,
                 Description = "The manifest declares only ordinary permissions: " + string.Join(", ", permissions) + ".",
                 FilePath = Scan.AndroidManifests[0].Path,
                 line = 0
@@ -313,6 +319,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GoogleBackgroundLocationCollector : AppStoreCollector
     {
+
+        private const string AaDuplicateLiteral1 = "ACCESS_BACKGROUND_LOCATION";
         /// <summary>
         /// Creates the collector.
         /// </summary>
@@ -341,7 +349,7 @@ namespace AnointedAutomation.Compliance
             }
 
             List<string> permissions = AllPermissions();
-            if (!permissions.Contains("ACCESS_BACKGROUND_LOCATION"))
+            if (!permissions.Contains(AaDuplicateLiteral1))
             {
                 NotApplicable(result, "The manifest does not request background location.");
                 return;
@@ -365,7 +373,7 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "Background location is requested without the FOREGROUND_SERVICE_LOCATION permission.",
-                    "ACCESS_BACKGROUND_LOCATION"));
+                    AaDuplicateLiteral1));
             }
 
             if (!hasLocationService)
@@ -373,7 +381,7 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "Background location is requested but no service declares android:foregroundServiceType=\"location\".",
-                    "ACCESS_BACKGROUND_LOCATION"));
+                    AaDuplicateLiteral1));
             }
 
             if (result.Findings.Count > 0)

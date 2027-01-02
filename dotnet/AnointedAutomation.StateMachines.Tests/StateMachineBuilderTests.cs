@@ -16,6 +16,8 @@ namespace AnointedAutomation.StateMachines.Tests
     public class StateMachineBuilderTests
     {
 
+        private const string AaDuplicateLiteral1 = "unlock";
+
         /// <summary>
         /// Proves an empty transition id is refused at the public boundary with <see cref="ArgumentException"/>.
         /// </summary>
@@ -89,7 +91,7 @@ namespace AnointedAutomation.StateMachines.Tests
                 .AddState(State.Closed, false)
                 .AddState(State.Locked, true)
                 .AddTransition("open", State.Closed, Trigger.Open, State.Open)
-                .AddTransition("unlock", State.Locked, Trigger.Unlock, State.Closed);
+                .AddTransition(AaDuplicateLiteral1, State.Locked, Trigger.Unlock, State.Closed);
 
             StateMachineDefinitionException exception = Assert.Throws<StateMachineDefinitionException>(() => builder.Build());
 
@@ -109,13 +111,13 @@ namespace AnointedAutomation.StateMachines.Tests
             StateMachineBuilder<State, Trigger> builder = new StateMachineBuilder<State, Trigger>()
                 .AddState(State.Closed, false)
                 .AddState(State.Locked, true)
-                .AddTransition("unlock", State.Locked, Trigger.Unlock, State.Closed);
+                .AddTransition(AaDuplicateLiteral1, State.Locked, Trigger.Unlock, State.Closed);
 
             StateMachineDefinitionException exception = Assert.Throws<StateMachineDefinitionException>(() => builder.Build());
 
             DefinitionProblem problem = Assert.Single(exception.Problems);
             Assert.Equal("terminal-source", problem.Code);
-            Assert.Equal("unlock", problem.TransitionId);
+            Assert.Equal(AaDuplicateLiteral1, problem.TransitionId);
         }
 
         /// <summary>

@@ -42,6 +42,8 @@ namespace AnointedAutomation.ETL.Cli
     /// <summary>File-backed job store.</summary>
     public sealed class FileJobStore : IJobStore
     {
+
+        private const string AaDuplicateLiteral1 = ".cancel";
         private readonly string directory;
 
         /// <summary>Creates a store.</summary>
@@ -78,7 +80,7 @@ namespace AnointedAutomation.ETL.Cli
         {
             RunId.Validate(runId);
             runId = Path.GetFileName(runId);
-            string path = Path.Combine(this.directory, runId + ".cancel");
+            string path = Path.Combine(this.directory, runId + AaDuplicateLiteral1);
             try
             {
                 if (File.Exists(path))
@@ -101,7 +103,7 @@ namespace AnointedAutomation.ETL.Cli
         {
             RunId.Validate(runId);
             runId = Path.GetFileName(runId);
-            string path = Path.Combine(this.directory, runId + ".cancel");
+            string path = Path.Combine(this.directory, runId + AaDuplicateLiteral1);
             return File.Exists(path);
         }
 
@@ -142,7 +144,7 @@ namespace AnointedAutomation.ETL.Cli
         {
             RunId.Validate(runId);
             runId = Path.GetFileName(runId);
-            string path = Path.Combine(this.directory, runId + ".cancel");
+            string path = Path.Combine(this.directory, runId + AaDuplicateLiteral1);
             WriteRestricted(path, DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
         }
 

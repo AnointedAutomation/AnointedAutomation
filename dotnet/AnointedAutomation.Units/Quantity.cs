@@ -10,6 +10,9 @@ namespace AnointedAutomation.Units
     /// </summary>
     public readonly struct Quantity
     {
+        private const string DimensionSeparator = " versus ";
+        private const string DimensionsMessagePrefix = ": the dimensions differ (";
+
         /// <summary>
         /// Creates a quantity and validates its inputs.
         /// </summary>
@@ -57,7 +60,7 @@ namespace AnointedAutomation.Units
             {
                 throw new InvalidOperationException(
                     "Cannot convert from " + Unit.Symbol + " to " + target.Symbol +
-                    ": the dimensions differ (" + Unit.Dimension + " versus " + target.Dimension + ").");
+                    DimensionsMessagePrefix + Unit.Dimension + DimensionSeparator + target.Dimension + ").");
             }
 
             if (Unit.TemperatureKind != target.TemperatureKind)
@@ -90,7 +93,7 @@ namespace AnointedAutomation.Units
             {
                 throw new InvalidOperationException(
                     "Cannot add " + left.Unit.Symbol + " and " + right.Unit.Symbol +
-                    ": the dimensions differ (" + left.Unit.Dimension + " versus " + right.Unit.Dimension + ").");
+                    DimensionsMessagePrefix + left.Unit.Dimension + DimensionSeparator + right.Unit.Dimension + ").");
             }
 
             if (left.Unit.TemperatureKind == TemperatureKind.Absolute && right.Unit.TemperatureKind == TemperatureKind.Absolute)
@@ -123,7 +126,7 @@ namespace AnointedAutomation.Units
             {
                 throw new InvalidOperationException(
                     "Cannot subtract " + right.Unit.Symbol + " from " + left.Unit.Symbol +
-                    ": the dimensions differ (" + left.Unit.Dimension + " versus " + right.Unit.Dimension + ").");
+                    DimensionsMessagePrefix + left.Unit.Dimension + DimensionSeparator + right.Unit.Dimension + ").");
             }
 
             double differenceSi = ToSi(left) - ToSi(right);

@@ -15,6 +15,8 @@ namespace AnointedAutomation.DonationReceipts.Statements
     /// </summary>
     public static class StatementBuilder
     {
+        private const string GiftPrefix = "Gift ";
+
         /// <summary>Builds the statements for one calendar year.</summary>
         /// <param name="organization">The charity that received the gifts. Not null.</param>
         /// <param name="donors">Every donor to group into households. Not null.</param>
@@ -143,7 +145,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
                         {
                             // The model rejects a cash-type gift without an amount, so this cannot happen for a gift
                             // built through its constructor; a silent zero would be worse than an error.
-                            throw new ArgumentException("Gift " + gift.Id + " is a cash-type gift without amountMinor.");
+                            throw new ArgumentException(GiftPrefix + gift.Id + " is a cash-type gift without amountMinor.");
                         }
 
                         // IRS Publication 526: the donor subtracts the value of goods or services, so the deductible
@@ -262,7 +264,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 }
                 if (!donorById.ContainsKey(gift.DonorId))
                 {
-                    throw new ArgumentException("Gift " + gift.Id + " references unknown donor " + gift.DonorId + ".");
+                    throw new ArgumentException(GiftPrefix + gift.Id + " references unknown donor " + gift.DonorId + ".");
                 }
 
                 List<Gift>? donorGifts;
@@ -341,7 +343,7 @@ namespace AnointedAutomation.DonationReceipts.Statements
             {
                 // IRS Publication 1771: the thresholds are US dollar amounts, so a statement of another currency has no
                 // rule this library can apply. The message names the gift so the caller can find it.
-                throw new ArgumentException("Gift " + included[0].Id + " currency " + included[0].Currency + " is not USD; IRS receipt rules apply to USD only.");
+                throw new ArgumentException(GiftPrefix + included[0].Id + " currency " + included[0].Currency + " is not USD; IRS receipt rules apply to USD only.");
             }
         }
 

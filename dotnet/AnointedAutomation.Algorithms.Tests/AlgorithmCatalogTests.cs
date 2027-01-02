@@ -11,6 +11,7 @@ namespace AnointedAutomation.Algorithms.Tests
     /// </summary>
     public class AlgorithmCatalogTests
     {
+        private const string WrapAdd = "wrap-add";
 
         /// <summary>
         /// Proves that an attribute with a blank text is refused, so a catalog entry never reaches a caller with an empty
@@ -20,7 +21,7 @@ namespace AnointedAutomation.Algorithms.Tests
         public void Attribute_BlankText_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1"));
+                () => new AlgorithmAttribute(WrapAdd, " ", "value (long)", "long", "wrap-add 1 => 1"));
             Assert.Throws<ArgumentException>(
                 () => new AlgorithmAttribute(string.Empty, "Wraps.", "value (long)", "long", "wrap-add 1 => 1"));
         }
@@ -100,7 +101,7 @@ namespace AnointedAutomation.Algorithms.Tests
             }
 
             AlgorithmInfo? add;
-            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out add));
+            Assert.True(AlgorithmCatalog.TryFind(WrapAdd, out add));
             Assert.NotNull(add);
             Assert.Equal(3, add.Parameters.Count);
             Assert.Equal("wrap-add 11 3 12 => 2", add.Example);
@@ -199,7 +200,7 @@ namespace AnointedAutomation.Algorithms.Tests
         public void Catalog_TryFind_IsCaseSensitive()
         {
             AlgorithmInfo? found;
-            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out found));
+            Assert.True(AlgorithmCatalog.TryFind(WrapAdd, out found));
             Assert.NotNull(found);
 
             AlgorithmInfo? missing;

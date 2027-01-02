@@ -62,6 +62,8 @@ namespace AnointedAutomation.Shopify.Bulk
     /// <summary>Runs and reads Shopify bulk operations.</summary>
     public sealed class ShopifyBulkOperationRunner
     {
+
+        private const string AaDuplicateLiteral1 = "An operation id is required.";
         /// <summary>Asks Shopify to cancel an operation.</summary>
         public const string CancelMutation =
             "mutation BulkOperationCancel($id: ID!) { bulkOperationCancel(id: $id) { bulkOperation { id status } userErrors { field message } } }";
@@ -114,7 +116,7 @@ namespace AnointedAutomation.Shopify.Bulk
         {
             if (string.IsNullOrWhiteSpace(id))
             {
-                throw new ArgumentException("An operation id is required.", nameof(id));
+                throw new ArgumentException(AaDuplicateLiteral1, nameof(id));
             }
             return _client.MutateAsync(new ShopifyGraphQlRequest(CancelMutation, new Dictionary<string, object?> { ["id"] = id }),
                 "bulkOperationCancel", cancellationToken);
@@ -125,7 +127,7 @@ namespace AnointedAutomation.Shopify.Bulk
         {
             if (string.IsNullOrWhiteSpace(id))
             {
-                throw new ArgumentException("An operation id is required.", nameof(id));
+                throw new ArgumentException(AaDuplicateLiteral1, nameof(id));
             }
             ShopifyGraphQlResponse r = await _client.QueryAsync(new ShopifyGraphQlRequest(NodeQuery,
                 new Dictionary<string, object?> { ["id"] = id }), cancellationToken).ConfigureAwait(false);
@@ -289,7 +291,7 @@ namespace AnointedAutomation.Shopify.Bulk
         {
             if (string.IsNullOrWhiteSpace(id))
             {
-                throw new ArgumentException("An operation id is required.", nameof(id));
+                throw new ArgumentException(AaDuplicateLiteral1, nameof(id));
             }
             DateTimeOffset deadline = _options.Clock.GetUtcNow() + _options.MaxWait;
             TimeSpan wait = _options.PollInterval;

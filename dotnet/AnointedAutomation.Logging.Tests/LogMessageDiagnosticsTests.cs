@@ -15,6 +15,10 @@ namespace AnointedAutomation.Logging.Tests
     public class LogMessageDiagnosticsTests
     {
 
+        private const string AaDuplicateLiteral1 = "initializer-only";
+        private const string AaDuplicateLiteral2 = "Owner.dll";
+        private const string AaDuplicateLiteral3 = "LogMessageDiagnosticsTests.cs";
+
         [Fact]
         public void Constructor_FromLambda_NamesTheEnclosingMethod()
         {
@@ -33,7 +37,7 @@ namespace AnointedAutomation.Logging.Tests
             bool raised = false;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (string.Equals(e.Log.Message, "initializer-only", StringComparison.Ordinal))
+                if (string.Equals(e.Log.Message, AaDuplicateLiteral1, StringComparison.Ordinal))
                 {
                     raised = true;
                 }
@@ -41,10 +45,10 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage.LogAdded += handler;
             try
             {
-                LogMessage log = new LogMessage { Message = "initializer-only" };
+                LogMessage log = new LogMessage { Message = AaDuplicateLiteral1 };
 
                 Assert.False(raised);
-                Assert.Equal("initializer-only", log.Message);
+                Assert.Equal(AaDuplicateLiteral1, log.Message);
             }
             finally
             {
@@ -58,7 +62,7 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void DescribeDeclaringType_NoDeclaringType_UsesOwnerName()
         {
-            Assert.Equal("Owner.dll", LogMessage.DescribeDeclaringType(null, "Owner.dll"));
+            Assert.Equal(AaDuplicateLiteral2, LogMessage.DescribeDeclaringType(null, AaDuplicateLiteral2));
         }
 
         /// <summary>
@@ -67,7 +71,7 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void DescribeDeclaringType_UsesDeclaringTypeName()
         {
-            Assert.Equal("App.Orders", LogMessage.DescribeDeclaringType("App.Orders", "Owner.dll"));
+            Assert.Equal("App.Orders", LogMessage.DescribeDeclaringType("App.Orders", AaDuplicateLiteral2));
         }
 
         [Fact]
@@ -104,7 +108,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage log = LogMessage.Error("caller check");
 
             Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
-            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.EndsWith(AaDuplicateLiteral3, log.CallerFilePath);
             Assert.True(log.callerLineNumber > 0);
             Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
         }
@@ -162,7 +166,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage log = LogMessage.Warning("async properties", ("orderId", 8));
 
             Assert.Equal(nameof(PropertyFactory_InAsyncMethod_RecordsSourceCaller), log.CallerMemberName);
-            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.EndsWith(AaDuplicateLiteral3, log.CallerFilePath);
             Assert.True(log.callerLineNumber > 0);
             Assert.DoesNotContain("MoveNext", log.LocalOperationName);
             Assert.StartsWith($"LogMessageDiagnosticsTests.{nameof(PropertyFactory_InAsyncMethod_RecordsSourceCaller)}:", log.LocalOperationName);
@@ -192,7 +196,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage log = LogMessage.Warning("caller properties", ("orderId", 7));
 
             Assert.Equal(nameof(PropertyFactory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
-            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.EndsWith(AaDuplicateLiteral3, log.CallerFilePath);
             Assert.True(log.callerLineNumber > 0);
             Assert.Equal($"LogMessageDiagnosticsTests.{nameof(PropertyFactory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
         }

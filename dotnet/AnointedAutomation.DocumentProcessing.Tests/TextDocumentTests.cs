@@ -11,6 +11,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
     /// </summary>
     public class TextDocumentTests
     {
+        private const string Line1 = "Line 1";
+        private const string Line2 = "Line 2";
+        private const string Line3 = "Line 3";
 
         /// <summary>
         /// Proves that blank lines are included in Lines and split the content into sections.
@@ -36,9 +39,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             TextDocument doc = TextDocument.Parse("Line 1\r\nLine 2\nLine 3\rLine 4");
 
             Assert.Equal(4, doc.Lines.Count);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal(Line1, doc.Lines[0].Text);
+            Assert.Equal(Line2, doc.Lines[1].Text);
+            Assert.Equal(Line3, doc.Lines[2].Text);
             Assert.Equal("Line 4", doc.Lines[3].Text);
             Assert.Equal(1, doc.Lines[0].LineNumber);
             Assert.Equal(2, doc.Lines[1].LineNumber);
@@ -55,9 +58,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             TextDocument doc = TextDocument.Parse("Line 1\r\nLine 2\r\nLine 3");
 
             Assert.Equal(3, doc.Lines.Count);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal(Line1, doc.Lines[0].Text);
+            Assert.Equal(Line2, doc.Lines[1].Text);
+            Assert.Equal(Line3, doc.Lines[2].Text);
         }
 
         /// <summary>
@@ -69,9 +72,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             TextDocument doc = TextDocument.Parse("Line 1\rLine 2\rLine 3");
 
             Assert.Equal(3, doc.Lines.Count);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal(Line1, doc.Lines[0].Text);
+            Assert.Equal(Line2, doc.Lines[1].Text);
+            Assert.Equal(Line3, doc.Lines[2].Text);
         }
 
         /// <summary>
@@ -108,9 +111,9 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             TextDocument doc = TextDocument.Parse("Line 1\nLine 2\r\nLine 3\rLine 4");
 
             Assert.Equal(4, doc.Lines.Count);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal(Line1, doc.Lines[0].Text);
+            Assert.Equal(Line2, doc.Lines[1].Text);
+            Assert.Equal(Line3, doc.Lines[2].Text);
             Assert.Equal("Line 4", doc.Lines[3].Text);
         }
 
@@ -185,11 +188,11 @@ namespace AnointedAutomation.DocumentProcessing.Tests
 
             Assert.Equal(3, doc.Lines.Count);
             Assert.Equal(1, doc.Lines[0].LineNumber);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
+            Assert.Equal(Line1, doc.Lines[0].Text);
             Assert.Equal(2, doc.Lines[1].LineNumber);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
+            Assert.Equal(Line2, doc.Lines[1].Text);
             Assert.Equal(3, doc.Lines[2].LineNumber);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal(Line3, doc.Lines[2].Text);
         }
 
         /// <summary>
@@ -217,8 +220,8 @@ namespace AnointedAutomation.DocumentProcessing.Tests
                 TextDocument doc = TextDocument.Parse(stream, System.Text.Encoding.UTF8);
 
                 Assert.Equal(2, doc.Lines.Count);
-                Assert.Equal("Line 1", doc.Lines[0].Text);
-                Assert.Equal("Line 2", doc.Lines[1].Text);
+                Assert.Equal(Line1, doc.Lines[0].Text);
+                Assert.Equal(Line2, doc.Lines[1].Text);
             }
         }
 

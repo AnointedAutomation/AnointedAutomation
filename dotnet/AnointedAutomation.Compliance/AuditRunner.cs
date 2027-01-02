@@ -15,6 +15,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public static class AuditRunner
     {
+
+        private const string AaDuplicateLiteral1 = "AuditRunner.Run: audit ";
         /// <summary>
         /// The fixed message a caller sees for a collector that threw; the exception's own message stays in the log.
         /// </summary>
@@ -95,7 +97,7 @@ namespace AnointedAutomation.Compliance
             }
             catch (OperationCanceledException ex)
             {
-                LogMessage.Warning("AuditRunner.Run: audit " + result.RunId + " (" + profile.Id + ") was canceled.", ex);
+                LogMessage.Warning(AaDuplicateLiteral1 + result.RunId + " (" + profile.Id + ") was canceled.", ex);
                 return Refuse(result, AuditOutcome.Canceled, "The audit was canceled before it finished.");
             }
             catch (IOException ex)
@@ -261,7 +263,7 @@ namespace AnointedAutomation.Compliance
             if (broken != null)
             {
                 // A collector that threw was not evaluated, so the run rests on partial evidence and cannot pass.
-                LogMessage.Warning("AuditRunner.Run: audit " + result.RunId + " is incomplete because collector " + broken.ControlId + " did not complete.");
+                LogMessage.Warning(AaDuplicateLiteral1 + result.RunId + " is incomplete because collector " + broken.ControlId + " did not complete.");
                 result.outcome = AuditOutcome.Incomplete;
                 result.Error = "The control " + broken.ControlId + " could not be evaluated, so the audit is incomplete.";
                 return;
@@ -283,7 +285,7 @@ namespace AnointedAutomation.Compliance
 
         private static AuditResult Incomplete(AuditResult result, AuditProfileInfo profile, Exception ex)
         {
-            LogMessage.Error("AuditRunner.Run: audit " + result.RunId + " (" + profile.Id + ") did not complete.", ex);
+            LogMessage.Error(AaDuplicateLiteral1 + result.RunId + " (" + profile.Id + ") did not complete.", ex);
             return Refuse(result, AuditOutcome.Incomplete, "The audit did not complete. " + DescribeFailure(ex));
         }
 

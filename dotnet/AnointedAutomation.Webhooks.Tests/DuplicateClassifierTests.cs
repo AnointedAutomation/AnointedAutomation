@@ -13,6 +13,8 @@ namespace AnointedAutomation.Webhooks.Tests
     /// </summary>
     public class DuplicateClassifierTests
     {
+
+        private const string AaDuplicateLiteral1 = "evt_1";
         /// <summary>
         /// Proves that a receipt naming another delivery id is refused for the same reason, so a caller that passed
         /// the wrong receipt is told at once.
@@ -77,7 +79,7 @@ namespace AnointedAutomation.Webhooks.Tests
             WebhookDelivery delivery = Delivery(TimeSpan.FromMinutes(-10));
             ReceiptState prior = new ReceiptState(
                 "acme",
-                "evt_1",
+                AaDuplicateLiteral1,
                 delivery.ReceivedAt.AddMinutes(-9));
 
             DeliveryFreshness freshness = DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5));
@@ -95,7 +97,7 @@ namespace AnointedAutomation.Webhooks.Tests
             WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
             ReceiptState prior = new ReceiptState(
                 "acme",
-                "evt_1",
+                AaDuplicateLiteral1,
                 delivery.ReceivedAt.AddMinutes(-2));
 
             DeliveryFreshness freshness = DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5));
@@ -111,7 +113,7 @@ namespace AnointedAutomation.Webhooks.Tests
         public void Classify_SameIdDifferentSource_PriorMismatchThrows()
         {
             WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
-            ReceiptState prior = new ReceiptState("other-provider", "evt_1", delivery.ReceivedAt);
+            ReceiptState prior = new ReceiptState("other-provider", AaDuplicateLiteral1, delivery.ReceivedAt);
 
             Assert.Throws<ArgumentException>(
                 () => DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5)));
@@ -126,7 +128,7 @@ namespace AnointedAutomation.Webhooks.Tests
         {
             WebhookDelivery delivery = new WebhookDelivery(
                 "acme",
-                "evt_1",
+                AaDuplicateLiteral1,
                 new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero),
                 null,
                 new byte[] { 1 },
@@ -146,9 +148,9 @@ namespace AnointedAutomation.Webhooks.Tests
         {
             DateTimeOffset seen = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero);
 
-            Assert.Throws<ArgumentNullException>(() => new ReceiptState(null!, "evt_1", seen));
+            Assert.Throws<ArgumentNullException>(() => new ReceiptState(null!, AaDuplicateLiteral1, seen));
             Assert.Throws<ArgumentNullException>(() => new ReceiptState("acme", null!, seen));
-            Assert.Throws<ArgumentException>(() => new ReceiptState(string.Empty, "evt_1", seen));
+            Assert.Throws<ArgumentException>(() => new ReceiptState(string.Empty, AaDuplicateLiteral1, seen));
             Assert.Throws<ArgumentException>(() => new ReceiptState("acme", " ", seen));
         }
 
@@ -162,7 +164,7 @@ namespace AnointedAutomation.Webhooks.Tests
             DateTimeOffset receivedAt = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero);
             return new WebhookDelivery(
                 "acme",
-                "evt_1",
+                AaDuplicateLiteral1,
                 receivedAt,
                 receivedAt + sentAge,
                 new byte[] { 1 },

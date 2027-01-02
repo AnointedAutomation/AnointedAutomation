@@ -48,6 +48,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal static class SecretMarkers
     {
+
+        private const string AaDuplicateLiteral1 = "The embedded safe call marker data '";
         /// <summary>
         /// The file name of the embedded marker data.
         /// </summary>
@@ -99,20 +101,20 @@ namespace AnointedAutomation.Compliance
             if (resourceName == null)
             {
                 throw new InvalidOperationException(
-                    "The embedded safe call marker data '" + ResourceSuffix + "' is missing from " + assembly.GetName().Name + ".");
+                    AaDuplicateLiteral1 + ResourceSuffix + "' is missing from " + assembly.GetName().Name + ".");
             }
 
             using Stream? stream = assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
             {
-                throw new InvalidOperationException("The embedded safe call marker data '" + resourceName + "' could not be opened.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + resourceName + "' could not be opened.");
             }
 
             using StreamReader reader = new StreamReader(stream);
             SecretSafeCallSet? markers = JsonSerializer.Deserialize<SecretSafeCallSet>(reader.ReadToEnd());
             if (markers == null)
             {
-                throw new InvalidOperationException("The embedded safe call marker data '" + resourceName + "' holds no markers.");
+                throw new InvalidOperationException(AaDuplicateLiteral1 + resourceName + "' holds no markers.");
             }
 
             return markers;

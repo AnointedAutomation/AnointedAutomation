@@ -19,6 +19,9 @@ namespace AnointedAutomation.A11yAudit
     /// </remarks>
     public static class WcagCoverage
     {
+
+        private const string AaDuplicateLiteral1 = "form-control-label";
+        private const string AaDuplicateLiteral2 = "Needs a browser.";
         /// <summary>The table row by row, in criterion order.</summary>
         private static readonly WcagCoverageRow[] RowList = new WcagCoverageRow[]
         {
@@ -38,7 +41,7 @@ namespace AnointedAutomation.A11yAudit
                 A11yLevel.A,
                 "The structure of headings, landmarks, lists, tables and labels is read from the HTML; region and table-caption ask a person.",
                 "heading-order", "page-has-heading-one", "empty-heading", "landmark-one-main", "landmark-unique", "region",
-                "list", "listitem", "td-headers-attr", "th-has-data-cells", "table-caption", "scope-attr-valid", "form-control-label"),
+                "list", "listitem", "td-headers-attr", "th-has-data-cells", "table-caption", "scope-attr-valid", AaDuplicateLiteral1),
             Manual("1.3.2", "Meaningful Sequence", A11yLevel.A, "The reading order needs a person."),
             Manual("1.3.3", "Sensory Characteristics", A11yLevel.A, "The wording of the instructions needs a person."),
             Manual("1.3.4", "Orientation", A11yLevel.AA, "Needs the stylesheet and a browser."),
@@ -85,7 +88,7 @@ namespace AnointedAutomation.A11yAudit
                 "A page with no h1 and an empty heading are failures; whether the words describe the content needs a person.",
                 "page-has-heading-one",
                 "empty-heading"),
-            Manual("2.4.7", "Focus Visible", A11yLevel.AA, "Needs a browser."),
+            Manual("2.4.7", "Focus Visible", A11yLevel.AA, AaDuplicateLiteral2),
             Partly(
                 "2.4.11",
                 "Focus Not Obscured (Minimum)",
@@ -120,8 +123,8 @@ namespace AnointedAutomation.A11yAudit
                 A11yLevel.AA,
                 "A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person.",
                 "html-lang-valid"),
-            Manual("3.2.1", "On Focus", A11yLevel.A, "Needs a browser."),
-            Manual("3.2.2", "On Input", A11yLevel.A, "Needs a browser."),
+            Manual("3.2.1", "On Focus", A11yLevel.A, AaDuplicateLiteral2),
+            Manual("3.2.2", "On Input", A11yLevel.A, AaDuplicateLiteral2),
             Manual("3.2.3", "Consistent Navigation", A11yLevel.AA, "Needs a person to compare the pages."),
             Manual("3.2.4", "Consistent Identification", A11yLevel.AA, "Needs a person to compare the pages."),
             Checked("3.2.6", "Consistent Help", A11yLevel.A, "consistent-help"),
@@ -131,7 +134,7 @@ namespace AnointedAutomation.A11yAudit
                 "Labels or Instructions",
                 A11yLevel.A,
                 "A field with no label is a failure; whether the label explains the input needs a person.",
-                "form-control-label"),
+                AaDuplicateLiteral1),
             Manual("3.3.3", "Error Suggestion", A11yLevel.AA, "Needs a failed submit."),
             Manual("3.3.4", "Error Prevention (Legal, Financial, Data)", A11yLevel.AA, "Needs a real submission."),
             Partly(
@@ -150,7 +153,7 @@ namespace AnointedAutomation.A11yAudit
                 "4.1.2",
                 "Name, Role, Value",
                 A11yLevel.A,
-                "frame-title", "button-name", "link-name", "form-control-label", "duplicate-id",
+                "frame-title", "button-name", "link-name", AaDuplicateLiteral1, "duplicate-id",
                 "aria-valid-attr", "aria-valid-attr-value", "aria-required-attr", "aria-allowed-role",
                 "aria-hidden-focusable"),
             Manual("4.1.3", "Status Messages", A11yLevel.AA, "Needs the running page and a screen reader.")

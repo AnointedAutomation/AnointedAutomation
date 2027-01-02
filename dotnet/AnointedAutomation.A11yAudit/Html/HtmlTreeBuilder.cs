@@ -13,6 +13,8 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     internal sealed class HtmlTreeBuilder
     {
+
+        private const string AaDuplicateLiteral1 = "template";
         /// <summary>The start tags that close an open paragraph.</summary>
         private static readonly HashSet<string> BlockTags = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -269,11 +271,11 @@ namespace AnointedAutomation.A11yAudit.Html
 
             if (_templateDepth > 0)
             {
-                if (token.Kind == HtmlTokenKind.StartTag && string.Equals(token.Name, "template", StringComparison.Ordinal))
+                if (token.Kind == HtmlTokenKind.StartTag && string.Equals(token.Name, AaDuplicateLiteral1, StringComparison.Ordinal))
                 {
                     _templateDepth++;
                 }
-                else if (token.Kind == HtmlTokenKind.EndTag && string.Equals(token.Name, "template", StringComparison.Ordinal))
+                else if (token.Kind == HtmlTokenKind.EndTag && string.Equals(token.Name, AaDuplicateLiteral1, StringComparison.Ordinal))
                 {
                     _templateDepth--;
                 }
@@ -309,7 +311,7 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <param name="token">The start tag token.</param>
         private void OpenElement(HtmlToken token)
         {
-            if (string.Equals(token.Name, "template", StringComparison.Ordinal))
+            if (string.Equals(token.Name, AaDuplicateLiteral1, StringComparison.Ordinal))
             {
                 _templateDepth = 1;
                 return;

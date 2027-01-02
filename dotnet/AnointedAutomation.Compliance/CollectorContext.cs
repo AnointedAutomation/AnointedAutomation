@@ -15,6 +15,9 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public sealed class CollectorContext
     {
+
+        private const string AaDuplicateLiteral1 = "CollectorContext.FileExists: the path '";
+        private const string AaDuplicateLiteral2 = "' is not valid.";
         /// <summary>
         /// The largest file the text reader will load, in bytes. Larger files are reported as unreadable rather than
         /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
@@ -232,17 +235,17 @@ namespace AnointedAutomation.Compliance
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not valid.", ex);
+                LogMessage.Warning(AaDuplicateLiteral1 + relativePath + AaDuplicateLiteral2, ex);
                 return false;
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' could not be resolved.", ex);
+                LogMessage.Warning(AaDuplicateLiteral1 + relativePath + "' could not be resolved.", ex);
                 return false;
             }
             catch (NotSupportedException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not supported.", ex);
+                LogMessage.Warning(AaDuplicateLiteral1 + relativePath + "' is not supported.", ex);
                 return false;
             }
 
@@ -321,7 +324,7 @@ namespace AnointedAutomation.Compliance
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("CollectorContext.IsScannable: the path '" + relativePath + "' is not valid.", ex);
+                LogMessage.Warning("CollectorContext.IsScannable: the path '" + relativePath + AaDuplicateLiteral2, ex);
                 return false;
             }
         }
@@ -454,7 +457,7 @@ namespace AnointedAutomation.Compliance
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the path '" + relativePath + "' is not valid.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the path '" + relativePath + AaDuplicateLiteral2, ex);
                 return false;
             }
         }

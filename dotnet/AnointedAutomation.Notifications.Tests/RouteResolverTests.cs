@@ -10,14 +10,16 @@ namespace AnointedAutomation.Notifications.Tests
 {
     public class RouteResolverTests
     {
+        private const string EmailChannel = "email";
+        private const string RecipientId = "recipient-1";
         /// <summary>
         /// Proves duplicate routes are considered once.
         /// </summary>
         [Fact]
         public void Resolve_DuplicateRoutes_ConsideredOnce()
         {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms", "sms" }, new HashSet<string>());
-            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "sms", "email" });
+            RecipientPreferences preferences = new RecipientPreferences(RecipientId, new List<string> { "sms", "sms" }, new HashSet<string>());
+            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "sms", EmailChannel });
             Assert.Equal("sms", route.Channel);
             Assert.Equal(1, route.Considered.Count(c => string.Equals(c, "sms", StringComparison.Ordinal)));
         }
@@ -28,7 +30,7 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Resolve_NoEligibleChannel_ReturnsNullChannel()
         {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string> { "sms" });
+            RecipientPreferences preferences = new RecipientPreferences(RecipientId, new List<string> { "sms" }, new HashSet<string> { "sms" });
             RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "sms" });
             Assert.Null(route.Channel);
             Assert.Equal(RouteOutcome.NoEligibleChannel, route.Outcome);
@@ -41,8 +43,8 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Resolve_PreferredAvailable_ReturnsPreferred()
         {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string>());
-            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
+            RecipientPreferences preferences = new RecipientPreferences(RecipientId, new List<string> { "sms" }, new HashSet<string>());
+            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { EmailChannel, "sms" });
             Assert.Equal("sms", route.Channel);
             Assert.Equal(RouteOutcome.Preferred, route.Outcome);
         }
@@ -53,9 +55,9 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Resolve_PreferredExcluded_ReturnsFallback()
         {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string> { "sms" });
-            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
-            Assert.Equal("email", route.Channel);
+            RecipientPreferences preferences = new RecipientPreferences(RecipientId, new List<string> { "sms" }, new HashSet<string> { "sms" });
+            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { EmailChannel, "sms" });
+            Assert.Equal(EmailChannel, route.Channel);
             Assert.Equal(RouteOutcome.Fallback, route.Outcome);
         }
 
@@ -65,9 +67,9 @@ namespace AnointedAutomation.Notifications.Tests
         [Fact]
         public void Resolve_SameInputs_SameResult()
         {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string>());
-            RouteResolution first = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
-            RouteResolution second = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
+            RecipientPreferences preferences = new RecipientPreferences(RecipientId, new List<string> { "sms" }, new HashSet<string>());
+            RouteResolution first = RouteResolver.Resolve(preferences, new List<string> { EmailChannel, "sms" });
+            RouteResolution second = RouteResolver.Resolve(preferences, new List<string> { EmailChannel, "sms" });
             Assert.Equal(first.Channel, second.Channel);
             Assert.Equal(first.Outcome, second.Outcome);
             Assert.Equal(first.Considered.Count, second.Considered.Count);
@@ -81,12 +83,12 @@ namespace AnointedAutomation.Notifications.Tests
         {
             Assert.Equal(0, (int)RouteOutcome.Unknown);
             Assert.Equal(RouteOutcome.Unknown, default(RouteOutcome));
-            RecipientPreferences preferred = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string>());
-            RecipientPreferences none = new RecipientPreferences("recipient-1", new List<string>(), new HashSet<string>());
+            RecipientPreferences preferred = new RecipientPreferences(RecipientId, new List<string> { "sms" }, new HashSet<string>());
+            RecipientPreferences none = new RecipientPreferences(RecipientId, new List<string>(), new HashSet<string>());
             Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string>()).Outcome);
-            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string> { "email", "sms" }).Outcome);
-            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string> { "email" }).Outcome);
-            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(none, new List<string> { "email" }).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string> { EmailChannel, "sms" }).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(preferred, new List<string> { EmailChannel }).Outcome);
+            Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(none, new List<string> { EmailChannel }).Outcome);
             Assert.NotEqual(RouteOutcome.Unknown, RouteResolver.Resolve(none, new List<string>()).Outcome);
         }
     }

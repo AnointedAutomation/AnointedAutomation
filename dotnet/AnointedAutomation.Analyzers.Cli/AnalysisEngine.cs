@@ -19,6 +19,8 @@ namespace AnointedAutomation.Analyzers.Cli
     /// </summary>
     internal static class AnalysisEngine
     {
+
+        private const string AaDuplicateLiteral1 = "anointed-analyze: the project '";
         /// <summary>
         /// The default time one project may take before it is logged and skipped.
         /// </summary>
@@ -56,20 +58,20 @@ namespace AnointedAutomation.Analyzers.Cli
                     catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                     {
                         LogMessage.Warning(
-                            "anointed-analyze: the project '" + project.Name + "' timed out while being analyzed; skipped.");
+                            AaDuplicateLiteral1 + project.Name + "' timed out while being analyzed; skipped.");
                         failures.Add(project.Name + ": the project timed out while being analyzed.");
                     }
                     catch (InvalidOperationException ex)
                     {
                         LogMessage.Warning(
-                            "anointed-analyze: the project '" + project.Name + "' could not be analyzed.",
+                            AaDuplicateLiteral1 + project.Name + "' could not be analyzed.",
                             ex);
                         RecordAnalysisFailure(project, ex, failures);
                     }
                     catch (ArgumentException ex)
                     {
                         LogMessage.Warning(
-                            "anointed-analyze: the project '" + project.Name + "' could not be analyzed.",
+                            AaDuplicateLiteral1 + project.Name + "' could not be analyzed.",
                             ex);
                         RecordAnalysisFailure(project, ex, failures);
                     }

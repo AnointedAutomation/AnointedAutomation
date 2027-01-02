@@ -15,6 +15,8 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class LogStoreThrottleTests
     {
+
+        private const string AaDuplicateLiteral1 = "same text";
         private DateTime _now = new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc);
 
         [Fact]
@@ -109,7 +111,7 @@ namespace AnointedAutomation.Logging.Tests
             int passed = 0;
             for (int i = 0; i < 8; i++)
             {
-                if (throttle.TryPass("Cat", MessageType.Warning, null, "same text"))
+                if (throttle.TryPass("Cat", MessageType.Warning, null, AaDuplicateLiteral1))
                 {
                     passed++;
                 }
@@ -124,8 +126,8 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(3, summary.Suppressed);
             Assert.Equal("Cat", summary.Category);
             Assert.Equal(MessageType.Warning, summary.Level);
-            Assert.Contains("same text", summary.Text);
-            Assert.True(throttle.TryPass("Cat", MessageType.Warning, null, "same text"));
+            Assert.Contains(AaDuplicateLiteral1, summary.Text);
+            Assert.True(throttle.TryPass("Cat", MessageType.Warning, null, AaDuplicateLiteral1));
         }
 
         [Fact]

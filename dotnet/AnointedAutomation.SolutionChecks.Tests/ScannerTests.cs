@@ -11,28 +11,32 @@ namespace AnointedAutomation.SolutionChecks.Tests;
 
 public sealed class ScannerTests
 {
+    private const string Configuration = "Release";
+    private const string Method = """
+        int Compute(int start) {
+            int result = start + 10;
+            for (int index = 0; index < 100; index++) {
+                result += index * start;
+                if (result > 500) result -= 2;
+            }
+            result = result * 5 - start;
+            return result + start * 3;
+        }
+        """;
+    private const string SolutionFileName = "Test.sln";
+
     [Fact]
     public void ConsecutiveScansReportDuplicates()
     {
-        string method = """
-            int Compute(int start) {
-                int result = start + 10;
-                for (int index = 0; index < 100; index++) {
-                    result += index * start;
-                    if (result > 500) result -= 2;
-                }
-                result = result * 5 - start;
-                return result + start * 3;
-            }
-            """;
+        string method = Method;
         (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", method) });
         try
         {
-            int first = RunAndCapture(solution, "Release", out string stdout, out _);
+            int first = RunAndCapture(solution, Configuration, out string stdout, out _);
             Assert.Equal(1, first);
 
             Assert.Contains("AA0020 duplicate declarations: 2", stdout);
-            int second = RunAndCapture(solution, "Release", out _, out _);
+            int second = RunAndCapture(solution, Configuration, out _, out _);
             Assert.Equal(1, second);
         }
         finally
@@ -44,17 +48,7 @@ public sealed class ScannerTests
     [Fact]
     public void DistinctMethodBodiesAreNotDuplicates()
     {
-        string method = """
-            int Compute(int start) {
-                int result = start + 10;
-                for (int index = 0; index < 100; index++) {
-                    result += index * start;
-                    if (result > 500) result -= 2;
-                }
-                result = result * 5 - start;
-                return result + start * 3;
-            }
-            """;
+        string method = Method;
         string different = """
             int Compute(int start) {
                 int total = 0;
@@ -67,7 +61,7 @@ public sealed class ScannerTests
         (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", different) });
         try
         {
-            int failures = RunAndCapture(solution, "Release", out _, out _);
+            int failures = RunAndCapture(solution, Configuration, out _, out _);
             Assert.Equal(0, failures);
         }
         finally
@@ -102,7 +96,7 @@ public sealed class ScannerTests
         WriteCsproj(Path.Combine(root, "B", "B.csproj"), "B.g.cs");
         File.WriteAllText(Path.Combine(root, "A", "A.cs"), "class A { " + shared + " }");
         File.WriteAllText(Path.Combine(root, "B", "B.g.cs"), "class B { " + shared + " }");
-        File.WriteAllText(Path.Combine(root, "Test.sln"),
+        File.WriteAllText(Path.Combine(root, SolutionFileName),
 @"Microsoft Visual Studio Solution File, Format Version 12.00
 
 Project(""{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}"") = ""A"", ""A\A.csproj"", ""{00000000-0000-0000-0000-000000000000}""
@@ -125,7 +119,7 @@ Global
     {00000000-0000-0000-0000-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
   EndGlobalSection
 EndGlobal");
-        int failures = RunAndCapture(Path.Combine(root, "Test.sln"), "Release", out _, out _);
+        int failures = RunAndCapture(Path.Combine(root, SolutionFileName), Configuration, out _, out _);
         Assert.Equal(0, failures);
         }
         finally
@@ -137,17 +131,7 @@ EndGlobal");
     [Fact]
     public void RenamedLocalsAndParametersAreDetectedAcrossProjects()
     {
-        string method = """
-            int Compute(int start) {
-                int result = start + 10;
-                for (int index = 0; index < 100; index++) {
-                    result += index * start;
-                    if (result > 500) result -= 2;
-                }
-                result = result * 5 - start;
-                return result + start * 3;
-            }
-            """;
+        string method = Method;
         string renamed = """
             int Calculate(int input) {
                 int sum = input + 10;
@@ -162,7 +146,7 @@ EndGlobal");
         (string root, string solution) = CreateSolution(new[] { ("A", method), ("B", renamed) });
         try
         {
-            int failures = RunAndCapture(solution, "Release", out _, out _);
+            int failures = RunAndCapture(solution, Configuration, out _, out _);
             Assert.Equal(1, failures);
         }
         finally
@@ -206,7 +190,7 @@ EndGlobal");
         }
         solutionText.Append("  EndGlobalSection\n");
         solutionText.Append("EndGlobal\n");
-        string solution = Path.Combine(root, "Test.sln");
+        string solution = Path.Combine(root, SolutionFileName);
         File.WriteAllText(solution, solutionText.ToString());
         return (root, solution);
     }

@@ -13,6 +13,8 @@ namespace AnointedAutomation.DonationReceipts.Rules
     /// </summary>
     public static class QuidProQuo
     {
+        private const string GiftPrefix = "Gift ";
+
         /// <summary>
         /// Computes the disclosure and the deductible split for one gift.
         /// </summary>
@@ -54,7 +56,7 @@ namespace AnointedAutomation.DonationReceipts.Rules
                 long? fairMarketValueMinor = benefit.FairMarketValueMinor;
                 if (!fairMarketValueMinor.HasValue)
                 {
-                    throw new ArgumentException("Gift " + gift.Id + " benefit '" + benefit.Description + "' needs fairMarketValueMinor.");
+                    throw new ArgumentException(GiftPrefix + gift.Id + " benefit '" + benefit.Description + "' needs fairMarketValueMinor.");
                 }
 
                 benefitValueMinor += fairMarketValueMinor.Value;
@@ -79,7 +81,7 @@ namespace AnointedAutomation.DonationReceipts.Rules
                 findings.Add(new ReceiptFinding(
                     "qpq.benefit-exceeds-payment",
                     ReceiptSeverity.Warning,
-                    "Gift " + gift.Id + " benefit value " + MoneyFormat.Usd(benefitValueMinor) + " exceeds the payment " + MoneyFormat.Usd(paymentMinor) + ", so the deductible amount is zero.",
+                    GiftPrefix + gift.Id + " benefit value " + MoneyFormat.Usd(benefitValueMinor) + " exceeds the payment " + MoneyFormat.Usd(paymentMinor) + ", so the deductible amount is zero.",
                     gift.Id));
             }
 
@@ -101,7 +103,7 @@ namespace AnointedAutomation.DonationReceipts.Rules
             long? payment = gift.AmountMinor;
             if (gift.Kind == GiftKind.NonCash || !payment.HasValue)
             {
-                throw new ArgumentException("Gift " + gift.Id + " quid pro quo needs a cash-type gift with amountMinor.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " quid pro quo needs a cash-type gift with amountMinor.");
             }
 
             return payment.Value;

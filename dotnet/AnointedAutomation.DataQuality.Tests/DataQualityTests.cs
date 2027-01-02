@@ -116,6 +116,9 @@ namespace AnointedAutomation.DataQuality.Tests
     public class FieldCheckTests
     {
 
+        private const string AaDuplicateLiteral1 = "email";
+        private const string AaDuplicateLiteral2 = "missing";
+
         /// <summary>
         /// A decimal range check reports out-of-range for values outside its inclusive bounds and not-a-number
         /// for non-decimal text, and passes bounds and null.
@@ -145,8 +148,8 @@ namespace AnointedAutomation.DataQuality.Tests
             Assert.Throws<ArgumentNullException>(() => new DecimalRangeCheck(null!, 0m, 1m));
             Assert.Throws<ArgumentException>(() => new DecimalRangeCheck("amount", 2m, 1m));
             Assert.Throws<ArgumentNullException>(() => new RegexCheck(null!, ".*"));
-            Assert.Throws<ArgumentNullException>(() => new RegexCheck("email", null!));
-            Assert.ThrowsAny<ArgumentException>(() => new RegexCheck("email", "("));
+            Assert.Throws<ArgumentNullException>(() => new RegexCheck(AaDuplicateLiteral1, null!));
+            Assert.ThrowsAny<ArgumentException>(() => new RegexCheck(AaDuplicateLiteral1, "("));
             Assert.Throws<ArgumentOutOfRangeException>(() => new QualityFinding(-1, "field", "rule", "code"));
         }
 
@@ -156,7 +159,7 @@ namespace AnointedAutomation.DataQuality.Tests
         [Fact]
         public void RegexCheck_FormatMismatchAndPass()
         {
-            RegexCheck check = new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+            RegexCheck check = new RegexCheck(AaDuplicateLiteral1, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
             Assert.Equal("regex", check.RuleId);
             Assert.Equal(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", check.Pattern);
@@ -174,9 +177,9 @@ namespace AnointedAutomation.DataQuality.Tests
 
             Assert.Equal("required", check.RuleId);
             Assert.Equal("name", check.Field);
-            Assert.Equal("missing", check.Check(null));
-            Assert.Equal("missing", check.Check(string.Empty));
-            Assert.Equal("missing", check.Check("   "));
+            Assert.Equal(AaDuplicateLiteral2, check.Check(null));
+            Assert.Equal(AaDuplicateLiteral2, check.Check(string.Empty));
+            Assert.Equal(AaDuplicateLiteral2, check.Check("   "));
             Assert.Null(check.Check("Alice"));
         }
     }
@@ -187,6 +190,20 @@ namespace AnointedAutomation.DataQuality.Tests
     public class DataQualityEngineTests
     {
 
+        private const string AaDuplicateLiteral1 = "amount";
+        private const string AaDuplicateLiteral10 = "first_name";
+        private const string AaDuplicateLiteral11 = "last_name";
+        private const string AaDuplicateLiteral12 = "alice";
+        private const string AaDuplicateLiteral13 = "  keep  ";
+        private const string AaDuplicateLiteral2 = "other";
+        private const string AaDuplicateLiteral3 = "value";
+        private const string AaDuplicateLiteral4 = "email";
+        private const string AaDuplicateLiteral5 = "Alice";
+        private const string AaDuplicateLiteral6 = "alice@example.com";
+        private const string AaDuplicateLiteral7 = "phone";
+        private const string AaDuplicateLiteral8 = "a@example.com";
+        private const string AaDuplicateLiteral9 = "Row 1";
+
         /// <summary>
         /// A decimal range check reports out-of-range and not-a-number findings and passes in-range and null
         /// values.
@@ -196,23 +213,23 @@ namespace AnointedAutomation.DataQuality.Tests
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["amount"] = "150" },
-                new Dictionary<string, string?> { ["amount"] = "abc" },
-                new Dictionary<string, string?> { ["amount"] = "50" },
-                new Dictionary<string, string?> { ["amount"] = null },
-                new Dictionary<string, string?> { ["other"] = "value" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral1] = "150" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral1] = "abc" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral1] = "50" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral1] = null },
+                new Dictionary<string, string?> { [AaDuplicateLiteral2] = AaDuplicateLiteral3 },
             };
-            IFieldCheck[] checks = new IFieldCheck[] { new DecimalRangeCheck("amount", 0m, 100m) };
+            IFieldCheck[] checks = new IFieldCheck[] { new DecimalRangeCheck(AaDuplicateLiteral1, 0m, 100m) };
 
             IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(rows, checks);
 
             Assert.Equal(2, findings.Count);
             Assert.Equal(0, findings[0].Row);
-            Assert.Equal("amount", findings[0].Field);
+            Assert.Equal(AaDuplicateLiteral1, findings[0].Field);
             Assert.Equal("decimal-range", findings[0].RuleId);
             Assert.Equal("out-of-range", findings[0].Code);
             Assert.Equal(1, findings[1].Row);
-            Assert.Equal("amount", findings[1].Field);
+            Assert.Equal(AaDuplicateLiteral1, findings[1].Field);
             Assert.Equal("decimal-range", findings[1].RuleId);
             Assert.Equal("not-a-number", findings[1].Code);
         }
@@ -227,9 +244,9 @@ namespace AnointedAutomation.DataQuality.Tests
             string input = new string('a', 30) + "!";
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["value"] = input },
+                new Dictionary<string, string?> { [AaDuplicateLiteral3] = input },
             };
-            IFieldCheck[] checks = new IFieldCheck[] { new RegexCheck("value", @"(a+)+$") };
+            IFieldCheck[] checks = new IFieldCheck[] { new RegexCheck(AaDuplicateLiteral3, @"(a+)+$") };
 
             using (LogStoreCapture logs = LogStoreCapture.Start())
             {
@@ -237,7 +254,7 @@ namespace AnointedAutomation.DataQuality.Tests
 
                 Assert.Single(findings);
                 Assert.Equal(0, findings[0].Row);
-                Assert.Equal("value", findings[0].Field);
+                Assert.Equal(AaDuplicateLiteral3, findings[0].Field);
                 Assert.Equal("regex", findings[0].RuleId);
                 Assert.Equal("check-timeout", findings[0].Code);
 
@@ -263,20 +280,20 @@ namespace AnointedAutomation.DataQuality.Tests
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["email"] = "not-an-email" },
-                new Dictionary<string, string?> { ["email"] = "alice@example.com" },
-                new Dictionary<string, string?> { ["other"] = "value" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = "not-an-email" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = AaDuplicateLiteral6 },
+                new Dictionary<string, string?> { [AaDuplicateLiteral2] = AaDuplicateLiteral3 },
             };
             IFieldCheck[] checks = new IFieldCheck[]
             {
-                new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
+                new RegexCheck(AaDuplicateLiteral4, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
             };
 
             IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(rows, checks);
 
             Assert.Single(findings);
             Assert.Equal(0, findings[0].Row);
-            Assert.Equal("email", findings[0].Field);
+            Assert.Equal(AaDuplicateLiteral4, findings[0].Field);
             Assert.Equal("regex", findings[0].RuleId);
             Assert.Equal("format-mismatch", findings[0].Code);
         }
@@ -290,9 +307,9 @@ namespace AnointedAutomation.DataQuality.Tests
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["name"] = "Alice" },
+                new Dictionary<string, string?> { ["name"] = AaDuplicateLiteral5 },
                 new Dictionary<string, string?> { ["name"] = "   " },
-                new Dictionary<string, string?> { ["other"] = "value" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral2] = AaDuplicateLiteral3 },
             };
             IFieldCheck[] checks = new IFieldCheck[] { new RequiredCheck("name") };
 
@@ -323,7 +340,7 @@ namespace AnointedAutomation.DataQuality.Tests
                 });
             List<IReadOnlyDictionary<string, string?>> rowsWithNull = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["name"] = "Alice" },
+                new Dictionary<string, string?> { ["name"] = AaDuplicateLiteral5 },
                 null!,
             };
             IReadOnlyList<IFieldCheck> checks = new IFieldCheck[] { new RequiredCheck("name") };
@@ -338,7 +355,7 @@ namespace AnointedAutomation.DataQuality.Tests
             ArgumentException normalizeBadRow = Assert.Throws<ArgumentException>(
                 () => DataQualityEngine.Normalize(rowsWithNull, plan));
             Assert.Equal("rows", normalizeBadRow.ParamName);
-            Assert.Contains("Row 1", normalizeBadRow.Message, StringComparison.Ordinal);
+            Assert.Contains(AaDuplicateLiteral9, normalizeBadRow.Message, StringComparison.Ordinal);
 
             Assert.Throws<ArgumentNullException>(
                 () => DataQualityEngine.Check(null!, checks));
@@ -348,7 +365,7 @@ namespace AnointedAutomation.DataQuality.Tests
             ArgumentException checkBadRow = Assert.Throws<ArgumentException>(
                 () => DataQualityEngine.Check(rowsWithNull, checks));
             Assert.Equal("rows", checkBadRow.ParamName);
-            Assert.Contains("Row 1", checkBadRow.Message, StringComparison.Ordinal);
+            Assert.Contains(AaDuplicateLiteral9, checkBadRow.Message, StringComparison.Ordinal);
 
             IReadOnlyList<IFieldCheck> checksWithNull = new IFieldCheck[]
             {
@@ -368,7 +385,7 @@ namespace AnointedAutomation.DataQuality.Tests
             ArgumentException duplicateBadRow = Assert.Throws<ArgumentException>(
                 () => DataQualityEngine.FindDuplicates(rowsWithNull, keyFields));
             Assert.Equal("rows", duplicateBadRow.ParamName);
-            Assert.Contains("Row 1", duplicateBadRow.Message, StringComparison.Ordinal);
+            Assert.Contains(AaDuplicateLiteral9, duplicateBadRow.Message, StringComparison.Ordinal);
 
             Assert.Throws<ArgumentException>(
                 () => DataQualityEngine.FindDuplicates(
@@ -389,16 +406,16 @@ namespace AnointedAutomation.DataQuality.Tests
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["email"] = null, ["phone"] = "1" },
-                new Dictionary<string, string?> { ["email"] = string.Empty, ["phone"] = "1" },
-                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = null },
-                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = "1" },
-                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = "1" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = null, [AaDuplicateLiteral7] = "1" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = string.Empty, [AaDuplicateLiteral7] = "1" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = AaDuplicateLiteral8, [AaDuplicateLiteral7] = null },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = AaDuplicateLiteral8, [AaDuplicateLiteral7] = "1" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = AaDuplicateLiteral8, [AaDuplicateLiteral7] = "1" },
             };
 
             DuplicateReport report = DataQualityEngine.FindDuplicates(
                 rows,
-                new string[] { "email", "phone" });
+                new string[] { AaDuplicateLiteral4, AaDuplicateLiteral7 });
 
             Assert.Equal(5, report.TotalRows);
             Assert.Equal(1, report.DistinctKeyCount);
@@ -422,20 +439,20 @@ namespace AnointedAutomation.DataQuality.Tests
             NormalizationPlan plan = new NormalizationPlan(
                 new Dictionary<string, IReadOnlyList<INormalizer>>
                 {
-                    ["first_name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
-                    ["last_name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
+                    [AaDuplicateLiteral10] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
+                    [AaDuplicateLiteral11] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
                 });
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["first_name"] = " Alice ", ["last_name"] = " Smith " },
-                new Dictionary<string, string?> { ["first_name"] = "alice", ["last_name"] = "SMITH" },
-                new Dictionary<string, string?> { ["first_name"] = "Alice", ["last_name"] = "Jones" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral10] = " Alice ", [AaDuplicateLiteral11] = " Smith " },
+                new Dictionary<string, string?> { [AaDuplicateLiteral10] = AaDuplicateLiteral12, [AaDuplicateLiteral11] = "SMITH" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral10] = AaDuplicateLiteral5, [AaDuplicateLiteral11] = "Jones" },
             };
             IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
 
             DuplicateReport report = DataQualityEngine.FindDuplicates(
                 normalized,
-                new string[] { "first_name", "last_name" });
+                new string[] { AaDuplicateLiteral10, AaDuplicateLiteral11 });
 
             Assert.True(report.HasDuplicates);
             Assert.Equal(1, report.DuplicateGroupCount);
@@ -447,7 +464,7 @@ namespace AnointedAutomation.DataQuality.Tests
             Assert.Equal(0, report.Groups[0].Rows[0]);
             Assert.Equal(1, report.Groups[0].Rows[1]);
             Assert.Equal(2, report.Groups[0].KeyValues.Count);
-            Assert.Equal("alice", report.Groups[0].KeyValues[0]);
+            Assert.Equal(AaDuplicateLiteral12, report.Groups[0].KeyValues[0]);
             Assert.Equal("smith", report.Groups[0].KeyValues[1]);
         }
 
@@ -460,12 +477,12 @@ namespace AnointedAutomation.DataQuality.Tests
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["email"] = "alice@example.com" },
-                new Dictionary<string, string?> { ["email"] = "bob@example.com" },
-                new Dictionary<string, string?> { ["email"] = "carol@example.com" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = AaDuplicateLiteral6 },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = "bob@example.com" },
+                new Dictionary<string, string?> { [AaDuplicateLiteral4] = "carol@example.com" },
             };
 
-            DuplicateReport report = DataQualityEngine.FindDuplicates(rows, new string[] { "email" });
+            DuplicateReport report = DataQualityEngine.FindDuplicates(rows, new string[] { AaDuplicateLiteral4 });
 
             Assert.False(report.HasDuplicates);
             Assert.Empty(report.Groups);
@@ -489,7 +506,7 @@ namespace AnointedAutomation.DataQuality.Tests
                         new CaseNormalizer(CaseMode.Lower),
                         new WhitespaceCollapseNormalizer(),
                     },
-                    ["email"] = new INormalizer[]
+                    [AaDuplicateLiteral4] = new INormalizer[]
                     {
                         new TrimNormalizer(),
                         new CaseNormalizer(CaseMode.Lower),
@@ -501,7 +518,7 @@ namespace AnointedAutomation.DataQuality.Tests
                 new Dictionary<string, string?>
                 {
                     ["name"] = "  HeLLo   WoRLd  ",
-                    ["email"] = " ALICE@Example.Com ",
+                    [AaDuplicateLiteral4] = " ALICE@Example.Com ",
                 },
             };
 
@@ -509,9 +526,9 @@ namespace AnointedAutomation.DataQuality.Tests
             IReadOnlyList<IReadOnlyDictionary<string, string?>> twice = DataQualityEngine.Normalize(once, plan);
 
             Assert.Equal("hello world", once[0]["name"]);
-            Assert.Equal("alice@example.com", once[0]["email"]);
+            Assert.Equal(AaDuplicateLiteral6, once[0][AaDuplicateLiteral4]);
             Assert.Equal(once[0]["name"], twice[0]["name"]);
-            Assert.Equal(once[0]["email"], twice[0]["email"]);
+            Assert.Equal(once[0][AaDuplicateLiteral4], twice[0][AaDuplicateLiteral4]);
         }
         /// <summary>
         /// Trimming then upper-casing one field returns new rows and leaves the input rows untouched.
@@ -532,16 +549,16 @@ namespace AnointedAutomation.DataQuality.Tests
             Dictionary<string, string?> inputRow = new Dictionary<string, string?>
             {
                 ["code"] = "  abc  ",
-                ["note"] = "  keep  ",
+                ["note"] = AaDuplicateLiteral13,
             };
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>> { inputRow };
 
             IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
 
             Assert.Equal("ABC", normalized[0]["code"]);
-            Assert.Equal("  keep  ", normalized[0]["note"]);
+            Assert.Equal(AaDuplicateLiteral13, normalized[0]["note"]);
             Assert.Equal("  abc  ", inputRow["code"]);
-            Assert.Equal("  keep  ", inputRow["note"]);
+            Assert.Equal(AaDuplicateLiteral13, inputRow["note"]);
             Assert.NotSame(inputRow, normalized[0]);
         }
 
@@ -561,7 +578,7 @@ namespace AnointedAutomation.DataQuality.Tests
                         new WhitespaceCollapseNormalizer(),
                         new CaseNormalizer(CaseMode.Lower),
                     },
-                    ["email"] = new INormalizer[]
+                    [AaDuplicateLiteral4] = new INormalizer[]
                     {
                         new TrimNormalizer(),
                         new CaseNormalizer(CaseMode.Lower),
@@ -573,30 +590,30 @@ namespace AnointedAutomation.DataQuality.Tests
                 new Dictionary<string, string?>
                 {
                     ["name"] = "  Alice  ",
-                    ["email"] = " ALICE@Example.Com ",
+                    [AaDuplicateLiteral4] = " ALICE@Example.Com ",
                 },
                 new Dictionary<string, string?>
                 {
                     ["name"] = "  Bob  ",
-                    ["email"] = "bob@example.com",
+                    [AaDuplicateLiteral4] = "bob@example.com",
                 },
             };
 
             IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
-            Assert.Equal("alice", normalized[0]["name"]);
-            Assert.Equal("alice@example.com", normalized[0]["email"]);
+            Assert.Equal(AaDuplicateLiteral12, normalized[0]["name"]);
+            Assert.Equal(AaDuplicateLiteral6, normalized[0][AaDuplicateLiteral4]);
 
             IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
                 new IFieldCheck[]
                 {
                     new RequiredCheck("name"),
-                    new DecimalRangeCheck("amount", 0m, 100m),
-                    new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
+                    new DecimalRangeCheck(AaDuplicateLiteral1, 0m, 100m),
+                    new RegexCheck(AaDuplicateLiteral4, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
                 });
             Assert.Empty(findings);
 
             DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized,
-                new string[] { "email" });
+                new string[] { AaDuplicateLiteral4 });
             Assert.False(duplicates.HasDuplicates);
             Assert.Empty(duplicates.Groups);
         }

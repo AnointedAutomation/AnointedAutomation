@@ -21,23 +21,29 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public static class ConscienceReplyParser
     {
+
+        private const string AaDuplicateLiteral1 = "upheld";
+        private const string AaDuplicateLiteral2 = "uncertainty";
+        private const string AaDuplicateLiteral3 = "lovingAlternative";
+        private const string AaDuplicateLiteral4 = "summary";
+        private const string AaDuplicateLiteral5 = "tenet";
         private const string FacetsField = "facets";
         private const string TenetsField = "tenets";
 
         private static readonly string[] AffectedFields = { "agentId", "effect" };
-        private static readonly string[] FacetFields = { "id", "upheld", "why" };
+        private static readonly string[] FacetFields = { "id", AaDuplicateLiteral1, "why" };
         private static readonly string[] RootFields =
         {
             "tenets",
             "facets",
             "affected",
             "certain",
-            "uncertainty",
-            "lovingAlternative",
-            "summary",
+            AaDuplicateLiteral2,
+            AaDuplicateLiteral3,
+            AaDuplicateLiteral4,
         };
 
-        private static readonly string[] TenetFields = { "tenet", "upheld", "why" };
+        private static readonly string[] TenetFields = { AaDuplicateLiteral5, AaDuplicateLiteral1, "why" };
 
         /// <summary>
         /// Parses a judgment reply.
@@ -101,22 +107,22 @@ namespace AnointedAutomation.Concepts.Conscience
                 ReadFacets(root, upheld, violated, reply);
                 List<Neighbor> affected = ReadAffected(root, action, reply);
                 bool certain = RequireBool(root, "certain", reply);
-                string uncertainty = RequireString(root, "uncertainty", reply);
+                string uncertainty = RequireString(root, AaDuplicateLiteral2, reply);
                 if (!certain && string.IsNullOrWhiteSpace(uncertainty))
                 {
-                    throw new InterpretationRejectedException(RejectionCode.BlankField, "uncertainty", reply);
+                    throw new InterpretationRejectedException(RejectionCode.BlankField, AaDuplicateLiteral2, reply);
                 }
 
-                string? lovingAlternative = ReadOptionalString(root, "lovingAlternative", reply);
-                string summary = RequireString(root, "summary", reply);
+                string? lovingAlternative = ReadOptionalString(root, AaDuplicateLiteral3, reply);
+                string summary = RequireString(root, AaDuplicateLiteral4, reply);
                 if (string.IsNullOrWhiteSpace(summary))
                 {
-                    throw new InterpretationRejectedException(RejectionCode.BlankField, "summary", reply);
+                    throw new InterpretationRejectedException(RejectionCode.BlankField, AaDuplicateLiteral4, reply);
                 }
 
                 if (certain && violated.Count > 0 && string.IsNullOrWhiteSpace(lovingAlternative))
                 {
-                    throw new InterpretationRejectedException(RejectionCode.BlankField, "lovingAlternative", reply);
+                    throw new InterpretationRejectedException(RejectionCode.BlankField, AaDuplicateLiteral3, reply);
                 }
 
                 return new JudgmentReply(tenets, (upheld, violated), affected, certain, uncertainty, lovingAlternative, summary);
@@ -216,7 +222,7 @@ namespace AnointedAutomation.Concepts.Conscience
                     throw new InterpretationRejectedException(RejectionCode.WrongFields, FacetsField, reply);
                 }
 
-                answers.Add(id, RequireBool(item, "upheld", reply));
+                answers.Add(id, RequireBool(item, AaDuplicateLiteral1, reply));
                 if (string.IsNullOrWhiteSpace(RequireString(item, "why", reply)))
                 {
                     throw new InterpretationRejectedException(RejectionCode.BlankField, "facets why", reply);
@@ -307,15 +313,15 @@ namespace AnointedAutomation.Concepts.Conscience
             Dictionary<Tenet, bool> tenets = new Dictionary<Tenet, bool>();
             foreach (JsonElement item in array.EnumerateArray())
             {
-                RequireExactFields(item, "tenet", TenetFields, reply);
-                string name = RequireString(item, "tenet", reply);
+                RequireExactFields(item, AaDuplicateLiteral5, TenetFields, reply);
+                string name = RequireString(item, AaDuplicateLiteral5, reply);
                 Tenet tenet = ReadTenet(name, reply);
                 if (tenets.ContainsKey(tenet))
                 {
                     throw new InterpretationRejectedException(RejectionCode.WrongFields, TenetsField, reply);
                 }
 
-                tenets.Add(tenet, RequireBool(item, "upheld", reply));
+                tenets.Add(tenet, RequireBool(item, AaDuplicateLiteral1, reply));
                 if (string.IsNullOrWhiteSpace(RequireString(item, "why", reply)))
                 {
                     throw new InterpretationRejectedException(RejectionCode.BlankField, "tenets why", reply);

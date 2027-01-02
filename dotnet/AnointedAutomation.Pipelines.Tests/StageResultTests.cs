@@ -11,6 +11,8 @@ namespace AnointedAutomation.Pipelines.Tests
     public class StageResultTests
     {
 
+        private const string AaDuplicateLiteral1 = "reason";
+
         /// <summary>
         /// Proves <see cref="StageResult{T}.Fail"/> rejects a blank reason with ArgumentException.
         /// </summary>
@@ -19,7 +21,7 @@ namespace AnointedAutomation.Pipelines.Tests
         {
             ArgumentException exception = Assert.Throws<ArgumentException>(() => StageResult<int>.Fail(" "));
 
-            Assert.Equal("reason", exception.ParamName);
+            Assert.Equal(AaDuplicateLiteral1, exception.ParamName);
         }
         /// <summary>
         /// Proves <see cref="StageResult{T}.Stop"/> rejects a white-space reason with ArgumentException.
@@ -29,7 +31,7 @@ namespace AnointedAutomation.Pipelines.Tests
         {
             ArgumentException exception = Assert.Throws<ArgumentException>(() => StageResult<int>.Stop(" "));
 
-            Assert.Equal("reason", exception.ParamName);
+            Assert.Equal(AaDuplicateLiteral1, exception.ParamName);
         }
 
         /// <summary>
@@ -40,7 +42,7 @@ namespace AnointedAutomation.Pipelines.Tests
         {
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => StageResult<int>.Stop(null!));
 
-            Assert.Equal("reason", exception.ParamName);
+            Assert.Equal(AaDuplicateLiteral1, exception.ParamName);
         }
     }
 }

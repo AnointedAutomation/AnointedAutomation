@@ -22,6 +22,10 @@ namespace AnointedAutomation.Deliverability.Dmarc
     /// </summary>
     public static class DmarcChecker
     {
+
+        private const string AaDuplicateLiteral1 = " URI ";
+        private const string AaDuplicateLiteral2 = "dmarc.policy-invalid";
+        private const string AaDuplicateLiteral3 = "quarantine";
         private const string DmarcRecordPrefix = "The DMARC record at ";
         private const string DmarcSyntaxCode = "dmarc.syntax";
 
@@ -107,7 +111,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     report.Add(Finding(
                         "dmarc.report-uri-scheme",
                         DeliverabilitySeverity.Error,
-                        "The " + tagName + " URI " + uri + " at " + publishingDomain + " does not use mailto or https, so receivers cannot send a report to it.",
+                        "The " + tagName + AaDuplicateLiteral1 + uri + " at " + publishingDomain + " does not use mailto or https, so receivers cannot send a report to it.",
                         uri,
                         FindingLinks.DmarcTags));
                 }
@@ -256,7 +260,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     report.Add(Finding(
                         DmarcSyntaxCode,
                         DeliverabilitySeverity.Error,
-                        "The " + tagName + " URI " + uri + " at " + publishingDomain + " names no destination domain.",
+                        "The " + tagName + AaDuplicateLiteral1 + uri + " at " + publishingDomain + " names no destination domain.",
                         uri,
                         FindingLinks.DmarcTags));
                     continue;
@@ -281,7 +285,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 report.Add(Finding(
                     "dmarc.report-uri-unauthorized",
                     DeliverabilitySeverity.Warning,
-                    "The " + tagName + " URI " + uri + " at " + publishingDomain + " sends reports to " + target + ", which publishes no v=DMARC1 TXT record at " + authorizationName + " to authorize them.",
+                    "The " + tagName + AaDuplicateLiteral1 + uri + " at " + publishingDomain + " sends reports to " + target + ", which publishes no v=DMARC1 TXT record at " + authorizationName + " to authorize them.",
                     uri,
                     FindingLinks.DmarcExternal));
             }
@@ -620,7 +624,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
             if (policyIndex < 0)
             {
                 report.Add(Finding(
-                    "dmarc.policy-invalid",
+                    AaDuplicateLiteral2,
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " has no p tag, and RFC 7489 requires one that names the policy.",
                     record,
@@ -641,7 +645,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 if (policy == null)
                 {
                     report.Add(Finding(
-                        "dmarc.policy-invalid",
+                        AaDuplicateLiteral2,
                         DeliverabilitySeverity.Error,
                         DmarcRecordPrefix + publishingDomain + " sets p=" + tags[policyIndex].Value + ", which is not none, quarantine or reject.",
                         tags[policyIndex].Raw,
@@ -662,7 +666,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
             if (subdomain == null)
             {
                 report.Add(Finding(
-                    "dmarc.policy-invalid",
+                    AaDuplicateLiteral2,
                     DeliverabilitySeverity.Error,
                     DmarcRecordPrefix + publishingDomain + " sets sp=" + tag.Value + ", which is not none, quarantine or reject.",
                     tag.Raw,
@@ -714,7 +718,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
         {
             string lower = value.ToLowerInvariant();
             if (string.Equals(lower, "none", StringComparison.Ordinal)
-                || string.Equals(lower, "quarantine", StringComparison.Ordinal)
+                || string.Equals(lower, AaDuplicateLiteral3, StringComparison.Ordinal)
                 || string.Equals(lower, "reject", StringComparison.Ordinal))
             {
                 return lower;
@@ -811,7 +815,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
             {
                 return 0;
             }
-            if (string.Equals(name, "quarantine", StringComparison.Ordinal))
+            if (string.Equals(name, AaDuplicateLiteral3, StringComparison.Ordinal))
             {
                 return 1;
             }
@@ -827,7 +831,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
             {
                 return DmarcPolicy.NoneMonitor;
             }
-            if (string.Equals(name, "quarantine", StringComparison.Ordinal))
+            if (string.Equals(name, AaDuplicateLiteral3, StringComparison.Ordinal))
             {
                 return DmarcPolicy.Quarantine;
             }

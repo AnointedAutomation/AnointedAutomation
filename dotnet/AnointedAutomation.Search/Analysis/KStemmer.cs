@@ -18,6 +18,9 @@ public sealed class KStemmer
 {
   private const int MaxWordLen = 50;
 
+  private const string Romania = "romania";
+  private const string Thailand = "thailand";
+
   private static readonly char[] ation = "ation".ToCharArray();
 
   private static readonly string[][] countryNationality = {
@@ -132,17 +135,17 @@ public sealed class KStemmer
     new[] { "paraguayan", "paraguay" },
     new[] { "peruvian", "peru" },
     new[] { "portuguese", "portugal" },
-    new[] { "romanian", "romania" },
-    new[] { "rumania", "romania" },
-    new[] { "rumanian", "romania" },
+    new[] { "romanian", Romania },
+    new[] { "rumania", Romania },
+    new[] { "rumanian", Romania },
     new[] { "russian", "russia" },
     new[] { "rwandan", "rwanda" },
     new[] { "samoan", "samoa" },
     new[] { "scottish", "scotland" },
     new[] { "serb", "serbia" },
     new[] { "serbian", "serbia" },
-    new[] { "siam", "thailand" },
-    new[] { "siamese", "thailand" },
+    new[] { "siam", Thailand },
+    new[] { "siamese", Thailand },
     new[] { "slovakia", "slovak" },
     new[] { "slovakian", "slovak" },
     new[] { "slovenian", "slovenia" },
@@ -155,7 +158,7 @@ public sealed class KStemmer
     new[] { "taiwanese", "taiwan" },
     new[] { "tanzanian", "tanzania" },
     new[] { "texan", "texas" },
-    new[] { "thai", "thailand" },
+    new[] { "thai", Thailand },
     new[] { "tunisian", "tunisia" },
     new[] { "turkish", "turkey" },
     new[] { "ugandan", "uganda" },

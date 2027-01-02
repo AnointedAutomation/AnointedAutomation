@@ -10,6 +10,8 @@ namespace AnointedAutomation.ETL.Cli
     /// </summary>
     public static class RunId
     {
+
+        private const string AaDuplicateLiteral1 = "The run id is invalid.";
         /// <summary>Validates a run id.</summary>
         /// <param name="runId">The run id.</param>
         public static void Validate(string runId)
@@ -21,17 +23,17 @@ namespace AnointedAutomation.ETL.Cli
 
             if (runId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                throw new ArgumentException("The run id is invalid.", nameof(runId));
+                throw new ArgumentException(AaDuplicateLiteral1, nameof(runId));
             }
 
             if (runId.IndexOf(Path.DirectorySeparatorChar) >= 0 || runId.IndexOf(Path.AltDirectorySeparatorChar) >= 0)
             {
-                throw new ArgumentException("The run id is invalid.", nameof(runId));
+                throw new ArgumentException(AaDuplicateLiteral1, nameof(runId));
             }
 
             if (string.Equals(runId, ".", StringComparison.Ordinal) || string.Equals(runId, "..", StringComparison.Ordinal))
             {
-                throw new ArgumentException("The run id is invalid.", nameof(runId));
+                throw new ArgumentException(AaDuplicateLiteral1, nameof(runId));
             }
         }
     }

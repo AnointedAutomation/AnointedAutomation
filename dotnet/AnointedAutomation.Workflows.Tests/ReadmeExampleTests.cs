@@ -12,6 +12,8 @@ namespace AnointedAutomation.Workflows.Tests
     /// </summary>
     public class ReadmeExampleTests
     {
+
+        private const string AaDuplicateLiteral1 = "fetch";
         /// <summary>
         /// Proves the exact README example produces the expected ready steps.
         /// </summary>
@@ -20,18 +22,18 @@ namespace AnointedAutomation.Workflows.Tests
         {
             WorkflowGraph graph = WorkflowGraph.Create(new List<WorkflowStep>
             {
-                new WorkflowStep("fetch", Array.Empty<string>()),
-                new WorkflowStep("parse", new string[] { "fetch" }),
-                new WorkflowStep("save", new string[] { "fetch" })
+                new WorkflowStep(AaDuplicateLiteral1, Array.Empty<string>()),
+                new WorkflowStep("parse", new string[] { AaDuplicateLiteral1 }),
+                new WorkflowStep("save", new string[] { AaDuplicateLiteral1 })
             });
 
             WorkflowSnapshot snapshot = graph.CreateSnapshot();
 
             List<string> ready = new List<string>(graph.GetReadySteps(snapshot));
-            Assert.Equal(new string[] { "fetch" }, ready);
+            Assert.Equal(new string[] { AaDuplicateLiteral1 }, ready);
 
-            snapshot = graph.Apply(snapshot, "fetch", StepEvent.Start);
-            snapshot = graph.Apply(snapshot, "fetch", StepEvent.Succeed);
+            snapshot = graph.Apply(snapshot, AaDuplicateLiteral1, StepEvent.Start);
+            snapshot = graph.Apply(snapshot, AaDuplicateLiteral1, StepEvent.Succeed);
 
             ready = new List<string>(graph.GetReadySteps(snapshot));
             Assert.Equal(new string[] { "parse", "save" }, ready);

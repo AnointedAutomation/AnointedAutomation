@@ -8,6 +8,8 @@ namespace AnointedAutomation.Concepts
 {
     public static partial class VirtueCatalog
     {
+
+        private const string AaDuplicateLiteral1 = "Matthew 25:36";
         private const string FruitOfSpiritReference = "Galatians 5:22";
 
         /// <summary>
@@ -69,9 +71,9 @@ namespace AnointedAutomation.Concepts
             entries.Add(Entry(VirtueId.Atonement, "Atonement", VirtueCategory.JusticeAndMercy, "Sirach 3:30 says almsgiving atones for sin.", 1.0, new[] { typeof(Justice) }, Ref("Romans 3:25"), Ref("Leviticus 16:30")));
             entries.Add(Entry(VirtueId.FeedingTheHungry, "FeedingTheHungry", VirtueCategory.JusticeAndMercy, "Tobit 1:16-17 records food given to the hungry.", 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref("Matthew 25:35"), Ref("Isaiah 58:7")));
             entries.Add(Entry(VirtueId.GivingDrink, "GivingDrink", VirtueCategory.JusticeAndMercy, string.Empty, 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref("Matthew 25:35"), Ref("Matthew 10:42")));
-            entries.Add(Entry(VirtueId.ClothingTheNaked, "ClothingTheNaked", VirtueCategory.JusticeAndMercy, "Tobit 1:17 records clothing given to the naked.", 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref("Matthew 25:36"), Ref("Isaiah 58:7")));
-            entries.Add(Entry(VirtueId.CaringForTheSick, "CaringForTheSick", VirtueCategory.JusticeAndMercy, "Sirach 38:1-15 honors the physician and calls for prayer in sickness.", 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref("Matthew 25:36"), Ref("James 5:14")));
-            entries.Add(Entry(VirtueId.VisitingThePrisoner, "VisitingThePrisoner", VirtueCategory.JusticeAndMercy, string.Empty, 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref("Matthew 25:36"), Ref("Hebrews 13:3")));
+            entries.Add(Entry(VirtueId.ClothingTheNaked, "ClothingTheNaked", VirtueCategory.JusticeAndMercy, "Tobit 1:17 records clothing given to the naked.", 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref(AaDuplicateLiteral1), Ref("Isaiah 58:7")));
+            entries.Add(Entry(VirtueId.CaringForTheSick, "CaringForTheSick", VirtueCategory.JusticeAndMercy, "Sirach 38:1-15 honors the physician and calls for prayer in sickness.", 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref(AaDuplicateLiteral1), Ref("James 5:14")));
+            entries.Add(Entry(VirtueId.VisitingThePrisoner, "VisitingThePrisoner", VirtueCategory.JusticeAndMercy, string.Empty, 0.0, new[] { typeof(LoveFacet), typeof(Mercy) }, Ref(AaDuplicateLiteral1), Ref("Hebrews 13:3")));
 
             // Courage and endurance.
             entries.Add(Entry(VirtueId.CourageousFaith, "CourageousFaith", VirtueCategory.CourageAndEndurance, "1 Maccabees 2:59-60 remembers Hananiah, Azariah and Mishael, who believed and were saved from the flame, and Daniel, rescued from the lions' mouth.", 0.0, new[] { typeof(Faithfulness) }, Ref("Joshua 1:9"), Ref("Daniel 3:17-18")));

@@ -19,6 +19,8 @@ namespace AnointedAutomation.DataMigration
     /// </summary>
     public sealed class DataMigrationEngine
     {
+
+        private const string AaDuplicateLiteral1 = "fuzzy:";
         /// <summary>The version of the matching rules.</summary>
         private const string EngineVersion = "1.0.0";
 
@@ -231,7 +233,7 @@ namespace AnointedAutomation.DataMigration
             if (evaluation.AcceptedEdges.Count == 0)
             {
                 groups.Add(new MatchGroup(
-                    "fuzzy:" + members[0].SourceId,
+                    AaDuplicateLiteral1 + members[0].SourceId,
                     members,
                     MatchGroupKind.Rejected,
                     null,
@@ -299,7 +301,7 @@ namespace AnointedAutomation.DataMigration
 
             int componentComparisons = componentMembers.Count * (componentMembers.Count - 1) / 2;
             groups.Add(new MatchGroup(
-                "fuzzy:" + componentMembers[0].SourceId,
+                AaDuplicateLiteral1 + componentMembers[0].SourceId,
                 componentMembers,
                 kind,
                 survivorId,
@@ -415,7 +417,7 @@ namespace AnointedAutomation.DataMigration
             IReadOnlyList<FieldContribution> contributions)
         {
             groups.Add(new MatchGroup(
-                "fuzzy:" + members[0].SourceId,
+                AaDuplicateLiteral1 + members[0].SourceId,
                 members,
                 MatchGroupKind.Incomplete,
                 null,

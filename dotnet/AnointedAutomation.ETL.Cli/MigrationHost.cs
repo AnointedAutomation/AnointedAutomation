@@ -19,6 +19,8 @@ namespace AnointedAutomation.ETL.Cli
     /// </summary>
     public static class MigrationHost
     {
+
+        private const string AaDuplicateLiteral1 = "Invalid path";
         private const string InvalidHostMessage = "Invalid host";
         private const string InvalidOriginMessage = "Invalid origin";
         private const string InvalidSessionMessage = "Invalid session";
@@ -67,7 +69,7 @@ namespace AnointedAutomation.ETL.Cli
                     (MigrationPlan plan, string approvedDigest, string approvedTarget, string approvedMode) = ParseApplyRequest(body);
                     if (!ArePathsAllowed(plan, options))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = AaDuplicateLiteral1 }).ConfigureAwait(false);
                         return;
                     }
 
@@ -172,7 +174,7 @@ namespace AnointedAutomation.ETL.Cli
                     MigrationPlan plan = ParsePlan(body);
                     if (!ArePathsAllowed(plan, options))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = AaDuplicateLiteral1 }).ConfigureAwait(false);
                         return;
                     }
 
@@ -437,7 +439,7 @@ namespace AnointedAutomation.ETL.Cli
                     MigrationPlan plan = ParsePlan(body);
                     if (!ArePathsAllowed(plan, options))
                     {
-                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = "Invalid path" }).ConfigureAwait(false);
+                        await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { error = AaDuplicateLiteral1 }).ConfigureAwait(false);
                         return;
                     }
 

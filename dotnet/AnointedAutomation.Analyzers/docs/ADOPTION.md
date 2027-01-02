@@ -3,7 +3,8 @@
 Jesus is King ✝️
 
 This repository publishes `AnointedAutomation.Analyzers` and now builds itself with them. Every rule starts as a
-warning, never as a new build break, except **AA0002**, **AA0003**, **AA0004**, **AA0005** and **AA0006**, which are errors with zero hits.
+warning, never as a new build break, except **AA0002**, **AA0003**, **AA0004**, **AA0005** and **AA0006**, which are
+errors with zero hits.
 The counts below are the real analyzer output of `dotnet build dotnet/AnointedAutomation.sln -c Release -t:Rebuild` on
 2026-12-11, the adoption change. They are semantic, so a hit is a real violation: the regex reference
 `code_rule_sweep.py` counted shapes that the analyzer accepts by design (a typed-result `catch` that returns, a catch

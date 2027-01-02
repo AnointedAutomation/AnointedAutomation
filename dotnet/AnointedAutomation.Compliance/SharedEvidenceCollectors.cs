@@ -828,6 +828,8 @@ namespace AnointedAutomation.Compliance
     internal sealed class SharedDependencyVulnerabilityCollector : SharedCollector
     {
 
+        private const string AaDuplicateLiteral1 = "value";
+
         /// <summary>
         /// Matches an Include attribute in a package file.
         /// </summary>
@@ -1049,7 +1051,7 @@ namespace AnointedAutomation.Compliance
             }
 
             Version? version;
-            return Version.TryParse(match.Groups["value"].Value, out version) ? version : null;
+            return Version.TryParse(match.Groups[AaDuplicateLiteral1].Value, out version) ? version : null;
         }
 
         /// <summary>
@@ -1089,7 +1091,7 @@ namespace AnointedAutomation.Compliance
                 Match version = VersionAttribute.CheckedMatch(line);
                 if (name.Success && version.Success)
                 {
-                    uses.Add(new DependencyUse(name.Groups["value"].Value, version.Groups["value"].Value, i + 1));
+                    uses.Add(new DependencyUse(name.Groups[AaDuplicateLiteral1].Value, version.Groups[AaDuplicateLiteral1].Value, i + 1));
                 }
             }
 

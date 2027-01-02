@@ -17,6 +17,13 @@ namespace AnointedAutomation.A11yAudit
     internal static class RulePlainText
     {
 
+        private const string AaDuplicateLiteral1 = "foreign-host";
+        private const string AaDuplicateLiteral2 = "page.not-html";
+        private const string AaDuplicateLiteral3 = "page.failed";
+        private const string AaDuplicateLiteral4 = "page.truncated";
+        private const string AaDuplicateLiteral5 = "robots.disallowed";
+        private const string AaDuplicateLiteral6 = "robots.unavailable";
+
         /// <summary>The fix the report gives when a rule has no row.</summary>
         internal const string UnknownHowToFix = "Ask your developer about this one.";
         /// <summary>
@@ -28,12 +35,12 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The crawler finding ids of #851, in the order the report lists them.</summary>
         internal static readonly IReadOnlyList<string> CrawlerIds = Array.AsReadOnly(new string[]
         {
-            "foreign-host",
-            "page.not-html",
-            "page.failed",
-            "page.truncated",
-            "robots.disallowed",
-            "robots.unavailable"
+            AaDuplicateLiteral1,
+            AaDuplicateLiteral2,
+            AaDuplicateLiteral3,
+            AaDuplicateLiteral4,
+            AaDuplicateLiteral5,
+            AaDuplicateLiteral6
         });
 
         /// <summary>The rows, keyed by rule id.</summary>
@@ -352,32 +359,32 @@ namespace AnointedAutomation.A11yAudit
                 FixEase.Medium));
 
             // Crawler findings (#851): not WCAG rules, but a person still needs the words.
-            rows.Add("foreign-host", new PlainText("foreign-host",
+            rows.Add(AaDuplicateLiteral1, new PlainText(AaDuplicateLiteral1,
                 "A page address on another website was left out of the check.",
                 "Nobody checked this page, so problems on it are not in this report.",
                 "Ask your developer if that page belongs on this site.",
                 FixEase.Hard));
-            rows.Add("page.failed", new PlainText("page.failed",
+            rows.Add(AaDuplicateLiteral3, new PlainText(AaDuplicateLiteral3,
                 "A page could not be opened.",
                 "No one could read this page, so visitors cannot either.",
                 "Ask your developer to fix the address or the server.",
                 FixEase.Hard));
-            rows.Add("page.not-html", new PlainText("page.not-html",
+            rows.Add(AaDuplicateLiteral2, new PlainText(AaDuplicateLiteral2,
                 "A file that is not a web page was left out of the check.",
                 "Problems inside that file are not in this report.",
                 "Open the file yourself and check it, for example a PDF.",
                 FixEase.Medium));
-            rows.Add("page.truncated", new PlainText("page.truncated",
+            rows.Add(AaDuplicateLiteral4, new PlainText(AaDuplicateLiteral4,
                 "A page was too long to read in full.",
                 "Problems past the cut are not in this report.",
                 "Ask your developer to split the page or raise the page size limit.",
                 FixEase.Hard));
-            rows.Add("robots.disallowed", new PlainText("robots.disallowed",
+            rows.Add(AaDuplicateLiteral5, new PlainText(AaDuplicateLiteral5,
                 "The robot rule file of the site keeps this page out of the check.",
                 "Nobody checked this page, so problems on it are not in this report.",
                 "Ask your developer to allow the check in the robot rule file.",
                 FixEase.Hard));
-            rows.Add("robots.unavailable", new PlainText("robots.unavailable",
+            rows.Add(AaDuplicateLiteral6, new PlainText(AaDuplicateLiteral6,
                 "The robot rule file could not be read, so no page was checked.",
                 "The whole site is unchecked in this report.",
                 "Ask your developer to fix or remove the robot rule file.",

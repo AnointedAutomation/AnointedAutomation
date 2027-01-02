@@ -174,6 +174,8 @@ namespace AnointedAutomation.Deliverability.Spf
         /// <summary>Walks one tree and collects its counts, ranges and findings.</summary>
         private sealed class SpfWalker
         {
+
+            private const string AaDuplicateLiteral1 = "redirect:";
             private const string DnsLookupSection = "4.6.4";
             private const string SpfRecordPrefix = "The SPF record at ";
             private const string SpfTreePrefix = "The SPF tree for ";
@@ -504,7 +506,7 @@ namespace AnointedAutomation.Deliverability.Spf
                                 "spf.missing",
                                 DeliverabilitySeverity.Error,
                                 "The redirect target " + target + " publishes no SPF record, so the redirect cannot be followed.",
-                                "redirect:" + target,
+                                AaDuplicateLiteral1 + target,
                                 "4.5"));
                         }
                         else
@@ -531,7 +533,7 @@ namespace AnointedAutomation.Deliverability.Spf
                             "spf.missing",
                             DeliverabilitySeverity.Error,
                             "The redirect target " + target + " publishes no SPF record, so the redirect cannot be followed.",
-                            "redirect:" + target,
+                            AaDuplicateLiteral1 + target,
                             "4.5"));
                     }
                     else
@@ -640,7 +642,7 @@ namespace AnointedAutomation.Deliverability.Spf
 
             private async Task FollowRedirectAsync(string redirect, IReadOnlyList<string> path, bool isPolicyRecord, CancellationToken ct)
             {
-                if (!TakeLookup("redirect:" + NormalizeName(redirect)))
+                if (!TakeLookup(AaDuplicateLiteral1 + NormalizeName(redirect)))
                 {
                     return;
                 }

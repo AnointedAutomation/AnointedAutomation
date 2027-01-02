@@ -13,6 +13,8 @@ namespace AnointedAutomation.Repository.SqlServer
     /// </summary>
     public sealed class SqlServerConnectionOptions
     {
+
+        private const string AaDuplicateLiteral1 = "UserId";
         /// <summary>
         /// Optional async access-token provider. When set, the resolved token is used for authentication instead
         /// of a password. The caller is responsible for refreshing and caching the token.
@@ -137,7 +139,7 @@ namespace AnointedAutomation.Repository.SqlServer
 
                 if (UserId != null || Password != null)
                 {
-                    ThrowCombined("UserId", "Integrated security cannot be combined with an explicit user id or password.");
+                    ThrowCombined(AaDuplicateLiteral1, "Integrated security cannot be combined with an explicit user id or password.");
                 }
 
                 return;
@@ -147,7 +149,7 @@ namespace AnointedAutomation.Repository.SqlServer
             {
                 if (UserId != null || Password != null)
                 {
-                    ThrowCombined("UserId", "An access-token provider cannot be combined with an explicit user id or password.");
+                    ThrowCombined(AaDuplicateLiteral1, "An access-token provider cannot be combined with an explicit user id or password.");
                 }
 
                 return;
@@ -155,7 +157,7 @@ namespace AnointedAutomation.Repository.SqlServer
 
             if (string.IsNullOrWhiteSpace(UserId))
             {
-                ThrowRequired("UserId", "SqlServerConnectionOptions.UserId is required when integrated security and an access-token provider are both unset.");
+                ThrowRequired(AaDuplicateLiteral1, "SqlServerConnectionOptions.UserId is required when integrated security and an access-token provider are both unset.");
             }
 
             if (string.IsNullOrWhiteSpace(Password))

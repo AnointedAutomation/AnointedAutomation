@@ -18,6 +18,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
     public class AnointedAutomationOptionsTests
     {
 
+        private const string AaDuplicateLiteral1 = "Cookies";
+
         [Fact]
         public void ConfigureOpenIdConnect_RunsLast()
         {
@@ -113,10 +115,10 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public void SignInAsAndSaveTokens_AreCopied()
         {
             AnointedAutomationOptions options = ValidOptions();
-            options.SignInAsAuthenticationType = "Cookies";
+            options.SignInAsAuthenticationType = AaDuplicateLiteral1;
             options.SaveTokens = true;
             OpenIdConnectAuthenticationOptions oidc = Apply(options);
-            Assert.Equal("Cookies", oidc.SignInAsAuthenticationType);
+            Assert.Equal(AaDuplicateLiteral1, oidc.SignInAsAuthenticationType);
             Assert.True(oidc.SaveTokens);
         }
 
@@ -159,7 +161,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             FakeAppBuilder app = new FakeAppBuilder();
             AnointedAutomationOptions options = ValidOptions();
-            options.SignInAsAuthenticationType = "Cookies";
+            options.SignInAsAuthenticationType = AaDuplicateLiteral1;
             app.UseAnointedAutomation(options);
             Assert.IsType<AnointedBackchannelLogoutHandler>(app.Properties["AnointedAutomation.SSO.Owin.BackchannelLogoutHandler"]);
             Assert.Single(app.Registered);

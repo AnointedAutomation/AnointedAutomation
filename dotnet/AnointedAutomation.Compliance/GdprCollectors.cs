@@ -394,6 +394,9 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GdprDataSubjectRightCollector : GdprCollector
     {
+
+        private const string AaDuplicateLiteral1 = "An endpoint or handler for the right of ";
+        private const string AaDuplicateLiteral2 = " was found.";
         /// <summary>
         /// Splits a PascalCase or separated name into lower-case words, so <c>UserController</c> gives <c>user</c> and
         /// <c>controller</c>, and <c>api/user</c> gives <c>api</c> and <c>user</c>.
@@ -491,7 +494,7 @@ namespace AnointedAutomation.Compliance
 
                     Pass(
                         result,
-                        "An endpoint or handler for the right of " + rightName + " was found.",
+                        AaDuplicateLiteral1 + rightName + AaDuplicateLiteral2,
                         file.Path,
                         LineOf(file, normalisedToken));
                     return;
@@ -642,7 +645,7 @@ namespace AnointedAutomation.Compliance
 
                 Pass(
                     result,
-                    "An endpoint or handler for the right of " + rightName + " was found.",
+                    AaDuplicateLiteral1 + rightName + AaDuplicateLiteral2,
                     file.Path,
                     LineOf(file, match.Value));
                 return true;
@@ -675,7 +678,7 @@ namespace AnointedAutomation.Compliance
 
                     Pass(
                         result,
-                        "An endpoint or handler for the right of " + rightName + " was found.",
+                        AaDuplicateLiteral1 + rightName + AaDuplicateLiteral2,
                         file.Path,
                         file.LineOf(match.Value));
                     return true;
@@ -1309,6 +1312,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GdprBreachNotificationCollector : GdprCollector
     {
+
+        private const string AaDuplicateLiteral1 = "breach";
         /// <summary>
         /// The words that show the deadline is enforced.
         /// </summary>
@@ -1342,7 +1347,7 @@ namespace AnointedAutomation.Compliance
             ScannedFile? mention = null;
             foreach (ScannedFile file in Scan.CodeFiles())
             {
-                if (!file.Contains("breach"))
+                if (!file.Contains(AaDuplicateLiteral1))
                 {
                     continue;
                 }
@@ -1358,7 +1363,7 @@ namespace AnointedAutomation.Compliance
                         result,
                         "A personal data breach hook reports to the supervisory authority within 72 hours.",
                         file.Path,
-                        file.LineOf("breach"));
+                        file.LineOf(AaDuplicateLiteral1));
                     return;
                 }
             }
@@ -1381,7 +1386,7 @@ namespace AnointedAutomation.Compliance
             {
                 result.Findings.Add(InFile(
                     mention.Path,
-                    mention.LineOf("breach"),
+                    mention.LineOf(AaDuplicateLiteral1),
                     FindingSeverity.High,
                     "A personal data breach is mentioned but no notification hook reports it to the supervisory authority within 72 hours."));
                 return;

@@ -13,6 +13,15 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
     /// </summary>
     public class CliAppTests
     {
+        private const string Algorithm = "algorithm";
+        private const string Describe = "describe";
+        private const string Inputs = "inputs";
+        private const string MyersDiff = "myers-diff";
+        private const string Outputs = "outputs";
+        private const string Parameters = "parameters";
+        private const string Result = "result";
+        private const string TopologicalSort = "topological-sort";
+        private const string WrapAdd = "wrap-add";
 
         /// <summary>
         /// Proves that <c>describe median-absolute-deviation</c> names the single input as a <c>double[]</c>,
@@ -21,14 +30,14 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Describe_MedianAbsoluteDeviation_PrintsDoubleList()
         {
-            CliResult result = Run("describe", "median-absolute-deviation");
+            CliResult result = Run(Describe, "median-absolute-deviation");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             using JsonDocument card = JsonDocument.Parse(result.Output);
             JsonElement root = card.RootElement;
             Assert.Equal("median-absolute-deviation", root.GetProperty("name").GetString());
-            JsonElement parameters = root.GetProperty("parameters");
+            JsonElement parameters = root.GetProperty(Parameters);
             Assert.Equal(1, parameters.GetArrayLength());
             Assert.Equal("values", parameters[0].GetProperty("name").GetString());
             Assert.Equal("double[]", parameters[0].GetProperty("type").GetString());
@@ -41,14 +50,14 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Describe_MyersDiff_PrintsClosedStringParameters()
         {
-            CliResult result = Run("describe", "myers-diff");
+            CliResult result = Run(Describe, MyersDiff);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             using JsonDocument card = JsonDocument.Parse(result.Output);
             JsonElement root = card.RootElement;
-            Assert.Equal("myers-diff", root.GetProperty("name").GetString());
-            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(MyersDiff, root.GetProperty("name").GetString());
+            JsonElement parameters = root.GetProperty(Parameters);
             Assert.Equal(4, parameters.GetArrayLength());
             Assert.Equal("before", parameters[0].GetProperty("name").GetString());
             Assert.Equal("IReadOnlyList<string>", parameters[0].GetProperty("type").GetString());
@@ -67,14 +76,14 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Describe_TopologicalSort_PrintsInputParameters()
         {
-            CliResult result = Run("describe", "topological-sort");
+            CliResult result = Run(Describe, TopologicalSort);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             using JsonDocument card = JsonDocument.Parse(result.Output);
             JsonElement root = card.RootElement;
-            Assert.Equal("topological-sort", root.GetProperty("name").GetString());
-            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(TopologicalSort, root.GetProperty("name").GetString());
+            JsonElement parameters = root.GetProperty(Parameters);
             Assert.Equal(3, parameters.GetArrayLength());
             Assert.Equal("nodeCount", parameters[0].GetProperty("name").GetString());
             Assert.Equal("int", parameters[0].GetProperty("type").GetString());
@@ -91,19 +100,19 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Describe_WrapAdd_PrintsCardJson()
         {
-            CliResult result = Run("describe", "wrap-add");
+            CliResult result = Run(Describe, WrapAdd);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             using JsonDocument card = JsonDocument.Parse(result.Output);
             JsonElement root = card.RootElement;
-            Assert.Equal("wrap-add", root.GetProperty("name").GetString());
+            Assert.Equal(WrapAdd, root.GetProperty("name").GetString());
             Assert.StartsWith("Anything that wraps around:", root.GetProperty("pattern").GetString()!, StringComparison.Ordinal);
-            Assert.Equal("value (long), step (long, may be negative), size (long > 0)", root.GetProperty("inputs").GetString());
+            Assert.Equal("value (long), step (long, may be negative), size (long > 0)", root.GetProperty(Inputs).GetString());
             Assert.Equal("long in [0, size)", root.GetProperty("output").GetString());
             Assert.Equal("wrap-add 11 3 12 => 2", root.GetProperty("example").GetString());
 
-            JsonElement parameters = root.GetProperty("parameters");
+            JsonElement parameters = root.GetProperty(Parameters);
             Assert.Equal(3, parameters.GetArrayLength());
             Assert.Equal("value", parameters[0].GetProperty("name").GetString());
             Assert.Equal("long", parameters[0].GetProperty("type").GetString());
@@ -182,7 +191,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_AlgorithmThrows_Exit1()
         {
-            CliResult result = Run("wrap-add", "11", "3", "0");
+            CliResult result = Run(WrapAdd, "11", "3", "0");
 
             Assert.Equal(1, result.ExitCode);
             Assert.Equal(string.Empty, result.Output);
@@ -197,7 +206,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         public void Run_InProcessOnly_Exit2_Unknown()
         {
             CliResult run = Run("find-then-refute");
-            CliResult describe = Run("describe", "find-then-refute");
+            CliResult describe = Run(Describe, "find-then-refute");
 
             Assert.Equal(2, run.ExitCode);
             Assert.Equal("unknown algorithm 'find-then-refute'; run 'anointed-algo list'\n", run.Error);
@@ -211,14 +220,14 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_MyersDiff_PrintsEditRuns()
         {
-            CliResult result = Run("myers-diff", "[a,b,c]", "[a,c]", "ordinal", "10");
+            CliResult result = Run(MyersDiff, "[a,b,c]", "[a,c]", "ordinal", "10");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             using JsonDocument payload = JsonDocument.Parse(result.Output);
             JsonElement root = payload.RootElement;
-            Assert.Equal("myers-diff", root.GetProperty("algorithm").GetString());
-            JsonElement runs = root.GetProperty("result");
+            Assert.Equal(MyersDiff, root.GetProperty(Algorithm).GetString());
+            JsonElement runs = root.GetProperty(Result);
             Assert.Equal(3, runs.GetArrayLength());
             Assert.Equal(1, runs[0].GetProperty("Kind").GetInt32());
             Assert.Equal(3, runs[1].GetProperty("Kind").GetInt32());
@@ -232,7 +241,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_NotANumber_Exit2_NamesParameter()
         {
-            CliResult result = Run("wrap-add", "11", "three", "12");
+            CliResult result = Run(WrapAdd, "11", "three", "12");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Equal(string.Empty, result.Output);
@@ -252,8 +261,8 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(string.Empty, result.Error);
             using JsonDocument payload = JsonDocument.Parse(result.Output);
             JsonElement root = payload.RootElement;
-            Assert.Equal("robust-outlier-indices", root.GetProperty("algorithm").GetString());
-            JsonElement outliers = root.GetProperty("result");
+            Assert.Equal("robust-outlier-indices", root.GetProperty(Algorithm).GetString());
+            JsonElement outliers = root.GetProperty(Result);
             Assert.Equal(1, outliers.GetArrayLength());
             Assert.Equal(4, outliers[0].GetInt32());
         }
@@ -265,32 +274,32 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_TopologicalSort_PrintsResultAndOutputs()
         {
-            CliResult acyclic = Run("topological-sort", "3", "[0,0]", "[1,2]");
+            CliResult acyclic = Run(TopologicalSort, "3", "[0,0]", "[1,2]");
 
             Assert.Equal(0, acyclic.ExitCode);
             Assert.Equal(string.Empty, acyclic.Error);
             using JsonDocument acyclicPayload = JsonDocument.Parse(acyclic.Output);
             JsonElement acyclicRoot = acyclicPayload.RootElement;
-            Assert.Equal("topological-sort", acyclicRoot.GetProperty("algorithm").GetString());
-            Assert.Equal(3, acyclicRoot.GetProperty("inputs").GetArrayLength());
-            Assert.Equal(3, acyclicRoot.GetProperty("inputs")[0].GetInt32());
-            Assert.True(acyclicRoot.GetProperty("result").GetBoolean());
-            JsonElement order = acyclicRoot.GetProperty("outputs").GetProperty("order");
+            Assert.Equal(TopologicalSort, acyclicRoot.GetProperty(Algorithm).GetString());
+            Assert.Equal(3, acyclicRoot.GetProperty(Inputs).GetArrayLength());
+            Assert.Equal(3, acyclicRoot.GetProperty(Inputs)[0].GetInt32());
+            Assert.True(acyclicRoot.GetProperty(Result).GetBoolean());
+            JsonElement order = acyclicRoot.GetProperty(Outputs).GetProperty("order");
             Assert.Equal(3, order.GetArrayLength());
             Assert.Equal(0, order[0].GetInt32());
             Assert.Equal(1, order[1].GetInt32());
             Assert.Equal(2, order[2].GetInt32());
-            Assert.Equal(0, acyclicRoot.GetProperty("outputs").GetProperty("cycle").GetArrayLength());
+            Assert.Equal(0, acyclicRoot.GetProperty(Outputs).GetProperty("cycle").GetArrayLength());
 
-            CliResult cyclic = Run("topological-sort", "2", "[0,1]", "[1,0]");
+            CliResult cyclic = Run(TopologicalSort, "2", "[0,1]", "[1,0]");
 
             Assert.Equal(0, cyclic.ExitCode);
             Assert.Equal(string.Empty, cyclic.Error);
             using JsonDocument cyclicPayload = JsonDocument.Parse(cyclic.Output);
             JsonElement cyclicRoot = cyclicPayload.RootElement;
-            Assert.False(cyclicRoot.GetProperty("result").GetBoolean());
-            Assert.Equal(0, cyclicRoot.GetProperty("outputs").GetProperty("order").GetArrayLength());
-            JsonElement cycle = cyclicRoot.GetProperty("outputs").GetProperty("cycle");
+            Assert.False(cyclicRoot.GetProperty(Result).GetBoolean());
+            Assert.Equal(0, cyclicRoot.GetProperty(Outputs).GetProperty("order").GetArrayLength());
+            JsonElement cycle = cyclicRoot.GetProperty(Outputs).GetProperty("cycle");
             Assert.Equal(2, cycle.GetArrayLength());
             Assert.Equal(0, cycle[0].GetInt32());
             Assert.Equal(1, cycle[1].GetInt32());
@@ -317,7 +326,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_WrapAdd_ClockExample_PrintsResultTwo()
         {
-            CliResult result = Run("wrap-add", "11", "3", "12");
+            CliResult result = Run(WrapAdd, "11", "3", "12");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
@@ -331,12 +340,12 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_WrapAdd_NegativeStep_ParsesNegative()
         {
-            CliResult result = Run("wrap-add", "1", "-3", "12");
+            CliResult result = Run(WrapAdd, "1", "-3", "12");
 
             Assert.Equal(0, result.ExitCode);
             using JsonDocument payload = JsonDocument.Parse(result.Output);
-            Assert.Equal(-3, payload.RootElement.GetProperty("inputs")[1].GetInt64());
-            Assert.Equal(10, payload.RootElement.GetProperty("result").GetInt64());
+            Assert.Equal(-3, payload.RootElement.GetProperty(Inputs)[1].GetInt64());
+            Assert.Equal(10, payload.RootElement.GetProperty(Result).GetInt64());
         }
 
         /// <summary>
@@ -346,7 +355,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         [Fact]
         public void Run_WrongArgCount_Exit2_ShowsInputs()
         {
-            CliResult result = Run("wrap-add", "11", "3");
+            CliResult result = Run(WrapAdd, "11", "3");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Equal(string.Empty, result.Output);

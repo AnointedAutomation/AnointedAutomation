@@ -13,34 +13,41 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal static class RuleSupport
     {
+
+        private const string AaDuplicateLiteral1 = "banner";
+        private const string AaDuplicateLiteral2 = "navigation";
+        private const string AaDuplicateLiteral3 = "search";
+        private const string AaDuplicateLiteral4 = "contentinfo";
+        private const string AaDuplicateLiteral5 = "complementary";
+        private const string AaDuplicateLiteral6 = "region";
         /// <summary>The form control types a label is expected for; a hidden, button, submit, reset or image input names itself.</summary>
         private static readonly HashSet<string> LabelledInputTypes = new HashSet<string>(StringComparer.Ordinal)
         {
-            "text", "search", "email", "url", "tel", "password", "number", "date", "datetime-local", "month",
+            "text", AaDuplicateLiteral3, "email", "url", "tel", "password", "number", "date", "datetime-local", "month",
             "week", "time", "color", "range", "file"
         };
 
         /// <summary>The landmark a role names, for the elements HTML gives a landmark role.</summary>
         private static readonly Dictionary<string, string> RoleLandmarks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            { "banner", "banner" },
-            { "complementary", "complementary" },
-            { "contentinfo", "contentinfo" },
+            { AaDuplicateLiteral1, AaDuplicateLiteral1 },
+            { AaDuplicateLiteral5, AaDuplicateLiteral5 },
+            { AaDuplicateLiteral4, AaDuplicateLiteral4 },
             { "form", "form" },
             { "main", "main" },
-            { "navigation", "navigation" },
-            { "region", "region" },
-            { "search", "search" }
+            { AaDuplicateLiteral2, AaDuplicateLiteral2 },
+            { AaDuplicateLiteral6, AaDuplicateLiteral6 },
+            { AaDuplicateLiteral3, AaDuplicateLiteral3 }
         };
 
         /// <summary>The landmark a tag carries, when HTML itself gives the tag a landmark role.</summary>
         private static readonly Dictionary<string, string> TagLandmarks = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             { "main", "main" },
-            { "nav", "navigation" },
-            { "header", "banner" },
-            { "footer", "contentinfo" },
-            { "aside", "complementary" },
+            { "nav", AaDuplicateLiteral2 },
+            { "header", AaDuplicateLiteral1 },
+            { "footer", AaDuplicateLiteral4 },
+            { "aside", AaDuplicateLiteral5 },
         };
 
         /// <summary>The element a page-level finding reports: the body, or the root of a page without one.</summary>
@@ -318,7 +325,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return string.Empty;
             }
 
-            return string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : "region";
+            return string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : AaDuplicateLiteral6;
         }
 
         /// <summary>The landmark an element's tag carries, when the tag itself is a landmark.</summary>

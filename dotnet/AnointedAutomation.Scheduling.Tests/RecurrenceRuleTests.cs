@@ -8,12 +8,13 @@ namespace AnointedAutomation.Scheduling.Tests
 {
     public class RecurrenceRuleTests
     {
+        private const string NewYorkTimeZone = "America/New_York";
 
         /// <summary>Proves the constructor throws when interval is negative.</summary>
         [Fact]
         public void Ctor_NegativeInterval_Throws()
         {
-            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 new RecurrenceRule(new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified), zone, RecurrenceFrequency.Daily, -1));
         }
@@ -22,7 +23,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Ctor_UndefinedFrequency_Throws()
         {
-            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 new RecurrenceRule(new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified), zone, (RecurrenceFrequency)7, 1));
         }
@@ -31,7 +32,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Ctor_UnknownFrequency_Throws()
         {
-            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 new RecurrenceRule(new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified), zone, RecurrenceFrequency.Unknown, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -42,7 +43,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Ctor_UtcKindAnchor_Throws()
         {
-            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             Assert.Throws<ArgumentException>(() =>
                 new RecurrenceRule(new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Utc), zone, RecurrenceFrequency.Daily, 1));
         }
@@ -50,7 +51,7 @@ namespace AnointedAutomation.Scheduling.Tests
         [Fact]
         public void Ctor_ZeroInterval_Throws()
         {
-            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(NewYorkTimeZone);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 new RecurrenceRule(new DateTime(2027, 1, 1, 10, 0, 0, DateTimeKind.Unspecified), zone, RecurrenceFrequency.Daily, 0));
         }

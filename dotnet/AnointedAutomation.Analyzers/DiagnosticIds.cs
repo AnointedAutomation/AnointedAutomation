@@ -59,6 +59,12 @@ namespace AnointedAutomation.Analyzers
         /// </summary>
         public const string Rule2 = "AA0002";
 
+        /// <summary>Move duplicated string literals to a const.</summary>
+        public const string Rule25 = "AA0025";
+
+        /// <summary>Remove commented-out code.</summary>
+        public const string Rule26 = "AA0026";
+
         /// <summary>
         /// The id reserved for the third rule.
         /// </summary>
