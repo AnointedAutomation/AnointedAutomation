@@ -17,7 +17,6 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private const string CatalogRowPrefix = "Catalog row ";
         private const string ChangePercentColumn = "changePercent";
-        private const string CurrencyColumn = "currency";
         private const string NameColumn = "name";
         private const string PriceColumn = "price";
         private const string ReasonColumn = "reason";
@@ -62,8 +61,8 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table supplier = RecipeSupport.RequireInput(context, "supplier");
             Table catalog = RecipeSupport.RequireInput(context, "catalog");
-            RecipeSupport.RequireColumns(supplier, "supplier", SkuColumn, NameColumn, UnitColumn, CurrencyColumn, PriceColumn);
-            RecipeSupport.RequireColumns(catalog, "catalog", SkuColumn, ReferencePriceColumn, CurrencyColumn);
+            RecipeSupport.RequireColumns(supplier, "supplier", SkuColumn, NameColumn, UnitColumn, RecipeSupport.CurrencyColumn, PriceColumn);
+            RecipeSupport.RequireColumns(catalog, "catalog", SkuColumn, ReferencePriceColumn, RecipeSupport.CurrencyColumn);
             RecipeOutput cleanOutput = RecipeSupport.RequireOutput(context, "clean");
             RecipeOutput discrepancyOutput = RecipeSupport.RequireOutput(context, "discrepancies");
             RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
@@ -183,7 +182,7 @@ namespace AnointedAutomation.ETL.Recipes
                 {
                     new RequiredCheck(SkuColumn),
                     new DecimalRangeCheck(PriceColumn, 0m, decimal.MaxValue),
-                    new RegexCheck(CurrencyColumn, "^[A-Z]{3}$")
+                    new RegexCheck(RecipeSupport.CurrencyColumn, "^[A-Z]{3}$")
                 });
             Dictionary<int, string> reasons = new Dictionary<int, string>();
             foreach (QualityFinding finding in findings)
@@ -272,7 +271,7 @@ namespace AnointedAutomation.ETL.Recipes
                 [SkuColumn] = sku,
                 [NameColumn] = name,
                 [UnitColumn] = unit,
-                [CurrencyColumn] = currency,
+                [RecipeSupport.CurrencyColumn] = currency,
                 [PriceColumn] = RecipeSupport.FormatDecimal(price),
                 [ReferencePriceColumn] = referencePrice.HasValue ? RecipeSupport.FormatDecimal(referencePrice.Value) : string.Empty,
                 [ChangePercentColumn] = changePercent,
@@ -303,7 +302,7 @@ namespace AnointedAutomation.ETL.Recipes
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 [SkuColumn] = sku,
-                [CurrencyColumn] = currency,
+                [RecipeSupport.CurrencyColumn] = currency,
                 [PriceColumn] = price,
                 [ReasonColumn] = reason
             };
@@ -333,10 +332,10 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has an invalid reference price: '" + priceText + "'.");
                 }
 
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+                string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
                 if (!RecipeSupport.IsCurrency(currency))
                 {
-                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has an invalid currency: '" + Table.Get(row, CurrencyColumn) + "'.");
+                    throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has an invalid currency: '" + Table.Get(row, RecipeSupport.CurrencyColumn) + "'.");
                 }
 
                 rows[sku] = new CatalogEntry(referencePrice, currency);
@@ -365,7 +364,7 @@ namespace AnointedAutomation.ETL.Recipes
             string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
             string name = Trim(Table.Get(row, NameColumn));
             string unit = Trim(Table.Get(row, UnitColumn)).ToLowerInvariant();
-            string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+            string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
             string priceText = Trim(Table.Get(row, PriceColumn));
             decimal price = 0m;
             parsed = new SupplierRow(sku, name, unit, currency, priceText, price);

@@ -377,7 +377,7 @@ namespace AnointedAutomation.ETL.Recipes
                 !string.Equals(state.Version, spec.Version, StringComparison.Ordinal) ||
                 !string.Equals(state.StateFingerprint, stateFingerprint, StringComparison.Ordinal))
             {
-                throw new RecipeStateException("The incremental state is stale for this recipe, version or parameters; run a full preview and apply with approval.");
+                return (null, false);
             }
 
             return (state.Watermark, true);

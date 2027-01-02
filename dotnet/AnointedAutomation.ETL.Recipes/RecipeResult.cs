@@ -1072,10 +1072,11 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
     }
 
     /// <summary>
-    /// A bounded standing grant for unattended runs: bound to one exact plan, with an expiry, a remaining-run
-    /// count and an input-row limit. It is explicit and opt-in; it never widens the plan and never grants a
-    /// broader destination or field scope. The caller persists and decrements the run budget outside this value
-    /// object because a grant must not carry hidden mutable state.
+    /// A bounded standing grant for unattended runs: exact for full runs, and bound to the recipe hash plus
+    /// parameters for incremental runs so fresh input data can be processed from the watermark. It has an
+    /// expiry, a remaining-run count and an input-row limit. It is explicit and opt-in; it never widens the
+    /// recipe or parameter set and never grants a broader destination or field scope. The caller persists and
+    /// decrements the run budget outside this value object because a grant must not carry hidden mutable state.
     /// </summary>
     public sealed class RecipeGrant
     {
@@ -1119,6 +1120,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             Version = result.Spec.Version;
             RecipeHash = result.RecipeHash;
             PlanFingerprint = result.PlanFingerprint;
+            ScopeFingerprint = ComputeScopeFingerprint(result);
             ApprovedBy = approvedBy;
             ExpiresUtc = expiresUtc;
             RemainingRuns = remainingRuns;
@@ -1146,6 +1148,9 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
         /// <summary>Gets the remaining scheduled runs.</summary>
         public int RemainingRuns { get; }
 
+        /// <summary>Gets the recipe hash plus parameter values, used to allow incremental input data.</summary>
+        public string ScopeFingerprint { get; }
+
         /// <summary>Gets the recipe version.</summary>
         public string Version { get; }
 
@@ -1162,6 +1167,43 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 throw new ArgumentNullException(nameof(result));
             }
 
+            EnsureBudgetAllows(inputRowCount);
+            EnsureIdentityMatches(result);
+        }
+
+        private static string ComputeScopeFingerprint(RecipeResult result)
+        {
+            StringBuilder builder = new StringBuilder();
+            builder.Append(result.RecipeHash).Append('\n');
+            string[] parameterIds = RecipeSupport.SortedKeys(result.Parameters);
+            for (int index = 0; index < parameterIds.Length; index++)
+            {
+                builder.Append(parameterIds[index]).Append('=').Append(result.Parameters[parameterIds[index]]).Append('\n');
+            }
+
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
+        }
+
+        private void EnsureBudgetAllows(long inputRowCount)
+        {
+            if (ExpiresUtc <= DateTimeOffset.UtcNow)
+            {
+                throw new RecipeApprovalException("The grant expired at " + ExpiresUtc.ToString("O", CultureInfo.InvariantCulture) + ".");
+            }
+
+            if (RemainingRuns < 1)
+            {
+                throw new RecipeApprovalException("The grant has no runs left; issue a new bounded grant.");
+            }
+
+            if (inputRowCount > MaxRows)
+            {
+                throw new RecipeApprovalException("The run has " + inputRowCount + " input rows, above the grant maximum of " + MaxRows + ".");
+            }
+        }
+
+        private void EnsureIdentityMatches(RecipeResult result)
+        {
             if (!string.Equals(RecipeId, result.Spec.Id, StringComparison.Ordinal))
             {
                 throw new RecipeApprovalException("The grant is for recipe '" + RecipeId + "' but the run is '" + result.Spec.Id + "'.");
@@ -1177,24 +1219,12 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 throw new RecipeApprovalException("The recipe definition changed after the grant was issued.");
             }
 
-            if (!string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal))
+            bool exactPlan = string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal);
+            bool incrementalScope = result.IsIncremental &&
+                string.Equals(ScopeFingerprint, ComputeScopeFingerprint(result), StringComparison.Ordinal);
+            if (!exactPlan && !incrementalScope)
             {
                 throw new RecipeApprovalException("The inputs or parameters changed after the grant was issued.");
-            }
-
-            if (ExpiresUtc <= DateTimeOffset.UtcNow)
-            {
-                throw new RecipeApprovalException("The grant expired at " + ExpiresUtc.ToString("O", CultureInfo.InvariantCulture) + ".");
-            }
-
-            if (RemainingRuns < 1)
-            {
-                throw new RecipeApprovalException("The grant has no runs left; issue a new bounded grant.");
-            }
-
-            if (inputRowCount > MaxRows)
-            {
-                throw new RecipeApprovalException("The run has " + inputRowCount + " input rows, above the grant maximum of " + MaxRows + ".");
             }
         }
     }

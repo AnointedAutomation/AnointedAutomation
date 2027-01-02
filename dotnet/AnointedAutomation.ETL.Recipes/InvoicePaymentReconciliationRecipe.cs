@@ -18,7 +18,6 @@ namespace AnointedAutomation.ETL.Recipes
     public sealed class InvoicePaymentReconciliationRecipe : IRecipe
     {
         private const string AmountColumn = "amount";
-        private const string CurrencyColumn = "currency";
         private const string InvoiceIdColumn = "invoiceId";
 
         private readonly RecipeSpec spec;
@@ -58,8 +57,8 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table invoiceTable = RecipeSupport.RequireInput(context, "invoices");
             Table paymentTable = RecipeSupport.RequireInput(context, "payments");
-            RecipeSupport.RequireColumns(invoiceTable, "invoices", InvoiceIdColumn, CurrencyColumn, AmountColumn);
-            RecipeSupport.RequireColumns(paymentTable, "payments", "paymentId", InvoiceIdColumn, CurrencyColumn, AmountColumn);
+            RecipeSupport.RequireColumns(invoiceTable, "invoices", InvoiceIdColumn, RecipeSupport.CurrencyColumn, AmountColumn);
+            RecipeSupport.RequireColumns(paymentTable, "payments", "paymentId", InvoiceIdColumn, RecipeSupport.CurrencyColumn, AmountColumn);
             RecipeOutput matchedOutput = RecipeSupport.RequireOutput(context, "matched");
             RecipeOutput unmatchedInvoiceOutput = RecipeSupport.RequireOutput(context, "unmatchedInvoices");
             RecipeOutput unmatchedPaymentOutput = RecipeSupport.RequireOutput(context, "unmatchedPayments");
@@ -184,7 +183,6 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
 
             HashSet<string> ambiguous = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> conflicts = new HashSet<string>(StringComparer.Ordinal);
             foreach (AmbiguousSet ambiguousSet in result.Ambiguous)
             {
                 foreach (string id in ambiguousSet.LeftIds)
@@ -198,19 +196,6 @@ namespace AnointedAutomation.ETL.Recipes
                 }
             }
 
-            foreach (ReconConflict conflict in result.Conflicts)
-            {
-                foreach (string id in conflict.LeftIds)
-                {
-                    conflicts.Add(id);
-                }
-
-                foreach (string id in conflict.RightIds)
-                {
-                    conflicts.Add(id);
-                }
-            }
-
             foreach (MatchedPair pair in result.Matched)
             {
                 InvoiceRecord invoice = invoicesById[pair.LeftId];
@@ -220,10 +205,24 @@ namespace AnointedAutomation.ETL.Recipes
                 state.MatchedRows.Add(MatchedRow(state.MatchedOutput, invoice, payment, pair.Difference));
             }
 
+            List<InvoiceRecord> unmatchedInvoices = new List<InvoiceRecord>();
             foreach (string id in result.UnmatchedLeft)
             {
-                InvoiceRecord invoice = invoicesById[id];
-                string reason = InvoiceUnmatchedReason(id, ambiguous, conflicts);
+                unmatchedInvoices.Add(invoicesById[id]);
+            }
+
+            foreach (ReconConflict conflict in result.Conflicts)
+            {
+                foreach (string id in conflict.LeftIds)
+                {
+                    unmatchedInvoices.Add(invoicesById[id]);
+                }
+            }
+
+            unmatchedInvoices.Sort(CompareInvoices);
+            foreach (InvoiceRecord invoice in unmatchedInvoices)
+            {
+                string reason = InvoiceUnmatchedReason(invoice.InvoiceId, ambiguous);
                 state.UnmatchedInvoiceRows.Add(UnmatchedInvoiceRow(
                     state.UnmatchedInvoiceOutput,
                     invoice.InvoiceId,
@@ -232,10 +231,24 @@ namespace AnointedAutomation.ETL.Recipes
                     reason));
             }
 
+            List<PaymentRecord> unmatchedPayments = new List<PaymentRecord>();
             foreach (string id in result.UnmatchedRight)
             {
-                PaymentRecord payment = paymentsById[id];
-                string reason = PaymentUnmatchedReason(id, ambiguous, conflicts, payment, state);
+                unmatchedPayments.Add(paymentsById[id]);
+            }
+
+            foreach (ReconConflict conflict in result.Conflicts)
+            {
+                foreach (string id in conflict.RightIds)
+                {
+                    unmatchedPayments.Add(paymentsById[id]);
+                }
+            }
+
+            unmatchedPayments.Sort(ComparePayments);
+            foreach (PaymentRecord payment in unmatchedPayments)
+            {
+                string reason = PaymentUnmatchedReason(payment.PaymentId, ambiguous, payment, state);
                 state.UnmatchedPaymentRows.Add(UnmatchedPaymentRow(
                     state.UnmatchedPaymentOutput,
                     payment.PaymentId,
@@ -274,34 +287,19 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             state.AmbiguousMatches = result.Ambiguous.Count;
-            state.Conflicts = result.Conflicts.Count;
+            state.Conflicts = 0;
         }
 
-        private static string InvoiceUnmatchedReason(string id, HashSet<string> ambiguous, HashSet<string> conflicts)
+        private static string InvoiceUnmatchedReason(string id, HashSet<string> ambiguous)
+        {
+            return ambiguous.Contains(id) ? "ambiguous-match" : "no-matching-payment";
+        }
+
+        private static string PaymentUnmatchedReason(string id, HashSet<string> ambiguous, PaymentRecord payment, ReconciliationState state)
         {
             if (ambiguous.Contains(id))
             {
                 return "ambiguous-match";
-            }
-
-            if (conflicts.Contains(id))
-            {
-                return "conflict";
-            }
-
-            return "no-matching-payment";
-        }
-
-        private static string PaymentUnmatchedReason(string id, HashSet<string> ambiguous, HashSet<string> conflicts, PaymentRecord payment, ReconciliationState state)
-        {
-            if (ambiguous.Contains(id))
-            {
-                return "ambiguous-match";
-            }
-
-            if (conflicts.Contains(id))
-            {
-                return "conflict";
             }
 
             if (state.FirstByKey.ContainsKey(payment.InvoiceId + "\u001F" + payment.Currency))
@@ -327,7 +325,7 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 [InvoiceIdColumn] = invoice.InvoiceId,
                 ["paymentId"] = payment.PaymentId,
-                [CurrencyColumn] = invoice.Currency,
+                [RecipeSupport.CurrencyColumn] = invoice.Currency,
                 ["invoiceAmount"] = RecipeSupport.FormatMoney(invoice.Amount),
                 ["paymentAmount"] = RecipeSupport.FormatMoney(payment.Amount),
                 ["difference"] = RecipeSupport.FormatMoney(difference)
@@ -342,7 +340,7 @@ namespace AnointedAutomation.ETL.Recipes
                 cancellationToken.ThrowIfCancellationRequested();
                 IReadOnlyDictionary<string, string?> row = invoiceTable.Rows[index];
                 string invoiceId = RecipeSupport.NormalizeKey(Table.Get(row, InvoiceIdColumn));
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+                string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
                 string amountText = Trim(Table.Get(row, AmountColumn));
                 decimal amount = 0m;
                 string? reason;
@@ -386,7 +384,7 @@ namespace AnointedAutomation.ETL.Recipes
                 IReadOnlyDictionary<string, string?> row = paymentTable.Rows[index];
                 string paymentId = RecipeSupport.NormalizeKey(Table.Get(row, "paymentId"));
                 string invoiceId = RecipeSupport.NormalizeKey(Table.Get(row, InvoiceIdColumn));
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+                string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
                 string amountText = Trim(Table.Get(row, AmountColumn));
                 decimal amount = 0m;
                 string? reason;
@@ -428,7 +426,7 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                [CurrencyColumn] = currency,
+                [RecipeSupport.CurrencyColumn] = currency,
                 ["invoiceTotal"] = RecipeSupport.FormatMoney(totals.InvoiceTotal),
                 ["paymentTotal"] = RecipeSupport.FormatMoney(totals.PaymentTotal),
                 ["matchedInvoiceTotal"] = RecipeSupport.FormatMoney(totals.MatchedInvoiceTotal),
@@ -459,7 +457,7 @@ namespace AnointedAutomation.ETL.Recipes
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 [InvoiceIdColumn] = invoiceId,
-                [CurrencyColumn] = currency,
+                [RecipeSupport.CurrencyColumn] = currency,
                 [AmountColumn] = amount,
                 ["reason"] = reason
             };
@@ -478,7 +476,7 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 ["paymentId"] = paymentId,
                 [InvoiceIdColumn] = invoiceId,
-                [CurrencyColumn] = currency,
+                [RecipeSupport.CurrencyColumn] = currency,
                 [AmountColumn] = amount,
                 ["reason"] = reason
             };

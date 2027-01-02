@@ -978,7 +978,7 @@ RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsy
 Jesus is King ✝️
 ### AnointedAutomation.ETL.Recipes 1.0.0
 
-- Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification, correction/replay and safe incremental runs over synthetic local files.
+- Reusable, versioned business recipe templates for ETL: supplier cleanup, contact dedupe, invoice/payment reconciliation and monthly rollup recipes with read-only preview, exact approval, dry-run, bounded apply, manifest verification and watermark-based incremental runs over synthetic local files; migration from AnointedAutomation.Optimization is documented in the package README.
 - Target frameworks: net10.0
 - NuGet dependencies: (none) - depends on AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.Reporting, AnointedAutomation.Reconciliation, AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.ETL.Recipes`

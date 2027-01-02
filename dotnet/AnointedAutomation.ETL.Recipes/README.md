@@ -63,13 +63,19 @@ Supported now:
 
 - Read-only preview and dry-run, exact approval and bounded grants, atomic apply with manifest verification.
 - Editable JSON recipe specs with validation, content hashes and plan fingerprints.
-- Correction/replay of an applied run and incremental runs with a saved watermark, skipped when the recipe, version or plan changes.
+- Read-only preview and dry-run, exact approval and bounded grants, atomic apply with manifest verification.
+- Editable JSON recipe specs with validation, content hashes and plan fingerprints.
+- Incremental runs with a saved watermark that process only rows after it; a changed recipe or parameter set requires a full preview and apply, while new input rows are picked up from the watermark.
 - Local CSV and JSON inputs; outputs never overwrite inputs.
 
 Roadmap (not in this package yet):
 
 - Remote or database-backed sources and sinks (use `AnointedAutomation.ETL` adapters for those today).
 - A command-line host for recipes.
+
+### Migration from AnointedAutomation.Optimization
+
+`AnointedAutomation.Optimization` utilities are optional preparation and review tools, not a required recipe runtime. Use `ChunkDataReader` to read large sources in chunks, `FileComparator` and `FileManagement` to review or clean up the files around a run, and `JsonFlattener` / `BsonMap` to shape documents before they enter a JSON input. Point the recipe at the prepared CSV/JSON files and keep the recipe manifest as the run audit record; the recipe itself handles validation, mapping, quarantining and output writing.
 
 ## Migration path
 
@@ -78,5 +84,5 @@ Roadmap (not in this package yet):
 3. Run `PreviewAsync` and compare the counts and rows with the output of the old process. Fix parameters or input mapping until they match.
 4. Run `DryRunAsync` to confirm the output paths do not overlap the inputs.
 5. Run `ApplyAsync` with an exact `RecipeApproval` (or a bounded `RecipeGrant`) and keep the run manifest as the audit record.
-6. For repeated runs, turn on `incremental` with an `incrementalStatePath` so only rows after the saved watermark are processed. Changing a recipe, its version, an input or a parameter changes the plan fingerprint and stops the incremental reuse until it is re-approved.
+6. For repeated runs, turn on `incremental` with an `incrementalStatePath` so only rows after the saved watermark are processed. A changed recipe or parameter set requires a full preview and apply; new input rows are processed from the watermark.
 7. For larger migrations, use `AnointedAutomation.ETL` `MigrationPlan` and `MigrationEngine`; recipes can share the same source and target adapters and CSV utilities.

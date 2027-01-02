@@ -14,7 +14,6 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class MonthlySalesInventoryRollupRecipe : IRecipe
     {
-        private const string CurrencyColumn = "currency";
         private const string InventoryInputId = "inventoryInput";
         private const string InventoryOutputId = "inventory";
         private const string SalesSource = "sales";
@@ -56,7 +55,7 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table sales = RecipeSupport.RequireInput(context, SalesSource);
             Table inventory = RecipeSupport.RequireInput(context, InventoryInputId);
-            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", "sku", CurrencyColumn, "quantity", "unitPrice");
+            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", "sku", RecipeSupport.CurrencyColumn, "quantity", "unitPrice");
             RecipeSupport.RequireColumns(inventory, InventoryInputId, "sku", "onHand");
             RollupState state = new RollupState(
                 RecipeSupport.RequireOutput(context, "salesBySku"),
@@ -111,7 +110,7 @@ namespace AnointedAutomation.ETL.Recipes
                 string currency = currencies[index];
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    [CurrencyColumn] = currency,
+                    [RecipeSupport.CurrencyColumn] = currency,
                     ["revenue"] = RecipeSupport.FormatMoney(state.CurrencyTotals[currency])
                 };
                 currencyRows.Add(RecipeSupport.CreateRow(state.CurrencyOutput.Columns, values));
@@ -157,7 +156,7 @@ namespace AnointedAutomation.ETL.Recipes
                 {
                     ["month"] = aggregate.Month,
                     ["sku"] = aggregate.Sku,
-                    [CurrencyColumn] = aggregate.Currency,
+                    [RecipeSupport.CurrencyColumn] = aggregate.Currency,
                     ["unitsSold"] = aggregate.Units,
                     ["revenue"] = RecipeSupport.FormatMoney(aggregate.Revenue)
                 };
@@ -254,6 +253,18 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 SaleRow sale = parsed!;
+                if (!state.SeenSaleIds.Add(sale.SaleId))
+                {
+                    state.InvalidSales++;
+                    state.QuarantineRows.Add(QuarantineRow(
+                        state.QuarantineOutput,
+                        index + 1,
+                        SalesSource,
+                        "duplicate-sale-id",
+                        sale.SaleId));
+                    continue;
+                }
+
                 if (!state.NewestDate.HasValue || sale.SaleDate > state.NewestDate.Value)
                 {
                     state.NewestDate = sale.SaleDate;
@@ -323,6 +334,14 @@ namespace AnointedAutomation.ETL.Recipes
             out string value)
         {
             parsed = null;
+            string saleId = RecipeSupport.NormalizeKey(Table.Get(row, "saleId"));
+            if (saleId.Length == 0)
+            {
+                reason = "missing-sale-id";
+                value = string.Empty;
+                return false;
+            }
+
             string saleDateText = Trim(Table.Get(row, "saleDate"));
             if (!DateTimeOffset.TryParse(saleDateText, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTimeOffset saleDate))
             {
@@ -339,7 +358,7 @@ namespace AnointedAutomation.ETL.Recipes
                 return false;
             }
 
-            string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+            string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
             if (!IsCurrency(currency))
             {
                 reason = "invalid-currency";
@@ -363,7 +382,7 @@ namespace AnointedAutomation.ETL.Recipes
                 return false;
             }
 
-            parsed = new SaleRow(saleDate, sku, currency, quantity, unitPrice);
+            parsed = new SaleRow(saleId, saleDate, sku, currency, quantity, unitPrice);
             reason = string.Empty;
             value = string.Empty;
             return true;
@@ -432,6 +451,8 @@ namespace AnointedAutomation.ETL.Recipes
             public RecipeOutput SalesOutput { get; }
 
             public List<IReadOnlyDictionary<string, object?>> SalesRows { get; set; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public HashSet<string> SeenSaleIds { get; } = new HashSet<string>(StringComparer.Ordinal);
 
             public HashSet<string> SeenSkus { get; } = new HashSet<string>(StringComparer.Ordinal);
 
@@ -505,8 +526,9 @@ namespace AnointedAutomation.ETL.Recipes
 
         private sealed class SaleRow
         {
-            public SaleRow(DateTimeOffset saleDate, string sku, string currency, int quantity, decimal unitPrice)
+            public SaleRow(string saleId, DateTimeOffset saleDate, string sku, string currency, int quantity, decimal unitPrice)
             {
+                SaleId = saleId;
                 SaleDate = saleDate;
                 Sku = sku;
                 Currency = currency;
@@ -514,11 +536,13 @@ namespace AnointedAutomation.ETL.Recipes
                 UnitPrice = unitPrice;
             }
 
-            public string Currency { get; }
+public string Currency { get; }
 
             public int Quantity { get; }
 
             public DateTimeOffset SaleDate { get; }
+
+            public string SaleId { get; }
 
             public string Sku { get; }
 
