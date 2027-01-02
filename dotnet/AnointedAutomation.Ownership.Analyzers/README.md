@@ -14,7 +14,7 @@ The package is a development dependency: the analyzer assembly ships in `analyze
 
 ## Strict build
 
-By default the AA10xx rules are warnings. To make them errors in your project, opt in to strict mode:
+By default AA1001 to AA1015 are warnings and AA1000 reports an invalid configuration as an error. To make every AA10xx rule an error in your project, opt in to strict mode:
 
 ```xml
 <PropertyGroup>
@@ -22,7 +22,7 @@ By default the AA10xx rules are warnings. To make them errors in your project, o
 </PropertyGroup>
 ```
 
-The package's `build/AnointedAutomation.Ownership.Analyzers.props` exposes the property to the analyzer as `build_property.AnointedOwnershipStrict` and appends AA1000 through AA1015 to `WarningsAsErrors` when it is `true`. Leaving it unset keeps standard mode; any value other than `true` or `false` reports AA1000 once and runs in standard mode.
+The package's `build/AnointedAutomation.Ownership.Analyzers.props` exposes the property to the analyzer as `build_property.AnointedOwnershipStrict` and appends AA1000 through AA1015 to `WarningsAsErrors` when it is `true`. Leaving it unset keeps standard mode; any non-empty value other than `true` or `false` reports AA1000 once and runs in standard mode.
 
 ## Rules
 
@@ -30,7 +30,7 @@ AA1000 and AA1001 report diagnostics today; the remaining ids are reserved for t
 
 | Rule ID | Title | Severity |
 |---------|-------|----------|
-| [AA1000](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1000.md) | Invalid ownership configuration | Warning |
+| [AA1000](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1000.md) | Invalid ownership configuration | Error |
 | [AA1001](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1001.md) | Use after move | Warning |
 | AA1002 | Use after release | Reserved |
 | AA1003 | Double release | Reserved |
@@ -46,6 +46,14 @@ AA1000 and AA1001 report diagnostics today; the remaining ids are reserved for t
 | AA1013 | Generation mismatch | Reserved |
 | AA1014 | Abandoned field | Reserved |
 | AA1015 | Moved struct | Reserved |
+
+## Supported patterns
+
+- `Owner<T>.Create`, `Owner<T>.Adopt` and calls marked `[ReturnsOwnership]` start a live owned resource.
+- `x.Move()` moves `x` and returns the live successor.
+- Passing `x` to a `[TransfersOwnership]` parameter moves `x`.
+- `x.Dispose()` releases `x`.
+- A use of `x` after it is moved on any path reports AA1001. The successor and a reassigned owner stay clean.
 
 ## Configuration
 

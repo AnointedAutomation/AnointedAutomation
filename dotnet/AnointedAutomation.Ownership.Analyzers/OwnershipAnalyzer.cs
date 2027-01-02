@@ -85,7 +85,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         private static bool ReadStrictOption(AnalyzerOptions options, out string? malformedValue)
         {
             malformedValue = null;
-            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictPropertyKey, out string? value) || string.IsNullOrWhiteSpace(value))
+            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictPropertyKey, out string? value))
             {
                 return false;
             }

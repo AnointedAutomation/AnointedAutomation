@@ -26,15 +26,15 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves strict mode is opt-in: the props file exposes the property and elevates every AA10xx rule to an error
-        /// only when it is true.
+        /// Proves strict mode is opt-in: the props file hands a set property to the analyzer, elevates every AA10xx
+        /// rule to an error only when it is true and leaves an unset (empty) property out of the build.
         /// </summary>
         [Fact]
         public void Props_ElevatesAllReservedRulesOnlyWhenStrict()
         {
             string props = ReadPackageFile("AnointedAutomation.Ownership.Analyzers.props");
 
-            Assert.Contains("<CompilerVisibleProperty Include=\"AnointedOwnershipStrict\" />", props);
+            Assert.Contains("<CompilerVisibleProperty Include=\"AnointedOwnershipStrict\" Condition=\"'$(AnointedOwnershipStrict)' != ''\" />", props);
             Assert.Contains("Condition=\"'$(AnointedOwnershipStrict)' == 'true'\"", props);
             for (int n = 1000; n <= 1015; n++)
             {
