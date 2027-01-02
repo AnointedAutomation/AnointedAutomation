@@ -83,5 +83,17 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>Suppress nullable warnings after a NUnit null assertion (replaces NUnit3001).</summary>
+        public const string Rule301 = "AA0301";
+
+        /// <summary>Suppress CS8618 when a field or property is initialized in SetUp or OneTimeSetUp (replaces NUnit3002).</summary>
+        public const string Rule302 = "AA0302";
+
+        /// <summary>Suppress CA1812 for an NUnit test fixture or test data source (replaces NUnit3003).</summary>
+        public const string Rule303 = "AA0303";
+
+        /// <summary>Suppress CA1001 for an NUnit fixture that disposes its fields in TearDown (replaces NUnit3004).</summary>
+        public const string Rule304 = "AA0304";
     }
 }
