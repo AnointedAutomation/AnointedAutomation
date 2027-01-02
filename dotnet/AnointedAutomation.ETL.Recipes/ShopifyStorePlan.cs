@@ -948,9 +948,9 @@ namespace AnointedAutomation.ETL.Recipes
             return true;
         }
 
-        private static bool TryParseConsent(ShopifyStoreRecipeSpec recipe, string? value, out bool consent, out string reason)
+        private static bool TryParseConsent(ShopifyStoreRecipeSpec recipe, string? value, out bool granted, out string reason)
         {
-            consent = false;
+            granted = false;
             reason = string.Empty;
             if (value == null)
             {
@@ -962,7 +962,7 @@ namespace AnointedAutomation.ETL.Recipes
                 string candidate = recipe.MarketingConsent.TrueValues[index].Trim();
                 if (string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
                 {
-                    consent = true;
+                    granted = true;
                     return true;
                 }
             }
@@ -972,7 +972,6 @@ namespace AnointedAutomation.ETL.Recipes
                 string candidate = recipe.MarketingConsent.FalseValues[index].Trim();
                 if (string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
                 {
-                    consent = false;
                     return true;
                 }
             }

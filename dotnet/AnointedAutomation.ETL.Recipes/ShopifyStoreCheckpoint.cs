@@ -159,7 +159,7 @@ namespace AnointedAutomation.ETL.Recipes
                     }
                     catch (JsonException ex)
                     {
-            LogMessage.Error(ex.Message, ex);
+                        LogMessage.Error(ex.Message, ex);
                         throw new ShopifyStoreRecipeInputException("Checkpoint line " + (index + 1) + " is not valid JSON.", ex);
                     }
 

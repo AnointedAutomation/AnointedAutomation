@@ -976,6 +976,20 @@ RunSummary dry = await new MigrationEngine(new InMemoryCheckpointStore()).RunAsy
 ```
 
 Jesus is King ✝️
+### AnointedAutomation.ETL.Recipes 1.0.0
+
+Editable, versioned ETL recipes that compose ETL, DataMapper, DataQuality, Matching, Reporting and Reconciliation. Ships a Shopify store migration recipe with editable source column maps, read-only preview and dry-run, exact approved-plan apply, checkpointed resume, URL redirects, imported historical order records, per-row rejection reasons, duplicate review and reconciliation. No live orders, passwords or payment data.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.ETL, AnointedAutomation.DataMapper, AnointedAutomation.DataQuality, AnointedAutomation.Matching, AnointedAutomation.Reporting, AnointedAutomation.Reconciliation, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.ETL.Recipes`
+- Key types: `ShopifyStoreMigrationRecipe`, `ShopifyStoreRecipeSpec`, `ShopifyStoreSourceFiles`, `ShopifyStoreRunReport`, `IShopifyStoreTarget`, `IShopifyStoreCheckpointStore`, `FileShopifyStoreCheckpointStore`, `InMemoryShopifyStoreCheckpointStore`
+- Notes: `ComputePlanHash` binds the recipe and input file content. `PreviewAsync` reads headers only; `DryRunAsync` maps/validates without writes; `ApplyAsync` requires the exact approved plan hash and is idempotent via checkpoint keys. Synthetic sample under `Recipes/shopify-store-migration/`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.ETL.Recipes (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.ETL.Recipes/README.md)
+
+```bash
+dotnet add package AnointedAutomation.ETL.Recipes
+```
+
 ### AnointedAutomation.DataMapper 1.0.2
 
 
