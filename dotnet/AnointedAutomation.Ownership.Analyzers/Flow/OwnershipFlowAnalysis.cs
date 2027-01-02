@@ -432,23 +432,20 @@ namespace AnointedAutomation.Ownership.Analyzers
             foreach (IArgumentOperation argument in invocation.Arguments)
             {
                 IParameterSymbol? parameter = argument.Parameter;
-                if (parameter != null && analysisContext.Symbols.HasTransfersOwnership(parameter))
+                if (parameter == null || !analysisContext.Symbols.HasTransfersOwnership(parameter))
                 {
-                    int transferred = GetResourceIdOfExpression(argument.Value, state, analysisContext, collectUses);
-                    if (transferred >= 0)
-                    {
-                        ResourceFacts? facts = state.GetFacts(transferred);
-                        if (facts != null && facts.Flags.HasFlag(OwnerStates.Moved))
-                        {
-                            analysisContext.RecordUse(argument, argument.Syntax.GetLocation(), true);
-                        }
-                        state.Transition(transferred, OwnerStates.Moved);
-                    }
-
+                    ProcessOperation(argument, state, analysisContext, collectUses);
                     continue;
                 }
 
-                ProcessOperation(argument, state, analysisContext, collectUses);
+                int transferred = GetResourceIdOfExpression(argument.Value, state, analysisContext, collectUses);
+                if (transferred < 0)
+                {
+                    continue;
+                }
+
+                RecordTransferUseIfMoved(argument, transferred, state, analysisContext, collectUses);
+                state.Transition(transferred, OwnerStates.Moved);
             }
         }
         private static int ProcessAssignment(
@@ -477,6 +474,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             AnalysisContext analysisContext,
             bool collectUses)
         {
+            analysisContext.BeginBlock();
             StateBuilder state = new StateBuilder(entry);
             foreach (IOperation operation in block.Operations)
             {
@@ -546,12 +544,16 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return -1;
             }
 
-            ResourceFacts? original = state.GetFacts(targetResource);
+ResourceFacts? original = state.GetFacts(targetResource);
             bool owned = original != null && original.Owned;
-if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
-                    {
-                        analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), true);
-                    }
+            if (original != null
+                && original.Flags.HasFlag(OwnerStates.Moved)
+                && collectUses
+                && !analysisContext.HasReportedUse(targetResource))
+            {
+                analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), true);
+                analysisContext.MarkResourceReported(targetResource);
+            }
             state.Transition(targetResource, OwnerStates.Moved);
             int successor = analysisContext.GetOrCreateOperationResource(invocation);
             state.SetResource(successor, new ResourceFacts
@@ -711,6 +713,27 @@ if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
             }
             return -1;
         }
+        private static void RecordTransferUseIfMoved(
+            IArgumentOperation argument,
+            int resourceId,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            ResourceFacts? facts = state.GetFacts(resourceId);
+            if (facts == null || !facts.Flags.HasFlag(OwnerStates.Moved))
+            {
+                return;
+            }
+
+            if (!collectUses || analysisContext.HasReportedUse(resourceId))
+            {
+                return;
+            }
+
+            analysisContext.RecordUse(argument, argument.Syntax.GetLocation(), true);
+            analysisContext.MarkResourceReported(resourceId);
+        }
         private static void RecordUseIfMoved(
             IOperation operation,
             int resourceId,
@@ -725,6 +748,7 @@ if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
 
             bool uncertain = facts.Flags != OwnerStates.Moved;
             analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), uncertain);
+            analysisContext.MarkResourceReported(resourceId);
         }
         private static bool StateEquals(OwnershipState first, OwnershipState second)
         {
@@ -903,6 +927,7 @@ if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
         {
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
+            private readonly HashSet<int> _resourcesWithReportedUse = new HashSet<int>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
             private int _nextResourceId;
             private OwnershipState _aggregate = OwnershipState.Empty;
@@ -929,6 +954,11 @@ if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
                 return resourceId;
             }
 
+            internal void BeginBlock()
+            {
+                _resourcesWithReportedUse.Clear();
+            }
+
             internal OwnershipFlowResult CreateResult()
             {
                 return new OwnershipFlowResult
@@ -951,6 +981,16 @@ if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
                 resourceId = AllocateResourceId();
                 _operationResources.Add(operation, resourceId);
                 return resourceId;
+            }
+
+            internal bool HasReportedUse(int resourceId)
+            {
+                return _resourcesWithReportedUse.Contains(resourceId);
+            }
+
+            internal void MarkResourceReported(int resourceId)
+            {
+                _resourcesWithReportedUse.Add(resourceId);
             }
 
             internal void RecordUse(IOperation operation, Location location, bool uncertain)

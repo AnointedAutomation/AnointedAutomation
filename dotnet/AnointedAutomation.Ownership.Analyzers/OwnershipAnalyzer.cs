@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
@@ -77,20 +76,15 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            var allUses = new List<OwnershipUse>();
             OwnershipFlowResult? lastResult = null;
 
-            foreach (var block in context.OperationBlocks)
+            foreach (IOperation block in context.OperationBlocks)
             {
                 ControlFlowGraph cfg = context.GetControlFlowGraph(block);
                 lastResult = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
-                if (lastResult != null)
-                {
-                    allUses.AddRange(lastResult.Uses);
-                }
             }
 
-            var result = lastResult!;
+            OwnershipFlowResult result = lastResult!;
 
             foreach (IOwnershipRule rule in Rules)
             {
