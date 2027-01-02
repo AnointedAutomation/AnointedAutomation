@@ -1,0 +1,64 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using Xunit;
+
+namespace AnointedAutomation.Analyzers.Cli.Tests
+{
+    /// <summary>
+    /// Covers the diff-set computation: only changed .cs files are kept, backslashes become forward slashes,
+    /// duplicates collapse and the result is sorted.
+    /// </summary>
+    public class DiffSetTests
+    {
+        /// <summary>
+        /// Proves a null base ref fails with a clear error instead of a sweep of the whole repository.
+        /// </summary>
+        [Fact]
+        public void Compute_NullBaseRef_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => DiffSet.Compute(null, _ => string.Empty));
+        }
+
+        /// <summary>
+        /// Proves a null git command fails with a clear error instead of a sweep of the whole repository.
+        /// </summary>
+        [Fact]
+        public void Compute_NullGit_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => DiffSet.Compute("base", null));
+        }
+
+        /// <summary>
+        /// Proves the changed .cs files are kept, other files are dropped and paths are normalized.
+        /// </summary>
+        [Fact]
+        public void Compute_KeepsOnlyChangedCSharpFiles()
+        {
+            string[] output = { "src/Foo.cs", "src/Bar.cs", "src/Baz.txt", "src\\Qux.cs", "src/Bar.cs", string.Empty };
+            string gitOutput = string.Join("\n", output);
+
+            IReadOnlyList<string> files = DiffSet.Compute("base", _ => gitOutput);
+
+            Assert.Equal(new string[] { "src/Bar.cs", "src/Foo.cs", "src/Qux.cs" }, files);
+        }
+
+        /// <summary>
+        /// Proves git is asked for the diff of the base ref, so the diff set is scoped to the change.
+        /// </summary>
+        [Fact]
+        public void Compute_UsesTheBaseRef()
+        {
+            string[] seen = new string[1];
+            string gitCommand(string[] args)
+            {
+                seen[0] = args[2];
+                return string.Empty;
+            }
+
+            _ = DiffSet.Compute("origin/develop", gitCommand);
+            Assert.Equal("origin/develop", seen[0]);
+        }
+    }
+}
