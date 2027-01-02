@@ -1,7 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // Nuxt (Nitro / h3) server route handlers on top of @anointedautomation/sso's createWebHandlers.
 
-import { AnointedSsoError, createWebHandlers } from "@anointedautomation/sso";
+import { AnointedSsoError, createWebHandlers, validateAnointedClient } from "@anointedautomation/sso";
 
 /**
  * @summary    Build a 302 redirect Response, resolving a path against the request URL.
@@ -63,23 +63,71 @@ function describeFailure(error) {
 }
 
 /**
+ * @summary    Validate that options is a non-null object.
+ * @param {unknown} options
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+function validateOptionsType(options) {
+  if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
+}
+
+/**
+ * @summary    Validate that onSignedIn is a function.
+ * @param {unknown} onSignedIn
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+function validateOnSignedIn(onSignedIn) {
+  if (typeof onSignedIn !== "function") throw new AnointedSsoError("config", "onSignedIn is required");
+}
+
+/**
+ * @summary    Validate that onSignOut is a function when provided.
+ * @param {unknown} onSignOut
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+function validateOnSignOut(onSignOut) {
+  if (onSignOut !== undefined && typeof onSignOut !== "function") throw new AnointedSsoError("config", "onSignOut must be a function");
+}
+
+/**
+ * @summary    Validate that logger is a function when provided.
+ * @param {unknown} logger
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+function validateLogger(logger) {
+  if (logger !== undefined && typeof logger !== "function") throw new AnointedSsoError("config", "logger must be a function");
+}
+
+/**
+ * @summary    Validate that postLogoutRedirectUri is a non-empty string when provided.
+ * @param {unknown} postLogoutRedirectUri
+ * @returns {void}
+ * @throws {AnointedSsoError} `config`
+ */
+function validatePostLogoutRedirectUri(postLogoutRedirectUri) {
+  if (postLogoutRedirectUri !== undefined && (typeof postLogoutRedirectUri !== "string" || postLogoutRedirectUri === "")) {
+    throw new AnointedSsoError("config", "postLogoutRedirectUri must be a non-empty string");
+  }
+}
+
+/**
  * @summary    Validate the options object of `createAnointedEventHandlers` (fail fast, no defaults).
  * @param {unknown} options
  * @returns {void}
  * @throws {AnointedSsoError} `config`
  */
 function validateOptions(options) {
-  if (typeof options !== "object" || options === null) throw new AnointedSsoError("config", "options must be an object");
+  validateOptionsType(options);
   const { client, onSignedIn, onSignOut, postLogoutRedirectUri, logger } = options;
-  if (typeof client !== "object" || client === null || typeof client.createAuthorizeRequest !== "function" || typeof client.handleCallback !== "function") {
-    throw new AnointedSsoError("config", "client must be the result of createAnointedClient()");
-  }
-  if (typeof onSignedIn !== "function") throw new AnointedSsoError("config", "onSignedIn is required");
-  if (onSignOut !== undefined && typeof onSignOut !== "function") throw new AnointedSsoError("config", "onSignOut must be a function");
-  if (logger !== undefined && typeof logger !== "function") throw new AnointedSsoError("config", "logger must be a function");
-  if (postLogoutRedirectUri !== undefined && (typeof postLogoutRedirectUri !== "string" || postLogoutRedirectUri === "")) {
-    throw new AnointedSsoError("config", "postLogoutRedirectUri must be a non-empty string");
-  }
+  validateAnointedClient(client);
+  validateOnSignedIn(onSignedIn);
+  validateOnSignOut(onSignOut);
+  validateLogger(logger);
+  validatePostLogoutRedirectUri(postLogoutRedirectUri);
 }
 
 /**
