@@ -407,9 +407,11 @@ namespace AnointedAutomation.ETL.Recipes
             return rows;
         }
 
-        private static List<string> BuildJsonColumns(List<string> properties, Dictionary<string, string> mapping)
+        private static List<string> BuildJsonColumns(Dictionary<string, string> mapping)
         {
-            return new List<string>(properties.Distinct(StringComparer.Ordinal).Select(property => ResolveCanonical(property, mapping)));
+            List<string> canonical = new List<string>(mapping.Keys);
+            canonical.Sort(StringComparer.Ordinal);
+            return canonical;
         }
 
         private static DataMap BuildJsonDataMap(List<string> properties, Dictionary<string, string> mapping)
@@ -424,6 +426,11 @@ namespace AnointedAutomation.ETL.Recipes
             List<FieldMapping> fields = new List<FieldMapping>(properties.Count);
             foreach (string property in properties)
             {
+                if (!requiredSources.Contains(property))
+                {
+                    continue;
+                }
+
                 FieldMapping field = FieldMapping.Create(property, effectiveMapping[property]);
                 if (requiredSources.Contains(property))
                 {
@@ -564,7 +571,7 @@ namespace AnointedAutomation.ETL.Recipes
             DataMap dataMap = BuildJsonDataMap(properties, mapping);
             List<JsonObject> sources = ReadJsonObjects(root);
             IReadOnlyList<MapResult> results = RecordMapper.MapBatch(dataMap, sources);
-            List<string> ordered = BuildJsonColumns(properties, mapping);
+            List<string> ordered = BuildJsonColumns(mapping);
             List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results);
             return new Table(ordered, rows, properties);
         }

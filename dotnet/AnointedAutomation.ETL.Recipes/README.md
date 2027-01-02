@@ -44,7 +44,7 @@ if (!applied.Verified)
 }
 ```
 
-Apply also accepts a bounded `RecipeGrant` (approver, expiry, remaining runs and maximum rows) in place of a one-time approval. An approval or grant is tied to the exact recipe hash, input fingerprints and parameter values; a changed input or parameter throws `RecipeApprovalException` until it is previewed and approved again.
+Apply also accepts a bounded `RecipeGrant` (approver, expiry, remaining runs and maximum rows) in place of a one-time approval. An approval is tied to the exact recipe hash, input fingerprints and parameter values. A grant is bound to the recipe hash and parameters for incremental runs, so fresh input rows are processed from the watermark, while the resolved input and output paths stay in scope; a changed recipe, parameter set or path throws `RecipeApprovalException` until it is previewed and approved again.
 
 ## Built-in recipes and fixtures
 
@@ -64,6 +64,7 @@ Supported now:
 - Read-only preview and dry-run, exact approval and bounded grants, atomic apply with manifest verification.
 - Editable JSON recipe specs with validation, content hashes and plan fingerprints.
 - Incremental runs with a saved watermark that process only rows after it; a changed recipe or parameter set requires a full preview and apply, while new input rows are picked up from the watermark.
+- Incremental applies write `<output>.incremental.<plan-hash>.<kind>` files beside the full output; add their rows to the full output, and remove stale increment files after a new full run, which already contains their rows.
 - Local CSV and JSON inputs; outputs never overwrite inputs.
 
 Roadmap (not in this package yet):
@@ -73,7 +74,7 @@ Roadmap (not in this package yet):
 
 ### Migration from AnointedAutomation.Optimization
 
-`AnointedAutomation.Optimization` utilities are optional preparation and review tools, not a required recipe runtime. Use `ChunkDataReader` to read large sources in chunks, `FileComparator` and `FileManagement` to review or clean up the files around a run, and `JsonFlattener` / `BsonMap` to shape documents before they enter a JSON input. Point the recipe at the prepared CSV/JSON files and keep the recipe manifest as the run audit record; the recipe itself handles validation, mapping, quarantining and output writing.
+`AnointedAutomation.Optimization` utilities are optional preparation and review tools, not a required recipe runtime. Use the `AnointedAutomation.ETL` CSV reader and writer (`CsvRecordReader`, `CsvRecordWriter`) and JSON helpers to read large sources in chunks and shape documents before they enter a JSON input, `FileComparator` and `FileManagement` to review or clean up the files around a run, and `JsonFlattener` / `BsonMap` to flatten documents. Point the recipe at the prepared CSV/JSON files and keep the recipe manifest as the run audit record; the recipe itself handles validation, mapping, quarantining and output writing.
 
 ## Migration path
 

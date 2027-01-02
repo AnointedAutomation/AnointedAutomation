@@ -196,10 +196,15 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             ContactCandidate? linking = FindLinkingContact(candidates, members, duplicate);
+            if (linking == null)
+            {
+                throw new RecipeDataException("Contact '" + duplicate.ContactId + "' is linked to '" + survivor.ContactId + "' but no linking contact was found.");
+            }
+
             return new DuplicateMatch
             {
                 MatchedBy = LinkedReason,
-                LinkedTo = linking == null ? survivor.ContactId : linking.ContactId
+                LinkedTo = linking.ContactId
             };
         }
 

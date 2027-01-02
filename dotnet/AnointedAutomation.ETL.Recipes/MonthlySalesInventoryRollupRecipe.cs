@@ -78,6 +78,7 @@ namespace AnointedAutomation.ETL.Recipes
                 foreach (string saleId in priorProcessed)
                 {
                     state.ProcessedSaleIds.Add(saleId);
+                    state.PriorProcessedSaleIds.Add(saleId);
                 }
             }
 
@@ -230,25 +231,6 @@ namespace AnointedAutomation.ETL.Recipes
                 RequireText(right, RecipeSupport.CurrencyColumn));
         }
 
-        private static bool IsCurrency(string currency)
-        {
-            if (currency.Length != 3)
-            {
-                return false;
-            }
-
-            for (int index = 0; index < currency.Length; index++)
-            {
-                char character = currency[index];
-                if (character < 'A' || character > 'Z')
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
         private static IReadOnlyDictionary<string, object?> QuarantineRow(
             RecipeOutput output,
             int rowNumber,
@@ -297,7 +279,7 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 SaleRow sale = parsed!;
-                if (state.Incremental && state.ProcessedSaleIds.Contains(sale.SaleId))
+                if (state.Incremental && state.PriorProcessedSaleIds.Contains(sale.SaleId))
                 {
                     state.SkippedSales++;
                     continue;
@@ -318,12 +300,6 @@ namespace AnointedAutomation.ETL.Recipes
                 if (!state.NewestDate.HasValue || sale.SaleDate > state.NewestDate.Value)
                 {
                     state.NewestDate = sale.SaleDate;
-                }
-
-                if (state.HasSince && sale.SaleDate < state.Since)
-                {
-                    state.SkippedSales++;
-                    continue;
                 }
 
                 state.AddSale(sale);
@@ -430,7 +406,7 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));
-            if (!IsCurrency(currency))
+            if (!RecipeSupport.IsCurrency(currency))
             {
                 reason = "invalid-currency";
                 value = currency;
@@ -514,6 +490,8 @@ namespace AnointedAutomation.ETL.Recipes
             public int LowStockThreshold { get; }
 
             public DateTimeOffset? NewestDate { get; set; }
+
+            public HashSet<string> PriorProcessedSaleIds { get; } = new HashSet<string>(StringComparer.Ordinal);
 
             public HashSet<string> ProcessedSaleIds { get; } = new HashSet<string>(StringComparer.Ordinal);
 

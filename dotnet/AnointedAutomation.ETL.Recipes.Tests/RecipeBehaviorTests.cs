@@ -108,7 +108,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                 Assert.True(incrementalApplied.Verified);
                 Assert.Equal(3L, CountDataLines(fullSales));
                 Assert.Contains("2026-02", await File.ReadAllTextAsync(fullSales));
-                string incrementalSales = fullSales + ".incremental";
+                string incrementalSales = incrementalApplied.WrittenPaths["salesBySku"];
                 Assert.True(File.Exists(incrementalSales));
                 Assert.Contains("2026-03", await File.ReadAllTextAsync(incrementalSales));
                 Assert.Contains("SKU-004", await File.ReadAllTextAsync(incrementalSales));
@@ -202,7 +202,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                 Assert.True(secondApplied.Verified);
                 Assert.Equal(1L, secondApplied.Result.Counts["validSales"]);
                 Assert.Equal(1L, secondApplied.Result.Counts["rolledUpRows"]);
-                string firstIncremental = Path.Combine(outputDirectory, "salesBySku.csv.incremental");
+                string firstIncremental = secondApplied.WrittenPaths["salesBySku"];
                 Assert.True(File.Exists(firstIncremental));
                 Assert.Contains("SKU-004", await File.ReadAllTextAsync(firstIncremental));
 

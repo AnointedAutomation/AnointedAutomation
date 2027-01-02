@@ -1220,13 +1220,13 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             string[] inputPathKeys = RecipeSupport.SortedKeys(result.InputPaths);
             foreach (string key in inputPathKeys)
             {
-                builder.Append("I").Append(key).Append('=').Append(result.InputPaths[key]).Append('\n');
+                builder.Append("I").Append(key).Append('=').Append(Path.GetFullPath(result.InputPaths[key])).Append('\n');
             }
 
             string[] outputPathKeys = RecipeSupport.SortedKeys(result.OutputPaths);
             foreach (string key in outputPathKeys)
             {
-                builder.Append("O").Append(key).Append('=').Append(result.OutputPaths[key]).Append('\n');
+                builder.Append("O").Append(key).Append('=').Append(Path.GetFullPath(result.OutputPaths[key])).Append('\n');
             }
 
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
@@ -1268,9 +1268,9 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             }
 
             bool exactPlan = string.Equals(PlanFingerprint, result.PlanFingerprint, StringComparison.Ordinal);
-            bool incrementalScope = result.IsIncremental &&
-                string.Equals(ScopeFingerprint, ComputeScopeFingerprint(result), StringComparison.Ordinal);
-            if (!exactPlan && !incrementalScope)
+            bool scopeMatches = string.Equals(ScopeFingerprint, ComputeScopeFingerprint(result), StringComparison.Ordinal);
+            bool incrementalScope = result.IsIncremental && scopeMatches;
+            if (!(exactPlan && scopeMatches) && !incrementalScope)
             {
                 throw new RecipeApprovalException("The inputs or parameters changed after the grant was issued.");
             }
@@ -1533,7 +1533,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             JsonNode? node = root["processedKeys"];
             if (node == null || node.GetValueKind() != JsonValueKind.Object)
             {
-                return new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+                throw new JsonException("processedKeys is missing or not an object.");
             }
 
             Dictionary<string, IReadOnlyList<string>> processed = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
