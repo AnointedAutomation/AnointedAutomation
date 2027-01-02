@@ -12,7 +12,6 @@ namespace AnointedAutomation.ETL.Recipes
     /// Deduplicates contacts by normalized email and phone, keeping the lowest contact id as the survivor,
     /// and lists every duplicate with the reason it matched.
     /// </summary>
-    #pragma warning disable CA1502, S3776
     public sealed class ContactDedupeRecipe : IRecipe
     {
         private const string ContactIdColumn = "contactId";
@@ -62,12 +61,12 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeOutput duplicateOutput = RecipeSupport.RequireOutput(context, "duplicates");
             RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
             List<IReadOnlyDictionary<string, object?>> quarantineRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<ContactCandidate> candidates = ReadCandidates(contacts, quarantineOutput, quarantineRows, out long total);
+            List<ContactCandidate> candidates = ReadCandidates(contacts, quarantineOutput, quarantineRows, out long total, cancellationToken);
             candidates.Sort(CompareCandidates);
             SortedDictionary<int, List<int>> groups = GroupCandidates(candidates);
             List<IReadOnlyDictionary<string, object?>> uniqueRows = new List<IReadOnlyDictionary<string, object?>>();
             List<IReadOnlyDictionary<string, object?>> duplicateRows = new List<IReadOnlyDictionary<string, object?>>();
-            BuildOutputRows(candidates, groups, uniqueOutput, duplicateOutput, uniqueRows, duplicateRows, out long matchedByEmail, out long matchedByPhone, out long linkedCount);
+            BuildOutputRows(candidates, groups, uniqueOutput, duplicateOutput, uniqueRows, duplicateRows, out long matchedByEmail, out long matchedByPhone, out long linkedCount, cancellationToken);
             Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
             {
                 ["duplicates"] = duplicateRows.Count,
@@ -97,45 +96,30 @@ namespace AnointedAutomation.ETL.Recipes
             List<IReadOnlyDictionary<string, object?>> duplicateRows,
             ref long matchedByEmail,
             ref long matchedByPhone,
-            ref long linkedCount)
+            ref long linkedCount,
+            CancellationToken cancellationToken)
         {
             for (int memberIndex = 1; memberIndex < members.Count; memberIndex++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 ContactCandidate duplicate = candidates[members[memberIndex]];
-                bool emailMatches = survivorEmail.Length > 0 && string.Equals(RecipeSupport.NormalizeEmail(duplicate.Email), survivorEmail, StringComparison.Ordinal);
-                bool phoneMatches = survivorPhone.Length > 0 && string.Equals(RecipeSupport.NormalizePhone(duplicate.Phone), survivorPhone, StringComparison.Ordinal);
-                string matchedBy;
-                string linkedTo;
-                if (emailMatches || phoneMatches)
+                DuplicateMatch match = ClassifyDuplicate(duplicate, survivor, survivorEmail, survivorPhone, candidates, members);
+                if (match.EmailMatches)
                 {
-                    matchedBy = MatchReason(emailMatches, phoneMatches);
-                    linkedTo = survivor.ContactId;
-                    if (emailMatches)
-                    {
-                        matchedByEmail++;
-                    }
-
-                    if (phoneMatches)
-                    {
-                        matchedByPhone++;
-                    }
+                    matchedByEmail++;
                 }
-                else
+
+                if (match.PhoneMatches)
                 {
-                    ContactCandidate? linking = FindLinkingContact(candidates, members, duplicate);
-                    matchedBy = LinkedReason;
-                    if (linking == null)
-                    {
-                        linkedTo = survivor.ContactId;
-                    }
-                    else
-                    {
-                        linkedTo = linking.ContactId;
-                    }
+                    matchedByPhone++;
+                }
+
+                if (!match.EmailMatches && !match.PhoneMatches)
+                {
                     linkedCount++;
                 }
 
-                duplicateRows.Add(DuplicateRow(duplicateOutput, duplicate, survivor.ContactId, matchedBy, linkedTo));
+                duplicateRows.Add(DuplicateRow(duplicateOutput, duplicate, survivor.ContactId, match.MatchedBy, match.LinkedTo));
             }
         }
 
@@ -160,7 +144,8 @@ namespace AnointedAutomation.ETL.Recipes
             List<IReadOnlyDictionary<string, object?>> duplicateRows,
             out long matchedByEmail,
             out long matchedByPhone,
-            out long linkedCount)
+            out long linkedCount,
+            CancellationToken cancellationToken)
         {
             matchedByEmail = 0;
             matchedByPhone = 0;
@@ -182,8 +167,40 @@ namespace AnointedAutomation.ETL.Recipes
                     duplicateRows,
                     ref matchedByEmail,
                     ref matchedByPhone,
-                    ref linkedCount);
+                    ref linkedCount,
+                    cancellationToken);
             }
+        }
+
+        private static DuplicateMatch ClassifyDuplicate(
+            ContactCandidate duplicate,
+            ContactCandidate survivor,
+            string survivorEmail,
+            string survivorPhone,
+            List<ContactCandidate> candidates,
+            List<int> members)
+        {
+            bool emailMatches = survivorEmail.Length > 0 &&
+                string.Equals(RecipeSupport.NormalizeEmail(duplicate.Email), survivorEmail, StringComparison.Ordinal);
+            bool phoneMatches = survivorPhone.Length > 0 &&
+                string.Equals(RecipeSupport.NormalizePhone(duplicate.Phone), survivorPhone, StringComparison.Ordinal);
+            if (emailMatches || phoneMatches)
+            {
+                return new DuplicateMatch
+                {
+                    EmailMatches = emailMatches,
+                    PhoneMatches = phoneMatches,
+                    MatchedBy = MatchReason(emailMatches, phoneMatches),
+                    LinkedTo = survivor.ContactId
+                };
+            }
+
+            ContactCandidate? linking = FindLinkingContact(candidates, members, duplicate);
+            return new DuplicateMatch
+            {
+                MatchedBy = LinkedReason,
+                LinkedTo = linking == null ? survivor.ContactId : linking.ContactId
+            };
         }
 
         private static int CompareCandidates(ContactCandidate left, ContactCandidate right)
@@ -284,9 +301,7 @@ namespace AnointedAutomation.ETL.Recipes
                     continue;
                 }
 
-                if (best == null ||
-                    scored.Score.Value > bestScore ||
-                    (Math.Abs(scored.Score.Value - bestScore) < 0.0000001 && string.CompareOrdinal(candidate.ContactId, best.ContactId) < 0))
+                if (best == null || IsBetterCandidate(scored.Score.Value, candidate, best, bestScore))
                 {
                     best = candidate;
                     bestScore = scored.Score.Value;
@@ -316,6 +331,21 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return groups;
+        }
+
+        private static bool IsBetterCandidate(
+            double score,
+            ContactCandidate candidate,
+            ContactCandidate best,
+            double bestScore)
+        {
+            if (score > bestScore)
+            {
+                return true;
+            }
+
+            return Math.Abs(score - bestScore) < 0.0000001
+                && string.CompareOrdinal(candidate.ContactId, best.ContactId) < 0;
         }
 
         private static string MatchReason(bool emailMatches, bool phoneMatches)
@@ -366,12 +396,14 @@ namespace AnointedAutomation.ETL.Recipes
             Table contacts,
             RecipeOutput quarantineOutput,
             List<IReadOnlyDictionary<string, object?>> quarantineRows,
-            out long total)
+            out long total,
+            CancellationToken cancellationToken)
         {
             List<ContactCandidate> candidates = new List<ContactCandidate>();
             total = 0;
             for (int index = 0; index < contacts.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 total++;
                 IReadOnlyDictionary<string, string?> row = contacts.Rows[index];
                 string contactId = Trim(Table.Get(row, ContactIdColumn));
@@ -485,6 +517,17 @@ namespace AnointedAutomation.ETL.Recipes
             public string Phone { get; }
 
             public int RowNumber { get; }
+        }
+
+        private sealed class DuplicateMatch
+        {
+            public bool EmailMatches { get; set; }
+
+            public string LinkedTo { get; set; } = string.Empty;
+
+            public string MatchedBy { get; set; } = string.Empty;
+
+            public bool PhoneMatches { get; set; }
         }
     }
 }

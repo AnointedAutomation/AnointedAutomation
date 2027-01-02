@@ -271,9 +271,14 @@ private static RecipeRun CreateReadOnlyRun(
             string stateFingerprint = ComputeStateFingerprint(definition.Spec, parameters.Values);
             (string? sinceUtc, bool incremental, RecipeIncrementalState? previousState) = ResolveIncremental(request, definition.Spec, stateFingerprint);
             string planFingerprint = ComputePlanFingerprint(definition.Spec, loaded.Fingerprints, parameters.Values, incremental, sinceUtc);
-            Dictionary<string, string> outputPaths = mode == RecipeMode.Apply
+            Dictionary<string, string> outputPaths = (mode == RecipeMode.Apply || mode == RecipeMode.DryRun)
                 ? ResolveOutputPaths(definition.Spec, request, planFingerprint, incremental)
                 : new Dictionary<string, string>(StringComparer.Ordinal);
+            Dictionary<string, string> baseOutputPaths = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (request.OutputDirectory != null || request.OutputPaths.Count > 0)
+            {
+                baseOutputPaths = ResolveOutputPaths(definition.Spec, request, planFingerprint, false);
+            }
             RecipeExecutionResult execution = await RunRecipeAsync(definition, loaded, parameters, sinceUtc, incremental, previousState == null ? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) : previousState.ProcessedKeys, cancellationToken).ConfigureAwait(false);
             ValidateExecution(definition.Spec, execution);
             RecipeResult result = new RecipeResult(
@@ -287,7 +292,9 @@ private static RecipeRun CreateReadOnlyRun(
                 execution.Watermark,
                 incremental,
                 sinceUtc,
-                execution.ProcessedKeys);
+                execution.ProcessedKeys,
+                loaded.Paths,
+                baseOutputPaths);
             if (mode != RecipeMode.Apply)
             {
                 return CreateReadOnlyRun(mode, definition.Spec, loaded.Paths, outputPaths, result);

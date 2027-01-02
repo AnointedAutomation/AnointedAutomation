@@ -14,7 +14,6 @@ namespace AnointedAutomation.ETL.Recipes
     /// Reconciles invoices with payments by invoice id, currency and an inclusive decimal tolerance, and reports
     /// matched pairs, unmatched rows and per-currency totals that balance.
     /// </summary>
-    #pragma warning disable AA0014, CA1502, S3776
     public sealed class InvoicePaymentReconciliationRecipe : IRecipe
     {
         private const string AmountColumn = "amount";
@@ -107,109 +106,43 @@ namespace AnointedAutomation.ETL.Recipes
             return Task.FromResult(new RecipeExecutionResult(outputs, counts, null));
         }
 
-        private static int CompareInvoices(InvoiceRecord left, InvoiceRecord right)
+        private static void AccumulateTotals(ReconciliationState state)
         {
-            int idComparison = string.CompareOrdinal(left.InvoiceId, right.InvoiceId);
-            if (idComparison != 0)
-            {
-                return idComparison;
-            }
-
-            int currencyComparison = string.CompareOrdinal(left.Currency, right.Currency);
-            if (currencyComparison != 0)
-            {
-                return currencyComparison;
-            }
-
-            return left.RowNumber.CompareTo(right.RowNumber);
-        }
-
-        private static int ComparePayments(PaymentRecord left, PaymentRecord right)
-        {
-            int idComparison = string.CompareOrdinal(left.PaymentId, right.PaymentId);
-            if (idComparison != 0)
-            {
-                return idComparison;
-            }
-
-            return left.RowNumber.CompareTo(right.RowNumber);
-        }
-
-        private static void EnsureTotals(Dictionary<string, CurrencyTotals> totals, string currency)
-        {
-            if (!totals.ContainsKey(currency))
-            {
-                totals[currency] = new CurrencyTotals();
-            }
-        }
-
-        #pragma warning disable CA1502, S3776
-        private static void MatchWithReconciler(
-            ReconciliationState state,
-            decimal tolerance,
-            CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            List<ReconRecord> left = new List<ReconRecord>(state.Invoices.Count);
-            Dictionary<string, InvoiceRecord> invoicesById = new Dictionary<string, InvoiceRecord>(StringComparer.Ordinal);
             foreach (InvoiceRecord invoice in state.Invoices)
             {
-                string id = CompositeId(invoice.InvoiceId, invoice.Currency);
-                invoicesById[id] = invoice;
-                left.Add(new ReconRecord(
-                    id,
-                    new Dictionary<string, string>(StringComparer.Ordinal) { [InvoiceIdColumn] = invoice.InvoiceId },
-                    invoice.Currency,
-                    invoice.Amount));
+                EnsureTotals(state.Totals, invoice.Currency);
+                state.Totals[invoice.Currency].InvoiceTotal += invoice.Amount;
+                if (invoice.Matched)
+                {
+                    state.Totals[invoice.Currency].MatchedInvoiceTotal += invoice.Amount;
+                }
+                else
+                {
+                    state.Totals[invoice.Currency].UnmatchedInvoiceTotal += invoice.Amount;
+                }
             }
 
-            List<ReconRecord> right = new List<ReconRecord>(state.Payments.Count);
-            Dictionary<string, PaymentRecord> paymentsById = new Dictionary<string, PaymentRecord>(StringComparer.Ordinal);
             foreach (PaymentRecord payment in state.Payments)
             {
-                string id = CompositeId(payment.PaymentId, payment.Currency);
-                paymentsById[id] = payment;
-                right.Add(new ReconRecord(
-                    id,
-                    new Dictionary<string, string>(StringComparer.Ordinal) { [InvoiceIdColumn] = payment.InvoiceId },
-                    payment.Currency,
-                    payment.Amount));
-            }
-
-            ReconciliationResult result = Reconciler.Reconcile(
-                left,
-                right,
-                new ReconciliationOptions(new List<string> { InvoiceIdColumn }, tolerance));
-            cancellationToken.ThrowIfCancellationRequested();
-
-            HashSet<string> ambiguous = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> conflicts = new HashSet<string>(StringComparer.Ordinal);
-            foreach (AmbiguousSet ambiguousSet in result.Ambiguous)
-            {
-                foreach (string id in ambiguousSet.LeftIds)
+                EnsureTotals(state.Totals, payment.Currency);
+                state.Totals[payment.Currency].PaymentTotal += payment.Amount;
+                if (payment.Matched)
                 {
-                    ambiguous.Add(id);
+                    state.Totals[payment.Currency].MatchedPaymentTotal += payment.Amount;
                 }
-
-                foreach (string id in ambiguousSet.RightIds)
+                else
                 {
-                    ambiguous.Add(id);
+                    state.Totals[payment.Currency].UnmatchedPaymentTotal += payment.Amount;
                 }
             }
+        }
 
-            foreach (ReconConflict conflict in result.Conflicts)
-            {
-                foreach (string id in conflict.LeftIds)
-                {
-                    conflicts.Add(id);
-                }
-
-                foreach (string id in conflict.RightIds)
-                {
-                    conflicts.Add(id);
-                }
-            }
-
+        private static void AddMatchedRows(
+            ReconciliationState state,
+            ReconciliationResult result,
+            Dictionary<string, InvoiceRecord> invoicesById,
+            Dictionary<string, PaymentRecord> paymentsById)
+        {
             foreach (MatchedPair pair in result.Matched)
             {
                 InvoiceRecord invoice = invoicesById[pair.LeftId];
@@ -218,7 +151,15 @@ namespace AnointedAutomation.ETL.Recipes
                 payment.Matched = true;
                 state.MatchedRows.Add(MatchedRow(state.MatchedOutput, invoice, payment, pair.Difference));
             }
+        }
 
+        private static void AddUnmatchedInvoiceRows(
+            ReconciliationState state,
+            ReconciliationResult result,
+            Dictionary<string, InvoiceRecord> invoicesById,
+            HashSet<string> ambiguous,
+            HashSet<string> conflicts)
+        {
             List<InvoiceRecord> unmatchedInvoices = new List<InvoiceRecord>();
             foreach (string id in result.UnmatchedLeft)
             {
@@ -252,7 +193,15 @@ namespace AnointedAutomation.ETL.Recipes
                     RecipeSupport.FormatMoney(invoice.Amount),
                     reason));
             }
+        }
 
+        private static void AddUnmatchedPaymentRows(
+            ReconciliationState state,
+            ReconciliationResult result,
+            Dictionary<string, PaymentRecord> paymentsById,
+            HashSet<string> ambiguous,
+            HashSet<string> conflicts)
+        {
             List<PaymentRecord> unmatchedPayments = new List<PaymentRecord>();
             foreach (string id in result.UnmatchedRight)
             {
@@ -287,37 +236,109 @@ namespace AnointedAutomation.ETL.Recipes
                     RecipeSupport.FormatMoney(payment.Amount),
                     reason));
             }
+        }
 
+        private static void BuildReconciliationRecords(
+            ReconciliationState state,
+            Dictionary<string, InvoiceRecord> invoicesById,
+            Dictionary<string, PaymentRecord> paymentsById,
+            List<ReconRecord> left,
+            List<ReconRecord> right)
+        {
             foreach (InvoiceRecord invoice in state.Invoices)
             {
-                EnsureTotals(state.Totals, invoice.Currency);
-                state.Totals[invoice.Currency].InvoiceTotal += invoice.Amount;
-                if (invoice.Matched)
-                {
-                    state.Totals[invoice.Currency].MatchedInvoiceTotal += invoice.Amount;
-                }
-                else
-                {
-                    state.Totals[invoice.Currency].UnmatchedInvoiceTotal += invoice.Amount;
-                }
+                string id = CompositeId(invoice.InvoiceId, invoice.Currency);
+                invoicesById[id] = invoice;
+                left.Add(new ReconRecord(
+                    id,
+                    new Dictionary<string, string>(StringComparer.Ordinal) { [InvoiceIdColumn] = invoice.InvoiceId },
+                    invoice.Currency,
+                    invoice.Amount));
             }
 
             foreach (PaymentRecord payment in state.Payments)
             {
-                EnsureTotals(state.Totals, payment.Currency);
-                state.Totals[payment.Currency].PaymentTotal += payment.Amount;
-                if (payment.Matched)
+                string id = CompositeId(payment.PaymentId, payment.Currency);
+                paymentsById[id] = payment;
+                right.Add(new ReconRecord(
+                    id,
+                    new Dictionary<string, string>(StringComparer.Ordinal) { [InvoiceIdColumn] = payment.InvoiceId },
+                    payment.Currency,
+                    payment.Amount));
+            }
+        }
+
+        private static void CollectAmbiguousAndConflicts(
+            ReconciliationResult result,
+            HashSet<string> ambiguous,
+            HashSet<string> conflicts)
+        {
+            foreach (AmbiguousSet ambiguousSet in result.Ambiguous)
+            {
+                foreach (string id in ambiguousSet.LeftIds)
                 {
-                    state.Totals[payment.Currency].MatchedPaymentTotal += payment.Amount;
+                    ambiguous.Add(id);
                 }
-                else
+
+                foreach (string id in ambiguousSet.RightIds)
                 {
-                    state.Totals[payment.Currency].UnmatchedPaymentTotal += payment.Amount;
+                    ambiguous.Add(id);
                 }
             }
 
-            state.AmbiguousMatches = result.Ambiguous.Count;
-            state.Conflicts = result.Conflicts.Count;
+            foreach (ReconConflict conflict in result.Conflicts)
+            {
+                foreach (string id in conflict.LeftIds)
+                {
+                    conflicts.Add(id);
+                }
+
+                foreach (string id in conflict.RightIds)
+                {
+                    conflicts.Add(id);
+                }
+            }
+        }
+
+        private static int CompareInvoices(InvoiceRecord left, InvoiceRecord right)
+        {
+            int idComparison = string.CompareOrdinal(left.InvoiceId, right.InvoiceId);
+            if (idComparison != 0)
+            {
+                return idComparison;
+            }
+
+            int currencyComparison = string.CompareOrdinal(left.Currency, right.Currency);
+            if (currencyComparison != 0)
+            {
+                return currencyComparison;
+            }
+
+            return left.RowNumber.CompareTo(right.RowNumber);
+        }
+
+        private static int ComparePayments(PaymentRecord left, PaymentRecord right)
+        {
+            int idComparison = string.CompareOrdinal(left.PaymentId, right.PaymentId);
+            if (idComparison != 0)
+            {
+                return idComparison;
+            }
+
+            return left.RowNumber.CompareTo(right.RowNumber);
+        }
+
+        private static string CompositeId(string id, string currency)
+        {
+            return id + "\u001F" + currency;
+        }
+
+        private static void EnsureTotals(Dictionary<string, CurrencyTotals> totals, string currency)
+        {
+            if (!totals.ContainsKey(currency))
+            {
+                totals[currency] = new CurrencyTotals();
+            }
         }
 
         private static string InvoiceUnmatchedReason(string id, HashSet<string> ambiguous, HashSet<string> conflicts)
@@ -333,6 +354,51 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return "no-matching-payment";
+        }
+
+        private static IReadOnlyDictionary<string, object?> MatchedRow(
+            RecipeOutput output,
+            InvoiceRecord invoice,
+            PaymentRecord payment,
+            decimal difference)
+        {
+            Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [InvoiceIdColumn] = invoice.InvoiceId,
+                ["paymentId"] = payment.PaymentId,
+                [RecipeSupport.CurrencyColumn] = invoice.Currency,
+                ["invoiceAmount"] = RecipeSupport.FormatMoney(invoice.Amount),
+                ["paymentAmount"] = RecipeSupport.FormatMoney(payment.Amount),
+                ["difference"] = RecipeSupport.FormatMoney(difference)
+            };
+            return RecipeSupport.CreateRow(output.Columns, values);
+        }
+
+        private static void MatchWithReconciler(
+            ReconciliationState state,
+            decimal tolerance,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            List<ReconRecord> left = new List<ReconRecord>(state.Invoices.Count);
+            List<ReconRecord> right = new List<ReconRecord>(state.Payments.Count);
+            Dictionary<string, InvoiceRecord> invoicesById = new Dictionary<string, InvoiceRecord>(StringComparer.Ordinal);
+            Dictionary<string, PaymentRecord> paymentsById = new Dictionary<string, PaymentRecord>(StringComparer.Ordinal);
+            BuildReconciliationRecords(state, invoicesById, paymentsById, left, right);
+            ReconciliationResult result = Reconciler.Reconcile(
+                left,
+                right,
+                new ReconciliationOptions(new List<string> { InvoiceIdColumn }, tolerance));
+            cancellationToken.ThrowIfCancellationRequested();
+            HashSet<string> ambiguous = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> conflicts = new HashSet<string>(StringComparer.Ordinal);
+            CollectAmbiguousAndConflicts(result, ambiguous, conflicts);
+            AddMatchedRows(state, result, invoicesById, paymentsById);
+            AddUnmatchedInvoiceRows(state, result, invoicesById, ambiguous, conflicts);
+            AddUnmatchedPaymentRows(state, result, paymentsById, ambiguous, conflicts);
+            AccumulateTotals(state);
+            state.AmbiguousMatches = result.Ambiguous.Count;
+            state.Conflicts = result.Conflicts.Count;
         }
 
         private static string PaymentUnmatchedReason(
@@ -358,29 +424,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return "invoice-not-found";
-        }
-
-        private static string CompositeId(string id, string currency)
-        {
-            return id + "\u001F" + currency;
-        }
-
-        private static IReadOnlyDictionary<string, object?> MatchedRow(
-            RecipeOutput output,
-            InvoiceRecord invoice,
-            PaymentRecord payment,
-            decimal difference)
-        {
-            Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                [InvoiceIdColumn] = invoice.InvoiceId,
-                ["paymentId"] = payment.PaymentId,
-                [RecipeSupport.CurrencyColumn] = invoice.Currency,
-                ["invoiceAmount"] = RecipeSupport.FormatMoney(invoice.Amount),
-                ["paymentAmount"] = RecipeSupport.FormatMoney(payment.Amount),
-                ["difference"] = RecipeSupport.FormatMoney(difference)
-            };
-            return RecipeSupport.CreateRow(output.Columns, values);
         }
 
         private static void ReadInvoices(Table invoiceTable, ReconciliationState state, CancellationToken cancellationToken)

@@ -375,6 +375,8 @@ namespace AnointedAutomation.ETL.Recipes
         /// <param name="isIncremental">True when the run used the watermark.</param>
         /// <param name="sinceUtc">The optional watermark used by this run.</param>
         /// <param name="processedKeys">Keys processed by this run, keyed by input id.</param>
+        /// <param name="inputPaths">The resolved absolute input paths, or null when unknown.</param>
+        /// <param name="outputPaths">The resolved absolute base output paths (never an incremental stamp), or null when unknown.</param>
         public RecipeResult(
             RecipeSpec spec,
             string recipeHash,
@@ -386,7 +388,9 @@ namespace AnointedAutomation.ETL.Recipes
             string? watermark,
             bool isIncremental,
             string? sinceUtc,
-            IReadOnlyDictionary<string, IReadOnlyList<string>>? processedKeys = null)
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? processedKeys = null,
+            IReadOnlyDictionary<string, string>? inputPaths = null,
+            IReadOnlyDictionary<string, string>? outputPaths = null)
         {
             if (spec == null)
             {
@@ -428,6 +432,8 @@ namespace AnointedAutomation.ETL.Recipes
             PlanFingerprint = planFingerprint;
             Parameters = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(parameters, StringComparer.Ordinal));
             InputFingerprints = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(inputFingerprints, StringComparer.Ordinal));
+            InputPaths = new ReadOnlyDictionary<string, string>(CopyPaths(inputPaths));
+            OutputPaths = new ReadOnlyDictionary<string, string>(CopyPaths(outputPaths));
             Outputs = CopyOutputs(outputs);
             Counts = new ReadOnlyDictionary<string, long>(new Dictionary<string, long>(counts, StringComparer.Ordinal));
             Watermark = watermark;
@@ -444,8 +450,18 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the SHA-256 of each input file.</summary>
         public IReadOnlyDictionary<string, string> InputFingerprints { get; }
 
+        /// <summary>
+        /// Gets the resolved absolute input paths keyed by input id; empty when the runner did not resolve them.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> InputPaths { get; }
+
         /// <summary>Gets whether the run used the incremental watermark.</summary>
         public bool IsIncremental { get; }
+
+        /// <summary>
+        /// Gets the resolved absolute base output paths keyed by output id, never an incremental stamp path; empty when the runner did not resolve them.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> OutputPaths { get; }
 
         /// <summary>Gets the output rows keyed by output id.</summary>
         public IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> Outputs { get; }
@@ -653,6 +669,16 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return copy.AsReadOnly();
+        }
+
+        private static Dictionary<string, string> CopyPaths(IReadOnlyDictionary<string, string>? paths)
+        {
+            if (paths == null)
+            {
+                return new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+
+            return new Dictionary<string, string>(paths, StringComparer.Ordinal);
         }
 
         private static string Escape(string value)
@@ -1191,6 +1217,18 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 builder.Append(parameterIds[index]).Append('=').Append(result.Parameters[parameterIds[index]]).Append('\n');
             }
 
+            string[] inputPathKeys = RecipeSupport.SortedKeys(result.InputPaths);
+            foreach (string key in inputPathKeys)
+            {
+                builder.Append("I").Append(key).Append('=').Append(result.InputPaths[key]).Append('\n');
+            }
+
+            string[] outputPathKeys = RecipeSupport.SortedKeys(result.OutputPaths);
+            foreach (string key in outputPathKeys)
+            {
+                builder.Append("O").Append(key).Append('=').Append(result.OutputPaths[key]).Append('\n');
+            }
+
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
         }
 
@@ -1390,10 +1428,6 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 string watermark = GetRequiredString(state, "watermark");
                 IReadOnlyDictionary<string, IReadOnlyList<string>> processedKeys = ReadProcessedKeys(state);
                 return new RecipeIncrementalState(recipeId, version, planFingerprint, stateFingerprint, lastRunUtc, watermark, processedKeys);
-            }
-            catch (RecipeStateException)
-            {
-                throw;
             }
             catch (Exception exception) when (
                 exception is JsonException or FormatException or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)

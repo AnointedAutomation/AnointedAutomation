@@ -204,7 +204,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                 Assert.Equal(1L, secondApplied.Result.Counts["rolledUpRows"]);
                 string firstIncremental = Path.Combine(outputDirectory, "salesBySku.csv.incremental");
                 Assert.True(File.Exists(firstIncremental));
-                Assert.Contains("S7", await File.ReadAllTextAsync(firstIncremental));
+                Assert.Contains("SKU-004", await File.ReadAllTextAsync(firstIncremental));
 
                 await File.AppendAllTextAsync(salesPath, "S8,2026-03-05,SKU-001,USD,1,5.00\n");
                 RecipeRunRequest thirdRequest = NewIncrementalRequest(salesPath, inventoryPath, outputDirectory, statePath);
@@ -213,12 +213,12 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                 Assert.Equal(1L, thirdApplied.Result.Counts["validSales"]);
 
                 string[] incrementalFiles = Directory.GetFiles(outputDirectory, "salesBySku.csv.incremental*");
-                Assert.Contains(incrementalFiles, file => File.ReadAllText(file).Contains("S7"));
-                Assert.Contains(incrementalFiles, file => File.ReadAllText(file).Contains("S8"));
+                Assert.Contains(incrementalFiles, file => File.ReadAllText(file).Contains("SKU-004"));
+                Assert.Contains(incrementalFiles, file => File.ReadAllText(file).Contains("SKU-001"));
                 Assert.DoesNotContain(incrementalFiles, file =>
                 {
                     string content = File.ReadAllText(file);
-                    return content.Contains("S7") && content.Contains("S8");
+                    return content.Contains("SKU-004") && content.Contains("SKU-001");
                 });
                 string fullSales = Path.Combine(outputDirectory, "salesBySku.csv");
                 Assert.Equal(3L, CountDataLines(fullSales));
@@ -251,7 +251,7 @@ namespace AnointedAutomation.ETL.Recipes.Tests
                     paymentsPath,
                     "paymentId,invoiceId,currency,amount\n"
                     + "P1,A,USD,100.00\n"
-                    + "P2,B,USD,100.00\n"
+                    + "P2,A,USD,100.00\n"
                     + "P3,C,USD,90.00\n");
 
                 RecipeRunner runner = new RecipeRunner(RecipeLibrary.Load(TestPaths.RecipesDirectory()));

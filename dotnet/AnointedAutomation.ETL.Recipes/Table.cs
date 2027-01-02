@@ -207,6 +207,7 @@ namespace AnointedAutomation.ETL.Recipes
             }
             catch (CsvException exception)
             {
+                LogMessage.Warning("ETL.Recipes.Table.ParseCsv: the CSV is malformed.", exception, ("exceptionType", exception.GetType().Name));
                 throw new ArgumentException("The CSV is malformed: " + exception.Message, nameof(text), exception);
             }
 

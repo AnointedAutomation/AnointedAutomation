@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Reporting;
 
 namespace AnointedAutomation.ETL.Recipes
 {
@@ -16,7 +17,12 @@ namespace AnointedAutomation.ETL.Recipes
     {
         private const string InventoryInputId = "inventoryInput";
         private const string InventoryOutputId = "inventory";
+        private const string MonthColumn = "month";
+        private const string QuantityColumn = "quantity";
+        private const string RevenueColumn = "revenue";
         private const string SalesSource = "sales";
+        private const string SkuColumn = "sku";
+        private const string UnitsSoldColumn = "unitsSold";
 
         private readonly RecipeSpec spec;
 
@@ -55,8 +61,8 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table sales = RecipeSupport.RequireInput(context, SalesSource);
             Table inventory = RecipeSupport.RequireInput(context, InventoryInputId);
-            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", "sku", RecipeSupport.CurrencyColumn, "quantity", "unitPrice");
-            RecipeSupport.RequireColumns(inventory, InventoryInputId, "sku", "onHand");
+            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", SkuColumn, RecipeSupport.CurrencyColumn, QuantityColumn, "unitPrice");
+            RecipeSupport.RequireColumns(inventory, InventoryInputId, SkuColumn, "onHand");
             RollupState state = new RollupState(
                 RecipeSupport.RequireOutput(context, "salesBySku"),
                 RecipeSupport.RequireOutput(context, InventoryOutputId),
@@ -76,10 +82,10 @@ namespace AnointedAutomation.ETL.Recipes
                 }
             }
 
-            ReadSales(sales, state);
+            ReadSales(sales, state, cancellationToken);
             state.SalesRows = BuildSalesRows(state);
             state.CurrencyRows = BuildCurrencyRows(state);
-            ReadInventory(inventory, state);
+            ReadInventory(inventory, state, cancellationToken);
             List<IReadOnlyDictionary<string, object?>> inventoryRows = BuildInventoryRows(state, out long lowStockItems);
             string? watermark = state.NewestDate.HasValue
                 ? state.NewestDate.Value.ToString("O", CultureInfo.InvariantCulture)
@@ -123,7 +129,7 @@ namespace AnointedAutomation.ETL.Recipes
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     [RecipeSupport.CurrencyColumn] = currency,
-                    ["revenue"] = RecipeSupport.FormatMoney(state.CurrencyTotals[currency])
+                    [RevenueColumn] = RecipeSupport.FormatMoney(state.CurrencyTotals[currency])
                 };
                 currencyRows.Add(RecipeSupport.CreateRow(state.CurrencyOutput.Columns, values));
             }
@@ -146,7 +152,7 @@ namespace AnointedAutomation.ETL.Recipes
 
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["sku"] = entry.Sku,
+                    [SkuColumn] = entry.Sku,
                     ["onHand"] = entry.OnHand,
                     ["lowStock"] = entry.LowStock
                 };
@@ -158,46 +164,71 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static List<IReadOnlyDictionary<string, object?>> BuildSalesRows(RollupState state)
         {
-            List<SaleAggregate> orderedAggregates = new List<SaleAggregate>(state.Aggregates.Values);
-            orderedAggregates.Sort(CompareAggregates);
-            List<IReadOnlyDictionary<string, object?>> salesRows = new List<IReadOnlyDictionary<string, object?>>();
-            for (int index = 0; index < orderedAggregates.Count; index++)
+            ReportDefinition definition = new ReportDefinition(
+                new List<string> { MonthColumn, SkuColumn, RecipeSupport.CurrencyColumn },
+                new List<ReportColumn>
+                {
+                    ReportColumn.Key(MonthColumn, MonthColumn),
+                    ReportColumn.Key(SkuColumn, SkuColumn),
+                    ReportColumn.Key(RecipeSupport.CurrencyColumn, RecipeSupport.CurrencyColumn),
+                    ReportColumn.Aggregate(UnitsSoldColumn, AggregateKind.Sum, QuantityColumn),
+                    ReportColumn.Aggregate(RevenueColumn, AggregateKind.Sum, RevenueColumn)
+                });
+            List<IReadOnlyDictionary<string, object?>> saleRows = new List<IReadOnlyDictionary<string, object?>>(state.Aggregates.Count);
+            foreach (SaleAggregate aggregate in state.Aggregates.Values)
             {
-                SaleAggregate aggregate = orderedAggregates[index];
+                saleRows.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    [MonthColumn] = aggregate.Month,
+                    [SkuColumn] = aggregate.Sku,
+                    [RecipeSupport.CurrencyColumn] = aggregate.Currency,
+                    [QuantityColumn] = aggregate.Units,
+                    [RevenueColumn] = aggregate.Revenue
+                });
+            }
+
+            ReportTable report = ReportBuilder.Build(definition, saleRows);
+            List<IReadOnlyDictionary<string, object?>> salesRows = new List<IReadOnlyDictionary<string, object?>>(report.Rows.Count);
+            for (int index = 0; index < report.Rows.Count; index++)
+            {
+                IReadOnlyList<object?> row = report.Rows[index];
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["month"] = aggregate.Month,
-                    ["sku"] = aggregate.Sku,
-                    [RecipeSupport.CurrencyColumn] = aggregate.Currency,
-                    ["unitsSold"] = aggregate.Units,
-                    ["revenue"] = RecipeSupport.FormatMoney(aggregate.Revenue)
+                    [MonthColumn] = RequireListText(row, 0),
+                    [SkuColumn] = RequireListText(row, 1),
+                    [RecipeSupport.CurrencyColumn] = RequireListText(row, 2),
+                    [UnitsSoldColumn] = row[3],
+                    [RevenueColumn] = RecipeSupport.FormatMoney(Convert.ToDecimal(row[4], CultureInfo.InvariantCulture))
                 };
                 salesRows.Add(RecipeSupport.CreateRow(state.SalesOutput.Columns, values));
             }
 
+            salesRows.Sort(CompareSalesRows);
             return salesRows;
-        }
-
-        private static int CompareAggregates(SaleAggregate left, SaleAggregate right)
-        {
-            int monthComparison = string.CompareOrdinal(left.Month, right.Month);
-            if (monthComparison != 0)
-            {
-                return monthComparison;
-            }
-
-            int skuComparison = string.CompareOrdinal(left.Sku, right.Sku);
-            if (skuComparison != 0)
-            {
-                return skuComparison;
-            }
-
-            return string.CompareOrdinal(left.Currency, right.Currency);
         }
 
         private static int CompareInventory(InventoryEntry left, InventoryEntry right)
         {
             return string.CompareOrdinal(left.Sku, right.Sku);
+        }
+
+        private static int CompareSalesRows(IReadOnlyDictionary<string, object?> left, IReadOnlyDictionary<string, object?> right)
+        {
+            int monthComparison = string.CompareOrdinal(RequireText(left, MonthColumn), RequireText(right, MonthColumn));
+            if (monthComparison != 0)
+            {
+                return monthComparison;
+            }
+
+            int skuComparison = string.CompareOrdinal(RequireText(left, SkuColumn), RequireText(right, SkuColumn));
+            if (skuComparison != 0)
+            {
+                return skuComparison;
+            }
+
+            return string.CompareOrdinal(
+                RequireText(left, RecipeSupport.CurrencyColumn),
+                RequireText(right, RecipeSupport.CurrencyColumn));
         }
 
         private static bool IsCurrency(string currency)
@@ -236,10 +267,11 @@ namespace AnointedAutomation.ETL.Recipes
             return RecipeSupport.CreateRow(output.Columns, values);
         }
 
-        private static void ReadInventory(Table inventory, RollupState state)
+        private static void ReadInventory(Table inventory, RollupState state, CancellationToken cancellationToken)
         {
             for (int index = 0; index < inventory.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 IReadOnlyDictionary<string, string?> row = inventory.Rows[index];
                 if (!TryReadInventoryRow(row, state, out InventoryEntry? entry, out string reason, out string value))
                 {
@@ -252,10 +284,11 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
-        private static void ReadSales(Table sales, RollupState state)
+        private static void ReadSales(Table sales, RollupState state, CancellationToken cancellationToken)
         {
             for (int index = 0; index < sales.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 IReadOnlyDictionary<string, string?> row = sales.Rows[index];
                 if (!TryReadSalesRow(row, out SaleRow? parsed, out string reason, out string value))
                 {
@@ -299,6 +332,26 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static string RequireListText(IReadOnlyList<object?> row, int index)
+        {
+            if (index < 0 || index >= row.Count || row[index] == null)
+            {
+                throw new RecipeInputException("The rollup row is missing value " + index + ".");
+            }
+
+            return Convert.ToString(row[index], CultureInfo.InvariantCulture)!;
+        }
+
+        private static string RequireText(IReadOnlyDictionary<string, object?> row, string key)
+        {
+            if (!row.TryGetValue(key, out object? value) || value == null)
+            {
+                throw new RecipeInputException("The rollup row is missing '" + key + "'.");
+            }
+
+            return Convert.ToString(value, CultureInfo.InvariantCulture)!;
+        }
+
         private static string Trim(string? value)
         {
             if (value == null)
@@ -317,7 +370,7 @@ namespace AnointedAutomation.ETL.Recipes
             out string value)
         {
             entry = null;
-            string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
             if (sku.Length == 0)
             {
                 reason = "missing-sku";
@@ -369,7 +422,7 @@ namespace AnointedAutomation.ETL.Recipes
                 return false;
             }
 
-            string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
             if (sku.Length == 0)
             {
                 reason = "missing-sku";
@@ -385,7 +438,7 @@ namespace AnointedAutomation.ETL.Recipes
                 return false;
             }
 
-            string quantityText = Trim(Table.Get(row, "quantity"));
+            string quantityText = Trim(Table.Get(row, QuantityColumn));
             if (!int.TryParse(quantityText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int quantity) || quantity <= 0)
             {
                 reason = "invalid-quantity";

@@ -79,6 +79,7 @@ namespace AnointedAutomation.ETL.Recipes
                 findingsByRow);
             for (int index = 0; index < supplier.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 state.Total++;
                 ProcessRow(supplier.Rows[index], index, state);
             }
