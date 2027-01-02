@@ -1052,6 +1052,13 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
+Roslyn analyzers for ownership contracts: one OwnershipAnalyzer runs a shared per-method ownership flow engine and hands the result to one internal rule checker per rule, with opt-in strict build props and `OwnershipValidation.Validate` for required target validation. Installs as a development dependency and adds no reference to your application.
+
+- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`, `OwnershipValidation`, `OwnershipValidationError`, `OwnershipFlowResult`, `OwnerUseSite`, `MetadataCallSite`, `OwnerStates`
+- Tests: `AnointedAutomation.Ownership.Analyzers.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

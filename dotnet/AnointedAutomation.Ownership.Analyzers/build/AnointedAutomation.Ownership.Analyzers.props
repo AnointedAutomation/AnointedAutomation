@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+       CompilerVisibleProperty makes AnointedOwnershipStrict readable from the analyzer as
+       build_property.AnointedOwnershipStrict. Strict mode is opt-in: only when it is true do the ownership rules
+       become errors; otherwise they stay warnings. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="AnointedOwnershipStrict" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(AnointedOwnershipStrict)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);AA1000;AA1001;AA1002;AA1003;AA1004;AA1005;AA1006;AA1007;AA1008;AA1009;AA1010;AA1011;AA1012;AA1013;AA1014;AA1015</WarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
