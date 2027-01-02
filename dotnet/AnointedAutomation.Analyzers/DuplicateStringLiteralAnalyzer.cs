@@ -126,9 +126,10 @@ namespace AnointedAutomation.Analyzers
         {
             for (SyntaxNode? current = literal.Parent; current != null; current = current.Parent)
             {
-                if (current is TypeDeclarationSyntax declaration)
+                switch (current)
                 {
-                    return SymbolEqualityComparer.Default.Equals(model.GetDeclaredSymbol(declaration, token), type);
+                    case TypeDeclarationSyntax declaration:
+                        return SymbolEqualityComparer.Default.Equals(model.GetDeclaredSymbol(declaration, token), type);
                 }
             }
 
@@ -139,22 +140,22 @@ namespace AnointedAutomation.Analyzers
         {
             for (SyntaxNode? current = literal.Parent; current != null; current = current.Parent)
             {
-                if (current is AttributeSyntax
-                    || current is InterpolatedStringExpressionSyntax
-                    || current is CaseSwitchLabelSyntax
-                    || current is ConstantPatternSyntax)
+                switch (current)
                 {
-                    return true;
-                }
+                    case AttributeSyntax:
+                    case InterpolatedStringExpressionSyntax:
+                    case CaseSwitchLabelSyntax:
+                    case ConstantPatternSyntax:
+                        return true;
+                    case InvocationExpressionSyntax invocation:
+                        if (IsNameOf(invocation))
+                        {
+                            return true;
+                        }
 
-                if (current is InvocationExpressionSyntax invocation && IsNameOf(invocation))
-                {
-                    return true;
-                }
-
-                if (current is VariableDeclaratorSyntax declarator)
-                {
-                    return IsConstDeclaration(declarator);
+                        break;
+                    case VariableDeclaratorSyntax declarator:
+                        return IsConstDeclaration(declarator);
                 }
             }
 
@@ -163,12 +164,13 @@ namespace AnointedAutomation.Analyzers
 
         private static bool IsNameOf(InvocationExpressionSyntax invocation)
         {
-            if (!(invocation.Expression is IdentifierNameSyntax identifier))
+            switch (invocation.Expression)
             {
-                return false;
+                case IdentifierNameSyntax identifier:
+                    return string.Equals(identifier.Identifier.ValueText, "nameof", StringComparison.Ordinal);
+                default:
+                    return false;
             }
-
-            return string.Equals(identifier.Identifier.ValueText, "nameof", StringComparison.Ordinal);
         }
 
         private static bool IsConstDeclaration(VariableDeclaratorSyntax declarator)
@@ -180,17 +182,15 @@ namespace AnointedAutomation.Analyzers
             }
 
             SyntaxNode? holder = declaration.Parent;
-            if (holder is LocalDeclarationStatementSyntax local)
+            switch (holder)
             {
-                return HasConstModifier(local.Modifiers);
+                case LocalDeclarationStatementSyntax local:
+                    return HasConstModifier(local.Modifiers);
+                case FieldDeclarationSyntax field:
+                    return HasConstModifier(field.Modifiers);
+                default:
+                    return false;
             }
-
-            if (holder is FieldDeclarationSyntax field)
-            {
-                return HasConstModifier(field.Modifiers);
-            }
-
-            return false;
         }
 
         private static bool HasConstModifier(SyntaxTokenList modifiers)

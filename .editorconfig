@@ -17,8 +17,7 @@ dotnet_diagnostic.AA0018.severity = error
 dotnet_diagnostic.AA0019.severity = warning
 
 # Duplicate string literal (AA0025 replaces Sonar S1192) and commented-out code (AA0026 replaces Sonar S125). Both have
-# a package default of error; this repository adopts them as warnings while the existing hits are worked off (listed in
-# WarningsNotAsErrors in dotnet/Directory.Build.props, see ADOPTION.md).
+# a package default of error; this repository does not downgrade them, so every hit is a build error.
 
 # Naming (IDE1006), owner rule 2026-11-30: our own types follow the Anointed hybrid casing; only a type that
 # mirrors a third-party API keeps that API's names, and it does so through [JsonProperty] / [BsonElement] on a

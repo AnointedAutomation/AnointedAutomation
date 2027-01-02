@@ -29,7 +29,7 @@ namespace AnointedAutomation.Analyzers
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule26,
             title: "Remove commented-out code",
-            messageFormat: "Remove this commented-out code; git keeps the history.",
+            messageFormat: "Remove this commented-out code. Git keeps the history.",
             category: DiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
