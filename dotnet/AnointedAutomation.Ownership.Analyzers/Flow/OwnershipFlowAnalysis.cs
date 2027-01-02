@@ -616,8 +616,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     state.Transition(returnedResource, OwnerStates.Moved);
                 }
-            }
-            state.ReleaseUsingResources();
+                }
             return state.ToState();
         }
 
@@ -763,12 +762,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             AnalysisContext analysisContext,
             bool collectUses)
         {
-            if (operation is IUsingDeclarationOperation usingDeclaration)
-            {
-                ProcessUsingDeclaration(usingDeclaration, state, analysisContext, collectUses);
-                return -1;
-            }
-
             if (operation is IVariableDeclarationGroupOperation
                 or IVariableDeclarationOperation
                 or IVariableDeclaratorOperation)
@@ -888,15 +881,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
             return resourceId;
-        }
-
-        private static void ProcessUsingDeclaration(
-            IUsingDeclarationOperation usingDeclaration,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            throw new InvalidOperationException("DEBUG ProcessUsingDeclaration called");
         }
 
         private static int ProcessVariableDeclaration(
@@ -1127,7 +1111,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             private readonly Dictionary<ISymbol, int> _bindings;
             private readonly Dictionary<int, ResourceFacts> _resources;
-            private readonly List<int> _usingResources = new();
 
             internal StateBuilder(OwnershipState state)
             {
@@ -1144,15 +1127,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
 
-            internal void AddUsingResource(int resourceId)
-            {
-                if (!_usingResources.Contains(resourceId))
-                {
-                    _usingResources.Add(resourceId);
-                }
-            }
-
-            internal int GetBinding(ISymbol symbol)
+internal int GetBinding(ISymbol symbol)
             {
                 if (_bindings.TryGetValue(symbol, out int resourceId))
                 {
@@ -1168,26 +1143,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                     return facts;
                 }
                 return null;
-            }
-
-            internal void ReleaseUsingResources()
-            {
-                foreach (int resourceId in _usingResources)
-                {
-                    ResourceFacts? facts = GetFacts(resourceId);
-                    if (facts != null && facts.Flags.HasFlag(OwnerStates.Live))
-                    {
-                        SetResource(resourceId, new ResourceFacts
-                        {
-                            Flags = (facts.Flags & ~OwnerStates.Live) | OwnerStates.Released,
-                            Owned = facts.Owned,
-                            LiveLeases = facts.LiveLeases,
-                            Location = facts.Location
-                        });
-                    }
-                }
-
-                _usingResources.Clear();
             }
 
             internal void SetBinding(ISymbol symbol, int resourceId)
