@@ -32,6 +32,7 @@ class Test
             break;
         }
         Foo x = a.Value;
+        a.Dispose();
     }
 }
 ";

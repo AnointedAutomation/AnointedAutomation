@@ -19,13 +19,8 @@ namespace AnointedAutomation.Ownership.Analyzers.Rules
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
             OwnershipState exit = result.ExitState;
-            foreach (KeyValuePair<ISymbol, int> binding in exit.Bindings)
+            foreach (ResourceFacts facts in exit.Resources.Values)
             {
-                if (!exit.Resources.TryGetValue(binding.Value, out ResourceFacts? facts))
-                {
-                    continue;
-                }
-
                 if (!facts.Owned)
                 {
                     continue;

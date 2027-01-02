@@ -52,6 +52,77 @@ class Test
         }
 
         [Fact]
+        public async Task TryFinally_Dispose_Clean()
+        {
+            await VerifyAnalyzerAsync<OwnershipAnalyzer>(@"
+using AnointedAutomation.Ownership;
+
+class Test
+{
+    void M()
+    {
+        Owner<object> a = Owner<object>.Create(() => new object(), _ => { });
+        try
+        {
+            _ = a.Value;
+        }
+        finally
+        {
+            a.Dispose();
+        }
+    }
+}
+");
+        }
+
+        [Fact]
+        public async Task NullCheckedDispose_MethodLevel_Clean()
+        {
+            await VerifyAnalyzerAsync<OwnershipAnalyzer>(@"
+using AnointedAutomation.Ownership;
+
+class Test
+{
+    void M(bool condition)
+    {
+        Owner<object> a = Owner<object>.Create(() => new object(), _ => { });
+        if (a != null)
+        {
+            a.Dispose();
+        }
+    }
+}
+");
+        }
+
+        [Fact]
+        public async Task TryFinally_NullCheckedDispose_Clean()
+        {
+            await VerifyAnalyzerAsync<OwnershipAnalyzer>(@"
+using AnointedAutomation.Ownership;
+
+class Test
+{
+    void M()
+    {
+        Owner<object> a = Owner<object>.Create(() => new object(), _ => { });
+        try
+        {
+            _ = a.Value;
+        }
+        finally
+        {
+            if (a != null)
+            {
+                a.Dispose();
+            }
+        }
+    }
+}
+");
+        }
+
+        [Fact]
         public async Task UseAfterUsingBlock_AA1004()
         {
             await VerifyAnalyzerAsync<OwnershipAnalyzer>(@"
@@ -61,8 +132,12 @@ class Test
 {
     void M()
     {
-        using var a = Owner<object>.Create(() => new object(), _ => { });
-        a.Dispose();
+        Owner<object> a = Owner<object>.Create(() => new object(), _ => { });
+        using (a)
+        {
+            _ = a.Value;
+        }
+
         _ = {|AA1004:a|}.Value;
     }
 }
@@ -104,7 +179,8 @@ class Test
         Owner<object> a = Owner<object>.Create(() => new object(), _ => { });
         if (condition)
         {
-            a.Move();
+            Owner<object> moved = a.Move();
+            moved.Dispose();
         }
         else
         {

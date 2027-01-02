@@ -29,6 +29,7 @@ class Test
         Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), f => { });
         Owner<Foo> b = a.Move();
         Foo x = {|AA1001:a|}.Value;
+        b.Dispose();
     }
 }
 ";
@@ -54,6 +55,7 @@ class Test
         Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), f => { });
         Owner<Foo> b = a.Move();
         Foo x = b.Value;
+        b.Dispose();
     }
 }
 ";
@@ -76,10 +78,10 @@ class Test
 {
     void M(bool cond)
     {
-        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), f => { });
+        Owner<Foo> a = {|AA1008:Owner<Foo>.Create(() => new Foo(), f => { })|};
         if (cond)
         {
-            a.Move();
+            {|AA1008:a.Move()|};
         }
         Foo x = {|AA1001:a|}.Value;
     }
@@ -104,12 +106,12 @@ class Test
 {
     void M()
     {
-        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), f => { });
+        Owner<Foo> a = {|AA1008:Owner<Foo>.Create(() => new Foo(), f => { })|};
         int i = 0;
         while (i < 2)
         {
             Foo x = {|AA1001:a|}.Value;
-            a.Move();
+            {|AA1008:a.Move()|};
             i++;
         }
     }
@@ -141,7 +143,8 @@ class Test
         }
         finally
         {
-            a.Move();
+            Owner<Foo> moved = a.Move();
+            moved.Dispose();
         }
         Foo x = {|AA1001:a|}.Value;
     }
@@ -166,6 +169,7 @@ class Test
 {
     void Consume([TransfersOwnership] Owner<Foo> owned)
     {
+        owned.Dispose();
     }
 
     void M()
@@ -197,8 +201,10 @@ class Test
     {
         Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), f => { });
         Owner<Foo> b = a.Move();
+        b.Dispose();
         a = Owner<Foo>.Create(() => new Foo(), f => { });
         Foo x = a.Value;
+        a.Dispose();
     }
 }
 ";

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.FlowAnalysis;
@@ -36,7 +37,7 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             AnalysisContext analysisContext = new AnalysisContext(symbols, strict);
             IMethodSymbol? method = GetMethodSymbol(cfg);
-            AnalyzeGraph(cfg, method, analysisContext, computeExitState: true);
+            AnalyzeGraph(cfg, method, analysisContext, computeExitState: true, nullBranchResources: null);
             return analysisContext.CreateResult();
         }
 
@@ -78,7 +79,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 AddEdge(successors, source.Ordinal, branch.Destination.Ordinal);
             }
         }
-
         private static void AddCatchRegionEdges(ControlFlowRegion region, ControlFlowGraph cfg, HashSet<int>[] successors)
         {
             if (region.Kind == ControlFlowRegionKind.TryAndCatch)
@@ -103,7 +103,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 AddCatchRegionEdges(nested, cfg, successors);
             }
         }
-
         private static void AddEdge(HashSet<int>[] successors, int from, int to)
         {
             if (from < 0 || to < 0 || from >= successors.Length || to >= successors.Length)
@@ -113,7 +112,31 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             successors[from].Add(to);
         }
+        private static void AddNullBranchRelease(
+            BasicBlock block,
+            IBinaryOperation comparison,
+            ISymbol symbol,
+            Dictionary<int, ISymbol> nullBranchResources)
+        {
+            BasicBlock? conditional = block.ConditionalSuccessor == null ? null : block.ConditionalSuccessor.Destination;
+            BasicBlock? fallThrough = block.FallThroughSuccessor == null ? null : block.FallThroughSuccessor.Destination;
+            BasicBlock? disposeBranch = GetDisposeBranch(block, symbol);
+            BasicBlock? nullBranch;
+            if (disposeBranch != null)
+            {
+                nullBranch = ReferenceEquals(conditional, disposeBranch) ? fallThrough : conditional;
+            }
+            else
+            {
+                ControlFlowBranch? fallback = GetNullBranch(block, comparison);
+                nullBranch = fallback == null ? conditional : fallback.Destination;
+            }
 
+            if (nullBranch != null)
+            {
+                nullBranchResources[nullBranch.Ordinal] = symbol;
+            }
+        }
         private static void AddTryRegionEdges(ControlFlowRegion region, ControlFlowGraph cfg, HashSet<int>[] successors)
         {
             if (region.Kind == ControlFlowRegionKind.TryAndFinally)
@@ -134,20 +157,20 @@ namespace AnointedAutomation.Ownership.Analyzers
                 AddTryRegionEdges(nested, cfg, successors);
             }
         }
-
         private static void AnalyzeGraph(
             ControlFlowGraph cfg,
             IMethodSymbol? method,
             AnalysisContext analysisContext,
-            bool computeExitState)
+            bool computeExitState,
+            IReadOnlyDictionary<int, ISymbol>? nullBranchResources)
         {
             analysisContext.Method = method;
             List<int>[] successors = BuildSuccessors(cfg);
-            OwnershipState?[] entries = ComputeFixedPoint(cfg, method, analysisContext, successors);
-            CollectUses(cfg, entries, analysisContext);
+            OwnershipState?[] entries = ComputeFixedPoint(cfg, method, analysisContext, successors, nullBranchResources);
+            CollectUses(cfg, entries, analysisContext, nullBranchResources);
             if (computeExitState)
             {
-                analysisContext.ExitState = ComputeExitState(cfg, entries, analysisContext);
+                analysisContext.ExitState = ComputeExitState(cfg, entries, analysisContext, nullBranchResources);
             }
 
             foreach (IMethodSymbol localFunction in cfg.LocalFunctions)
@@ -155,11 +178,66 @@ namespace AnointedAutomation.Ownership.Analyzers
                 ControlFlowGraph? localCfg = cfg.GetLocalFunctionControlFlowGraphInScope(localFunction, CancellationToken.None);
                 if (localCfg != null)
                 {
-                    AnalyzeGraph(localCfg, localFunction, analysisContext, computeExitState: false);
+                    AnalyzeGraph(localCfg, localFunction, analysisContext, computeExitState: false, BuildNullBranchResources(localCfg, analysisContext.Symbols));
                 }
             }
         }
+        private static bool AnyChildHasNullComparison(IOperation operation, out IBinaryOperation? binary)
+        {
+            foreach (IOperation child in operation.ChildOperations)
+            {
+                if (TryFindNullComparison(child, out binary))
+                {
+                    return true;
+                }
+            }
 
+            binary = null;
+            return false;
+        }
+        private static void ApplyNullBranchRelease(
+            BasicBlock block,
+            StateBuilder state,
+            IReadOnlyDictionary<int, ISymbol>? nullBranchResources)
+        {
+            if (nullBranchResources == null
+                || !nullBranchResources.TryGetValue(block.Ordinal, out ISymbol? checkedSymbol)
+                || state.GetBinding(checkedSymbol) < 0)
+            {
+                return;
+            }
+
+            state.Transition(state.GetBinding(checkedSymbol), OwnerStates.Released);
+        }
+        private static bool BlockContainsDisposeOn(BasicBlock block, ISymbol symbol)
+        {
+            return block.Operations.Any(operation => TryFindDisposeOn(operation, symbol));
+        }
+        private static Dictionary<int, ISymbol> BuildNullBranchResources(ControlFlowGraph cfg, OwnershipSymbols symbols)
+        {
+            Dictionary<int, ISymbol> nullBranchResources = new Dictionary<int, ISymbol>();
+            foreach (BasicBlock block in cfg.Blocks)
+            {
+                if (block.ConditionalSuccessor == null)
+                {
+                    continue;
+                }
+
+                IBinaryOperation? comparison = FindNullComparison(block);
+                if (comparison == null || !TryGetNullCheckedSymbol(comparison, out ISymbol? symbol))
+                {
+                    continue;
+                }
+
+                if (!symbols.IsOwnerType(GetSymbolType(symbol)))
+                {
+                    continue;
+                }
+
+                AddNullBranchRelease(block, comparison, symbol, nullBranchResources);
+            }
+            return nullBranchResources;
+        }
         private static List<int>[] BuildSuccessors(ControlFlowGraph cfg)
         {
             int blockCount = cfg.Blocks.Length;
@@ -188,7 +266,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return successors;
         }
-
         private static void CollectNestedRegions(ControlFlowRegion region, ControlFlowRegionKind kind, List<ControlFlowRegion> found)
         {
             foreach (ControlFlowRegion nested in region.NestedRegions)
@@ -201,8 +278,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 CollectNestedRegions(nested, kind, found);
             }
         }
-
-        private static void CollectUses(ControlFlowGraph cfg, OwnershipState?[] entries, AnalysisContext analysisContext)
+        private static void CollectUses(ControlFlowGraph cfg, OwnershipState?[] entries, AnalysisContext analysisContext, IReadOnlyDictionary<int, ISymbol>? nullBranchResources)
         {
             OwnershipState aggregate = OwnershipState.Empty;
             for (int ordinal = 0; ordinal < cfg.Blocks.Length; ordinal++)
@@ -213,17 +289,17 @@ namespace AnointedAutomation.Ownership.Analyzers
                     continue;
                 }
 
-                OwnershipState blockExit = ProcessBlock(cfg.Blocks[ordinal], entry, analysisContext, collectUses: true);
+                OwnershipState blockExit = ProcessBlock(cfg.Blocks[ordinal], entry, analysisContext, collectUses: true, nullBranchResources);
                 aggregate = Join(aggregate, blockExit);
             }
 
             analysisContext.AddAggregate(aggregate);
         }
-
         private static OwnershipState ComputeExitState(
             ControlFlowGraph cfg,
             OwnershipState?[] entries,
-            AnalysisContext analysisContext)
+            AnalysisContext analysisContext,
+            IReadOnlyDictionary<int, ISymbol>? nullBranchResources)
         {
             OwnershipState aggregate = OwnershipState.Empty;
             for (int ordinal = 0; ordinal < cfg.Blocks.Length; ordinal++)
@@ -231,19 +307,19 @@ namespace AnointedAutomation.Ownership.Analyzers
                 BasicBlock block = cfg.Blocks[ordinal];
                 if (block.FallThroughSuccessor == null && block.ConditionalSuccessor == null && entries[ordinal] != null)
                 {
-                    OwnershipState exit = ProcessBlock(block, entries[ordinal]!, analysisContext, collectUses: false);
+                    OwnershipState exit = ProcessBlock(block, entries[ordinal]!, analysisContext, collectUses: false, nullBranchResources);
                     aggregate = Join(aggregate, exit);
                 }
             }
 
             return aggregate;
         }
-
         private static OwnershipState?[] ComputeFixedPoint(
             ControlFlowGraph cfg,
             IMethodSymbol? method,
             AnalysisContext analysisContext,
-            List<int>[] successors)
+            List<int>[] successors,
+            IReadOnlyDictionary<int, ISymbol>? nullBranchResources)
         {
             OwnershipState?[] entries = new OwnershipState?[cfg.Blocks.Length];
             bool[] inQueue = new bool[cfg.Blocks.Length];
@@ -255,13 +331,12 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 int ordinal = queue.Dequeue();
                 inQueue[ordinal] = false;
-                OwnershipState blockExit = ProcessBlock(cfg.Blocks[ordinal], entries[ordinal]!, analysisContext, collectUses: false);
+                OwnershipState blockExit = ProcessBlock(cfg.Blocks[ordinal], entries[ordinal]!, analysisContext, collectUses: false, nullBranchResources);
                 EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue);
             }
 
             return entries;
         }
-
         private static OwnershipState CreateInitialState(IMethodSymbol? method, AnalysisContext analysisContext)
         {
             if (method == null)
@@ -295,7 +370,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 Resources = resources.ToImmutable()
             };
         }
-
         private static int CreateResource(IOperation operation, StateBuilder state, AnalysisContext analysisContext)
         {
             int resourceId = analysisContext.GetOrCreateOperationResource(operation);
@@ -308,7 +382,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             });
             return resourceId;
         }
-
         private static void EnqueueSuccessors(
             List<int> successors,
             OwnershipState blockExit,
@@ -333,14 +406,12 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
         }
-
         private static bool FactsEqual(ResourceFacts first, ResourceFacts second)
         {
             return first.Flags == second.Flags
                 && first.Owned == second.Owned
                 && first.LiveLeases.SetEquals(second.LiveLeases);
         }
-
         private static ControlFlowRegion? FindNestedRegion(ControlFlowRegion region, ControlFlowRegionKind kind)
         {
             foreach (ControlFlowRegion nested in region.NestedRegions)
@@ -358,7 +429,51 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return null;
         }
+        private static IBinaryOperation? FindNullComparison(BasicBlock block)
+        {
+            foreach (IOperation operation in block.Operations)
+            {
+                if (TryFindNullComparison(operation, out IBinaryOperation? binary))
+                {
+                    return binary;
+                }
+            }
 
+            if (block.BranchValue != null && TryFindNullComparison(block.BranchValue, out IBinaryOperation? branchBinary))
+            {
+                return branchBinary;
+            }
+            return null;
+        }
+        private static BasicBlock? GetDisposeBranch(BasicBlock block, ISymbol symbol)
+        {
+            BasicBlock? conditional = block.ConditionalSuccessor == null ? null : block.ConditionalSuccessor.Destination;
+            BasicBlock? fallThrough = block.FallThroughSuccessor == null ? null : block.FallThroughSuccessor.Destination;
+            if (conditional != null && BranchContainsDispose(conditional, symbol))
+            {
+                return conditional;
+            }
+            if (fallThrough != null && BranchContainsDispose(fallThrough, symbol))
+            {
+                return fallThrough;
+            }
+            return null;
+        }
+
+        private static bool BranchContainsDispose(BasicBlock block, ISymbol symbol)
+        {
+            if (BlockContainsDisposeOn(block, symbol))
+            {
+                return true;
+            }
+
+            if (block.ConditionalSuccessor != null && BlockContainsDisposeOn(block.ConditionalSuccessor.Destination, symbol))
+            {
+                return true;
+            }
+
+            return block.FallThroughSuccessor != null && BlockContainsDisposeOn(block.FallThroughSuccessor.Destination, symbol);
+        }
         private static List<int> GetFinallyExitBlocks(ControlFlowGraph cfg, ControlFlowRegion region)
         {
             List<int> exits = new List<int>();
@@ -377,7 +492,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return exits;
         }
-
         private static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
         {
             SemanticModel? model = cfg.OriginalOperation.SemanticModel;
@@ -389,7 +503,12 @@ namespace AnointedAutomation.Ownership.Analyzers
             ISymbol? symbol = model.GetDeclaredSymbol(cfg.OriginalOperation.Syntax);
             return symbol as IMethodSymbol;
         }
-
+        private static ControlFlowBranch? GetNullBranch(BasicBlock block, IBinaryOperation comparison)
+        {
+            bool comparesToNull = IsNullOperand(comparison.LeftOperand) || IsNullOperand(comparison.RightOperand);
+            bool isEquals = comparison.OperatorKind == BinaryOperatorKind.Equals;
+            return isEquals == comparesToNull ? block.FallThroughSuccessor : block.ConditionalSuccessor;
+        }
         private static int GetResourceIdOfExpression(
             IOperation? expression,
             StateBuilder state,
@@ -408,7 +527,15 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return ProcessOperation(expression, state, analysisContext, collectUses);
         }
-
+        private static ITypeSymbol? GetSymbolType(ISymbol symbol)
+        {
+            return symbol switch
+            {
+                ILocalReferenceOperation local => local.Local.Type,
+                IParameterReferenceOperation parameter => parameter.Parameter.Type,
+                _ => null
+            };
+        }
         private static int HandleDispose(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -434,7 +561,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             state.Transition(targetResource, OwnerStates.Released);
             return -1;
         }
-
         private static int HandleMove(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -464,12 +590,23 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return ProcessMoveInvocation(invocation, targetResource, state, analysisContext);
         }
-
+        private static bool IsNullComparison(IBinaryOperation operation)
+        {
+            if (operation.OperatorKind != BinaryOperatorKind.Equals && operation.OperatorKind != BinaryOperatorKind.NotEquals)
+            {
+                return false;
+            }
+            return IsNullOperand(operation.LeftOperand) || IsNullOperand(operation.RightOperand);
+        }
+        private static bool IsNullOperand(IOperation? operation)
+        {
+            IOperation? current = Unwrap(operation);
+            return current is ILiteralOperation literal && literal.ConstantValue.HasValue && literal.ConstantValue.Value == null;
+        }
         private static bool IsStructuredExit(ControlFlowBranch? branch)
         {
             return branch != null && branch.Semantics == ControlFlowBranchSemantics.StructuredExceptionHandling;
         }
-
         private static OwnershipState Join(OwnershipState existing, OwnershipState incoming)
         {
             Dictionary<ISymbol, int> bindings = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
@@ -493,7 +630,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 Resources = ToImmutableResources(resources)
             };
         }
-
         private static ResourceFacts JoinFacts(ResourceFacts first, ResourceFacts second)
         {
             return new ResourceFacts
@@ -504,7 +640,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 Location = first.Location
             };
         }
-
         private static void MergeBindings(
             ImmutableDictionary<ISymbol, int> incoming,
             Dictionary<ISymbol, int> bindings,
@@ -525,7 +660,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
         }
-
         private static void MergeResources(ImmutableDictionary<int, ResourceFacts> incoming, Dictionary<int, ResourceFacts> resources)
         {
             foreach (KeyValuePair<int, ResourceFacts> pair in incoming)
@@ -540,7 +674,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
         }
-
         private static void ProcessArguments(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -565,7 +698,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 ProcessOperation(argument, state, analysisContext, collectUses);
             }
         }
-
         private static int ProcessAssignment(
             ISimpleAssignmentOperation assignment,
             StateBuilder state,
@@ -586,14 +718,15 @@ namespace AnointedAutomation.Ownership.Analyzers
             ProcessOperation(assignment.Target, state, analysisContext, collectUses);
             return -1;
         }
-
         private static OwnershipState ProcessBlock(
             BasicBlock block,
             OwnershipState entry,
             AnalysisContext analysisContext,
-            bool collectUses)
+            bool collectUses,
+            IReadOnlyDictionary<int, ISymbol>? nullBranchResources = null)
         {
             StateBuilder state = new StateBuilder(entry);
+            ApplyNullBranchRelease(block, state, nullBranchResources);
             foreach (IOperation operation in block.Operations)
             {
                 ProcessOperation(operation, state, analysisContext, collectUses);
@@ -606,7 +739,9 @@ namespace AnointedAutomation.Ownership.Analyzers
             // A return is the block's fall-through branch with Return semantics; IReturnOperation does not
             // occur in a control-flow graph. For [ReturnsOwnership] methods, transition the returned resource
             // to Moved so it is not reported as abandoned at exit.
-            if (block.FallThroughSuccessor is { } fallThrough && fallThrough.Semantics == ControlFlowBranchSemantics.Return
+            ControlFlowBranch? fallThrough = block.FallThroughSuccessor;
+            if (fallThrough != null
+                && fallThrough.Semantics == ControlFlowBranchSemantics.Return
                 && analysisContext.Method != null
                 && analysisContext.Symbols.HasReturnsOwnership(analysisContext.Method)
                 && block.BranchValue != null)
@@ -616,10 +751,9 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     state.Transition(returnedResource, OwnerStates.Moved);
                 }
-                }
+            }
             return state.ToState();
         }
-
         private static int ProcessDeclaration(
             IVariableDeclarationOperation declaration,
             StateBuilder state,
@@ -643,7 +777,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return -1;
         }
-
         private static int ProcessDeclarator(
             IVariableDeclaratorOperation declarator,
             StateBuilder state,
@@ -664,7 +797,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             state.SetBinding(declarator.Symbol, valueResource);
             return -1;
         }
-
         private static int ProcessInvocation(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -688,7 +820,12 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             if (analysisContext.Symbols.HasReturnsOwnership(method))
             {
-                ProcessInvocationOperands(invocation, state, analysisContext, collectUses);
+                if (invocation.Instance != null)
+                {
+                    ProcessOperation(invocation.Instance, state, analysisContext, collectUses);
+                }
+
+                ProcessArguments(invocation, state, analysisContext, collectUses);
                 return CreateResource(invocation, state, analysisContext);
             }
 
@@ -699,7 +836,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             ProcessArguments(invocation, state, analysisContext, collectUses);
             return -1;
         }
-
         private static void ProcessInvocationOperands(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -716,7 +852,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 ProcessOperation(argument, state, analysisContext, collectUses);
             }
         }
-
         private static int ProcessInvocationOrAssignment(
             IOperation operation,
             StateBuilder state,
@@ -735,7 +870,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                     return -1;
             }
         }
-
         private static int ProcessMoveInvocation(
             IInvocationOperation invocation,
             int targetResource,
@@ -755,7 +889,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             });
             return successor;
         }
-
         private static int ProcessOperation(
             IOperation operation,
             StateBuilder state,
@@ -774,6 +907,19 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return ProcessInvocationOrAssignment(operation, state, analysisContext, collectUses);
             }
 
+            if (operation is IConditionalAccessOperation conditionalAccess)
+            {
+                IOperation? whenNotNull = conditionalAccess.WhenNotNull;
+                if (whenNotNull is IInvocationOperation conditionalInvocation
+                    && TryHandleDisposeInvocation(conditionalInvocation, state, analysisContext, collectUses))
+                {
+                    return -1;
+                }
+
+                IOperation target = whenNotNull != null ? whenNotNull : conditionalAccess.Operation;
+                return ProcessOperation(target, state, analysisContext, collectUses);
+            }
+
             if (operation is IPropertyReferenceOperation
                 or ILocalReferenceOperation
                 or IParameterReferenceOperation
@@ -790,7 +936,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return -1;
         }
-
         private static int ProcessOwnerInvocation(
             IInvocationOperation invocation,
             IMethodSymbol method,
@@ -818,7 +963,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return int.MinValue;
         }
-
         private static int ProcessReference(
             IOperation operation,
             StateBuilder state,
@@ -857,7 +1001,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                     return -1;
             }
         }
-
         private static int ProcessSymbolReference(
             IOperation operation,
             ISymbol symbol,
@@ -882,7 +1025,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return resourceId;
         }
-
         private static int ProcessVariableDeclaration(
             IOperation operation,
             StateBuilder state,
@@ -908,7 +1050,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                     return -1;
             }
         }
-
         private static void RecordTransferUse(
             IOperation operation,
             int resourceId,
@@ -929,7 +1070,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), facts.Flags, isDispose: false);
         }
-
         private static bool StateEquals(OwnershipState first, OwnershipState second)
         {
             if (first.Bindings.Count != second.Bindings.Count || first.Resources.Count != second.Resources.Count)
@@ -955,7 +1095,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return true;
         }
-
         private static ImmutableDictionary<ISymbol, int> ToImmutableBindings(Dictionary<ISymbol, int> bindings)
         {
             ImmutableDictionary<ISymbol, int>.Builder builder = ImmutableDictionary.CreateBuilder<ISymbol, int>(SymbolEqualityComparer.Default);
@@ -966,7 +1105,6 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return builder.ToImmutable();
         }
-
         private static ImmutableDictionary<int, ResourceFacts> ToImmutableResources(Dictionary<int, ResourceFacts> resources)
         {
             ImmutableDictionary<int, ResourceFacts>.Builder builder = ImmutableDictionary.CreateBuilder<int, ResourceFacts>();
@@ -977,7 +1115,47 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return builder.ToImmutable();
         }
+        private static bool TryFindDisposeOn(IOperation operation, ISymbol symbol)
+        {
+            if (operation is IInvocationOperation invocation
+                && string.Equals(invocation.TargetMethod.Name, "Dispose", StringComparison.Ordinal)
+                && invocation.Instance != null
+                && TryGetReferencedSymbol(invocation.Instance, out ISymbol? instanceSymbol)
+                && SymbolEqualityComparer.Default.Equals(instanceSymbol, symbol))
+            {
+                return true;
+            }
 
+            return operation.ChildOperations.Any(child => TryFindDisposeOn(child, symbol));
+        }
+        private static bool TryFindNullComparison(IOperation operation, out IBinaryOperation? binary)
+        {
+            binary = null;
+            IOperation? current = Unwrap(operation);
+            if (current is IBinaryOperation candidate && IsNullComparison(candidate))
+            {
+                binary = candidate;
+                return true;
+            }
+
+            return current != null && AnyChildHasNullComparison(current, out binary);
+        }
+        private static bool TryGetNullCheckedSymbol(IBinaryOperation operation, out ISymbol symbol)
+        {
+            IOperation? candidate = Unwrap(IsNullOperand(operation.LeftOperand) ? operation.RightOperand : operation.LeftOperand);
+            if (candidate is ILocalReferenceOperation localReference)
+            {
+                symbol = localReference.Local;
+                return true;
+            }
+            if (candidate is IParameterReferenceOperation parameterReference)
+            {
+                symbol = parameterReference.Parameter;
+                return true;
+            }
+            symbol = null!;
+            return false;
+        }
         private static bool TryGetReferencedSymbol(IOperation operation, out ISymbol symbol)
         {
             IOperation current = operation;
@@ -1010,7 +1188,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             symbol = null!;
             return false;
         }
-
         private static bool TryHandleDisposeInvocation(
             IInvocationOperation invocation,
             StateBuilder state,
@@ -1036,7 +1213,15 @@ namespace AnointedAutomation.Ownership.Analyzers
             HandleDispose(invocation, state, analysisContext, collectUses);
             return true;
         }
-
+        private static IOperation? Unwrap(IOperation? operation)
+        {
+            IOperation? current = operation;
+            while (current is IParenthesizedOperation or IConversionOperation)
+            {
+                current = current is IParenthesizedOperation parenthesized ? parenthesized.Operand : ((IConversionOperation)current).Operand;
+            }
+            return current;
+        }
         private sealed class AnalysisContext
         {
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
@@ -1212,3 +1397,10 @@ internal int GetBinding(ISymbol symbol)
         }
     }
 }
+
+
+
+
+
+
+
