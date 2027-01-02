@@ -19,7 +19,7 @@ namespace AnointedAutomation.Repository.PostgreSql
     /// Native PostgreSQL operations over a thread-safe <see cref="NpgsqlDataSource"/> pool. Every operation opens its own
     /// connection from the pool, so helpers are safe to share and callers never own a connection.
     /// </summary>
-    public class PostgreSqlHelper : BufferedLogSource, IPostgreSqlHelper
+    public class PostgreSqlHelper : BufferedLogSource, IPostgreSqlHelper, IAsyncDisposable
     {
         private static readonly ConcurrentQueue<LogMessage> pgLogs = new ConcurrentQueue<LogMessage>();
 
@@ -95,6 +95,14 @@ namespace AnointedAutomation.Repository.PostgreSql
         {
             pgLogs.Clear();
             LogCleared?.Invoke(null, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Releases the pooled data source and its connections.
+        /// </summary>
+        public ValueTask DisposeAsync()
+        {
+            return _dataSource.DisposeAsync();
         }
 
         /// <summary>Runs a parameterized non-query (INSERT/UPDATE/DELETE/DDL) on its own connection.</summary>

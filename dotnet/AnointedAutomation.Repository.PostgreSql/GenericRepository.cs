@@ -41,9 +41,6 @@ namespace AnointedAutomation.Repository.PostgreSql
         /// <summary>True if a row with <paramref name="id"/> exists.</summary>
         Task<bool> ExistsAsync(object id, CancellationToken cancellationToken = default);
 
-        /// <summary>Every row, optionally ordered by a column.</summary>
-        Task<List<T>> GetAllAsync(string? orderBy = null, bool? descending = null, CancellationToken cancellationToken = default);
-
         /// <summary>The first row matching <paramref name="id"/>, or default.</summary>
         Task<T?> GetByIdAsync(object id, CancellationToken cancellationToken = default);
 
@@ -226,13 +223,6 @@ namespace AnointedAutomation.Repository.PostgreSql
             string sql = $"SELECT 1 FROM {_tableName} WHERE {_quotedKeyColumn} = @p0 LIMIT 1";
             object? result = await _helper.ExecuteScalarAsync<object>(sql, new[] { KeyParameter(id) }, cancellationToken).ConfigureAwait(false);
             return result != null && result != DBNull.Value;
-        }
-
-        /// <summary>Every row, optionally ordered by a column.</summary>
-        public async Task<List<T>> GetAllAsync(string? orderBy = null, bool? descending = null, CancellationToken cancellationToken = default)
-        {
-            string sql = $"SELECT {SelectColumnSql()} FROM {_tableName}{OrderBySql(orderBy, descending)}";
-            return await CollectAsync(sql, Array.Empty<PgParameter>(), cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>The first row matching <paramref name="id"/>, or default.</summary>
@@ -445,18 +435,6 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             return entity;
-        }
-
-        private string OrderBySql(string? orderBy, bool? descending)
-        {
-            if (string.IsNullOrWhiteSpace(orderBy))
-            {
-                return string.Empty;
-            }
-
-            bool desc = descending.HasValue && descending.Value;
-            string direction = desc ? "DESC" : "ASC";
-            return $" ORDER BY {QuoteColumn(orderBy)} {direction}";
         }
 
         private static string ParameterPlaceholders(int count)
