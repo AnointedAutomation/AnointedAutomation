@@ -73,7 +73,11 @@ namespace AnointedAutomation.Ownership.Analyzers
                 IOperation? body = operation;
                 if (operation is IMethodBodyOperation methodBody)
                 {
-                    body = methodBody.BlockBody ?? methodBody.ExpressionBody;
+                    body = methodBody.BlockBody;
+                    if (body == null)
+                    {
+                        body = methodBody.ExpressionBody;
+                    }
                 }
 
                 if (body == null)

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -42,7 +43,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             CSharpCompilationOptions options =
-                (CSharpCompilationOptions)compilation.Options.WithSpecificDiagnosticOptions(specificOptions.ToImmutable());
+                compilation.Options.WithSpecificDiagnosticOptions(specificOptions.ToImmutable());
             CSharpCompilation strictCompilation = compilation.WithOptions(options);
             List<Exception> exceptions = new List<Exception>();
             AnalyzerOptions analyzerOptions = new AnalyzerOptions(
@@ -57,7 +58,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             ImmutableArray<DiagnosticAnalyzer> analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new OwnershipAnalyzer());
             ImmutableArray<Diagnostic> diagnostics = strictCompilation
                 .WithAnalyzers(analyzers, withAnalyzersOptions)
-                .GetAnalyzerDiagnosticsAsync(strictCompilation, cancellationToken)
+                .GetAnalyzerDiagnosticsAsync(cancellationToken)
                 .GetAwaiter()
                 .GetResult();
 
@@ -72,12 +73,10 @@ namespace AnointedAutomation.Ownership.Analyzers
                     diagnostic.IsSuppressed));
             }
 
-            Location failureLocation = Location.None;
-            foreach (SyntaxTree tree in compilation.SyntaxTrees)
-            {
-                failureLocation = Location.Create(tree, new TextSpan(0, 0));
-                break;
-            }
+            SyntaxTree? firstTree = compilation.SyntaxTrees.FirstOrDefault();
+            Location failureLocation = firstTree == null
+                ? Location.None
+                : Location.Create(firstTree, new TextSpan(0, 0));
 
             foreach (Exception exception in exceptions)
             {

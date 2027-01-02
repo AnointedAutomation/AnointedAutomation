@@ -41,17 +41,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal bool HasWriteLeaseType { get; private set; }
 
         /// <summary>
-        /// Resolves the ownership types from the compilation.
-        /// </summary>
-        /// <param name="compilation">The compilation to search.</param>
-        internal void Resolve(Compilation compilation)
-        {
-            HasOwnerType = compilation.GetTypeByMetadataName(OwnerTypeName) != null;
-            HasReadLeaseType = compilation.GetTypeByMetadataName(ReadLeaseTypeName) != null;
-            HasWriteLeaseType = compilation.GetTypeByMetadataName(WriteLeaseTypeName) != null;
-        }
-
-        /// <summary>
         /// True when the type is AnointedAutomation.Ownership.Owner`1.
         /// </summary>
         /// <param name="type">The type to check.</param>
@@ -67,6 +56,17 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Resolves the ownership types from the compilation.
+        /// </summary>
+        /// <param name="compilation">The compilation to search.</param>
+        internal void Resolve(Compilation compilation)
+        {
+            HasOwnerType = compilation.GetTypeByMetadataName(OwnerTypeName) != null;
+            HasReadLeaseType = compilation.GetTypeByMetadataName(ReadLeaseTypeName) != null;
+            HasWriteLeaseType = compilation.GetTypeByMetadataName(WriteLeaseTypeName) != null;
         }
     }
 }

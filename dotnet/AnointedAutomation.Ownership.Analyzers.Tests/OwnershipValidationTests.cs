@@ -59,22 +59,17 @@ class Test
         }
 
         /// <summary>
-        /// Proves use after move returns AA1001 at the use expression.
+        /// Proves an editorconfig severity of none still produces an error in required validation.
         /// </summary>
         [Fact]
-        public void UseAfterMove_ReturnsAA1001WithLocation()
+        public void EditorConfigSeverityNone_StillError()
         {
-            CSharpCompilation compilation = CreateCompilation(MovedOwnerSource);
+            string editorConfig = "root = true\n\n[*.cs]\ndotnet_diagnostic.AA1001.severity = none\n";
+            CSharpCompilation compilation = CreateCompilationWithEditorConfig(MovedOwnerSource, editorConfig);
 
             ImmutableArray<OwnershipValidationError> errors = OwnershipValidation.Validate(compilation, CancellationToken.None);
 
-            OwnershipValidationError? error = errors
-                .Where(e => string.Equals(e.Id, "AA1001", StringComparison.Ordinal))
-                .FirstOrDefault(e => e.Location.IsInSource);
-            Assert.NotNull(error);
-            Assert.True(error!.Location.IsInSource);
-            int expectedStart = MovedOwnerSource.IndexOf("a.Value", StringComparison.Ordinal);
-            Assert.Equal(expectedStart, error.Location.SourceSpan.Start);
+            Assert.Contains(errors, e => string.Equals(e.Id, "AA1001", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -110,6 +105,36 @@ class Test
         }
 
         /// <summary>
+        /// Proves required validation enables strict mode without a build property: an unannotated metadata call with
+        /// an owner returns AA1007.
+        /// </summary>
+        [Fact]
+        public void StrictRuleFiresWithoutBuildProperty()
+        {
+            string source = @"
+using AnointedAutomation.Ownership;
+
+sealed class Foo { }
+
+class Test
+{
+    void M()
+    {
+        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), _ => { });
+        System.GC.KeepAlive(a);
+        a.Dispose();
+    }
+}
+";
+
+            CSharpCompilation compilation = CreateCompilation(source);
+
+            ImmutableArray<OwnershipValidationError> errors = OwnershipValidation.Validate(compilation, CancellationToken.None);
+
+            Assert.Contains(errors, e => string.Equals(e.Id, "AA1007", StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// Proves a SuppressMessage attribute does not hide a violation from required validation.
         /// </summary>
         [Fact]
@@ -141,47 +166,22 @@ class Test
         }
 
         /// <summary>
-        /// Proves an editorconfig severity of none still produces an error in required validation.
+        /// Proves use after move returns AA1001 at the use expression.
         /// </summary>
         [Fact]
-        public void EditorConfigSeverityNone_StillError()
+        public void UseAfterMove_ReturnsAA1001WithLocation()
         {
-            string editorConfig = "root = true\n\n[*.cs]\ndotnet_diagnostic.AA1001.severity = none\n";
-            CSharpCompilation compilation = CreateCompilationWithEditorConfig(MovedOwnerSource, editorConfig);
+            CSharpCompilation compilation = CreateCompilation(MovedOwnerSource);
 
             ImmutableArray<OwnershipValidationError> errors = OwnershipValidation.Validate(compilation, CancellationToken.None);
 
-            Assert.Contains(errors, e => string.Equals(e.Id, "AA1001", StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// Proves required validation enables strict mode without a build property: an unannotated metadata call with
-        /// an owner returns AA1007.
-        /// </summary>
-        [Fact]
-        public void StrictRuleFiresWithoutBuildProperty()
-        {
-            string source = @"
-using AnointedAutomation.Ownership;
-
-sealed class Foo { }
-
-class Test
-{
-    void M()
-    {
-        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), _ => { });
-        System.GC.KeepAlive(a);
-        a.Dispose();
-    }
-}
-";
-
-            CSharpCompilation compilation = CreateCompilation(source);
-
-            ImmutableArray<OwnershipValidationError> errors = OwnershipValidation.Validate(compilation, CancellationToken.None);
-
-            Assert.Contains(errors, e => string.Equals(e.Id, "AA1007", StringComparison.Ordinal));
+            OwnershipValidationError? error = errors
+                .Where(e => string.Equals(e.Id, "AA1001", StringComparison.Ordinal))
+                .FirstOrDefault(e => e.Location.IsInSource);
+            Assert.NotNull(error);
+            Assert.True(error.Location.IsInSource);
+            int expectedStart = MovedOwnerSource.IndexOf("a.Value", StringComparison.Ordinal);
+            Assert.Equal(expectedStart, error.Location.SourceSpan.Start);
         }
 
         private static CSharpCompilation CreateCompilation(string source)
@@ -204,7 +204,10 @@ class Test
                 .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
                 .WithMetadataReferences(CreateReferences())
                 .AddDocument("Test.cs", source)
-                .AddAnalyzerConfigDocument(".editorconfig", SourceText.From(editorConfig), filePath: "/.editorconfig");
+                .Project;
+            TextDocument config = project.AddAnalyzerConfigDocument(
+                ".editorconfig", SourceText.From(editorConfig), folders: null, filePath: "/.editorconfig");
+            project = config.Project;
             return (CSharpCompilation)project.GetCompilationAsync().GetAwaiter().GetResult()!;
         }
 

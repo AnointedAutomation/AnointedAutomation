@@ -19,13 +19,13 @@ namespace AnointedAutomation.Ownership.Analyzers
         public const string InvalidConfiguration = "AA1000";
 
         /// <summary>
-        /// AA1001: use of an owner after it was moved.
-        /// </summary>
-        public const string UseAfterMove = "AA1001";
-
-        /// <summary>
         /// AA1007: an unannotated metadata call receives an owner in strict mode.
         /// </summary>
         public const string OwnerEscape = "AA1007";
+
+        /// <summary>
+        /// AA1001: use of an owner after it was moved.
+        /// </summary>
+        public const string UseAfterMove = "AA1001";
     }
 }

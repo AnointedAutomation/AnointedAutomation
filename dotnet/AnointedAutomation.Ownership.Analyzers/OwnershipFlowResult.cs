@@ -60,11 +60,11 @@ namespace AnointedAutomation.Ownership.Analyzers
             OwnerArgument = ownerArgument;
         }
 
-        /// <summary>The invocation operation whose location is reported.</summary>
-        public IOperation Operation { get; }
-
         /// <summary>The called metadata method.</summary>
         public IMethodSymbol Method { get; }
+
+        /// <summary>The invocation operation whose location is reported.</summary>
+        public IOperation Operation { get; }
 
         /// <summary>The owner argument passed to the call.</summary>
         public IOperation OwnerArgument { get; }
@@ -82,13 +82,13 @@ namespace AnointedAutomation.Ownership.Analyzers
             IsStrict = isStrict;
         }
 
-        /// <summary>The owner uses found in the method body.</summary>
-        public ImmutableArray<OwnerUseSite> Uses { get; }
+        /// <summary>True when strict mode is enabled.</summary>
+        public bool IsStrict { get; }
 
         /// <summary>The strict-mode metadata calls with an owner argument.</summary>
         public ImmutableArray<MetadataCallSite> MetadataCalls { get; }
 
-        /// <summary>True when strict mode is enabled.</summary>
-        public bool IsStrict { get; }
+        /// <summary>The owner uses found in the method body.</summary>
+        public ImmutableArray<OwnerUseSite> Uses { get; }
     }
 }

@@ -43,11 +43,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <summary>The diagnostic id.</summary>
         public string Id { get; }
 
-        /// <summary>The diagnostic message.</summary>
-        public string Message { get; }
-
         /// <summary>The source location of the error.</summary>
         public Location Location { get; }
+
+        /// <summary>The diagnostic message.</summary>
+        public string Message { get; }
 
         /// <summary>True when the diagnostic was suppressed by a pragma or a SuppressMessage attribute.</summary>
         public bool WasSuppressed { get; }

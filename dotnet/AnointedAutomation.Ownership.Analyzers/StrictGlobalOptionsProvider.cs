@@ -12,13 +12,23 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// </summary>
     internal sealed class StrictGlobalOptionsProvider : AnalyzerConfigOptionsProvider
     {
-        private static readonly StrictGlobalOptions Global = new StrictGlobalOptions();
         private static readonly EmptyOptions Empty = new EmptyOptions();
+        private static readonly StrictGlobalOptions Global = new StrictGlobalOptions();
 
         /// <summary>
         /// The global options with strict mode set to true.
         /// </summary>
         public override AnalyzerConfigOptions GlobalOptions => Global;
+
+        /// <summary>
+        /// Returns empty options for an additional text file.
+        /// </summary>
+        /// <param name="textFile">The additional text file.</param>
+        /// <returns>Empty options.</returns>
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile)
+        {
+            return Empty;
+        }
 
         /// <summary>
         /// Returns empty options for a syntax tree.
@@ -30,14 +40,13 @@ namespace AnointedAutomation.Ownership.Analyzers
             return Empty;
         }
 
-        /// <summary>
-        /// Returns empty options for an additional text file.
-        /// </summary>
-        /// <param name="textFile">The additional text file.</param>
-        /// <returns>Empty options.</returns>
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile)
+        private sealed class EmptyOptions : AnalyzerConfigOptions
         {
-            return Empty;
+            public override bool TryGetValue(string key, out string value)
+            {
+                value = null!;
+                return false;
+            }
         }
 
         private sealed class StrictGlobalOptions : AnalyzerConfigOptions
@@ -50,15 +59,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                     return true;
                 }
 
-                value = null!;
-                return false;
-            }
-        }
-
-        private sealed class EmptyOptions : AnalyzerConfigOptions
-        {
-            public override bool TryGetValue(string key, out string value)
-            {
                 value = null!;
                 return false;
             }
