@@ -1,0 +1,3 @@
+Id,Reference,Currency,TransactionDate,PayoutSentDate,BankDepositDate,AdjustmentType,PayoutId
+P-200,O-100,USD,2026-12-01,2026-12-02,2026-12-03,card,PAY-1
+P-201,O-101,USD,2026-12-02,2026-12-03,2026-12-04,card-fee,PAY-1
