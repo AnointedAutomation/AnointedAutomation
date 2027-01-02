@@ -17,6 +17,9 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>The prefix used in manifest messages for an output id.</summary>
         public const string OutputLabel = "Output '";
 
+        /// <summary>The canonical column name for a SKU.</summary>
+        public const string SkuColumn = "sku";
+
         /// <summary>
         /// Builds one output row that carries exactly the columns declared by the output.
         /// </summary>

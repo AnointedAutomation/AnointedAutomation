@@ -202,7 +202,7 @@ namespace AnointedAutomation.ETL.Recipes
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
         }
 
-private static RecipeRun CreateReadOnlyRun(
+        private static RecipeRun CreateReadOnlyRun(
             RecipeMode mode,
             RecipeSpec spec,
             Dictionary<string, string> inputPaths,
@@ -272,12 +272,12 @@ private static RecipeRun CreateReadOnlyRun(
             (string? sinceUtc, bool incremental, RecipeIncrementalState? previousState) = ResolveIncremental(request, definition.Spec, stateFingerprint);
             string planFingerprint = ComputePlanFingerprint(definition.Spec, loaded.Fingerprints, parameters.Values, incremental, sinceUtc);
             Dictionary<string, string> outputPaths = (mode == RecipeMode.Apply || mode == RecipeMode.DryRun)
-                ? ResolveOutputPaths(definition.Spec, request, planFingerprint, incremental)
+                ? NormalizeOutputPaths(ResolveOutputPaths(definition.Spec, request, planFingerprint, incremental))
                 : new Dictionary<string, string>(StringComparer.Ordinal);
             Dictionary<string, string> baseOutputPaths = new Dictionary<string, string>(StringComparer.Ordinal);
             if (request.OutputDirectory != null || request.OutputPaths.Count > 0)
             {
-                baseOutputPaths = ResolveOutputPaths(definition.Spec, request, planFingerprint, false);
+                baseOutputPaths = NormalizeOutputPaths(ResolveOutputPaths(definition.Spec, request, planFingerprint, false));
             }
             RecipeExecutionResult execution = await RunRecipeAsync(definition, loaded, parameters, sinceUtc, incremental, previousState == null ? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) : previousState.ProcessedKeys, cancellationToken).ConfigureAwait(false);
             ValidateExecution(definition.Spec, execution);
@@ -331,6 +331,17 @@ private static RecipeRun CreateReadOnlyRun(
             }
 
             return new LoadedInputs(tables, fingerprints, paths);
+        }
+
+        private static Dictionary<string, string> NormalizeOutputPaths(Dictionary<string, string> paths)
+        {
+            Dictionary<string, string> normalized = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> entry in paths)
+            {
+                normalized[entry.Key] = Path.GetFullPath(entry.Value);
+            }
+
+            return normalized;
         }
 
         private static void PersistIncremental(

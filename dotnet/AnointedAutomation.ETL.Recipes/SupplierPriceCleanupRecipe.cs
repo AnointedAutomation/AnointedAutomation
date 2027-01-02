@@ -23,7 +23,6 @@ namespace AnointedAutomation.ETL.Recipes
         private const string PriceColumn = "price";
         private const string ReasonColumn = "reason";
         private const string ReferencePriceColumn = "referencePrice";
-        private const string SkuColumn = "sku";
         private const string UnitColumn = "unit";
 
         private readonly RecipeSpec spec;
@@ -63,8 +62,8 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table supplier = RecipeSupport.RequireInput(context, "supplier");
             Table catalog = RecipeSupport.RequireInput(context, "catalog");
-            RecipeSupport.RequireColumns(supplier, "supplier", SkuColumn, NameColumn, UnitColumn, RecipeSupport.CurrencyColumn, PriceColumn);
-            RecipeSupport.RequireColumns(catalog, "catalog", SkuColumn, ReferencePriceColumn, RecipeSupport.CurrencyColumn);
+            RecipeSupport.RequireColumns(supplier, "supplier", RecipeSupport.SkuColumn, NameColumn, UnitColumn, RecipeSupport.CurrencyColumn, PriceColumn);
+            RecipeSupport.RequireColumns(catalog, "catalog", RecipeSupport.SkuColumn, ReferencePriceColumn, RecipeSupport.CurrencyColumn);
             RecipeOutput cleanOutput = RecipeSupport.RequireOutput(context, "clean");
             RecipeOutput discrepancyOutput = RecipeSupport.RequireOutput(context, "discrepancies");
             RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
@@ -183,7 +182,7 @@ namespace AnointedAutomation.ETL.Recipes
                 NormalizeRows(rows),
                 new IFieldCheck[]
                 {
-                    new RequiredCheck(SkuColumn),
+                    new RequiredCheck(RecipeSupport.SkuColumn),
                     new DecimalRangeCheck(PriceColumn, 0m, decimal.MaxValue),
                     new RegexCheck(RecipeSupport.CurrencyColumn, "^[A-Z]{3}$")
                 });
@@ -235,7 +234,7 @@ namespace AnointedAutomation.ETL.Recipes
                 foreach (KeyValuePair<string, string?> entry in row)
                 {
                     string? value = entry.Value;
-                    if (string.Equals(entry.Key, SkuColumn, StringComparison.Ordinal) || string.Equals(entry.Key, RecipeSupport.CurrencyColumn, StringComparison.Ordinal))
+                    if (string.Equals(entry.Key, RecipeSupport.SkuColumn, StringComparison.Ordinal) || string.Equals(entry.Key, RecipeSupport.CurrencyColumn, StringComparison.Ordinal))
                     {
                         value = RecipeSupport.NormalizeKey(value);
                     }
@@ -298,7 +297,7 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                [SkuColumn] = sku,
+                [RecipeSupport.SkuColumn] = sku,
                 [NameColumn] = name,
                 [UnitColumn] = unit,
                 [RecipeSupport.CurrencyColumn] = currency,
@@ -331,7 +330,7 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                [SkuColumn] = sku,
+                [RecipeSupport.SkuColumn] = sku,
                 [RecipeSupport.CurrencyColumn] = currency,
                 [PriceColumn] = price,
                 [ReasonColumn] = reason
@@ -345,7 +344,7 @@ namespace AnointedAutomation.ETL.Recipes
             for (int index = 0; index < catalog.Count; index++)
             {
                 IReadOnlyDictionary<string, string?> row = catalog.Rows[index];
-                string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
+                string sku = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.SkuColumn));
                 if (sku.Length == 0)
                 {
                     throw new RecipeDataException(CatalogRowPrefix + (index + 1) + " has a blank sku.");
@@ -396,7 +395,7 @@ namespace AnointedAutomation.ETL.Recipes
             out SupplierRow parsed,
             out string reason)
         {
-            string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.SkuColumn));
             string name = Trim(Table.Get(row, NameColumn));
             string unit = Trim(Table.Get(row, UnitColumn)).ToLowerInvariant();
             string currency = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.CurrencyColumn));

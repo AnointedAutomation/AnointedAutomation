@@ -21,7 +21,6 @@ namespace AnointedAutomation.ETL.Recipes
         private const string QuantityColumn = "quantity";
         private const string RevenueColumn = "revenue";
         private const string SalesSource = "sales";
-        private const string SkuColumn = "sku";
         private const string UnitsSoldColumn = "unitsSold";
 
         private readonly RecipeSpec spec;
@@ -61,8 +60,8 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table sales = RecipeSupport.RequireInput(context, SalesSource);
             Table inventory = RecipeSupport.RequireInput(context, InventoryInputId);
-            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", SkuColumn, RecipeSupport.CurrencyColumn, QuantityColumn, "unitPrice");
-            RecipeSupport.RequireColumns(inventory, InventoryInputId, SkuColumn, "onHand");
+            RecipeSupport.RequireColumns(sales, SalesSource, "saleId", "saleDate", RecipeSupport.SkuColumn, RecipeSupport.CurrencyColumn, QuantityColumn, "unitPrice");
+            RecipeSupport.RequireColumns(inventory, InventoryInputId, RecipeSupport.SkuColumn, "onHand");
             RollupState state = new RollupState(
                 RecipeSupport.RequireOutput(context, "salesBySku"),
                 RecipeSupport.RequireOutput(context, InventoryOutputId),
@@ -152,7 +151,7 @@ namespace AnointedAutomation.ETL.Recipes
 
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    [SkuColumn] = entry.Sku,
+                    [RecipeSupport.SkuColumn] = entry.Sku,
                     ["onHand"] = entry.OnHand,
                     ["lowStock"] = entry.LowStock
                 };
@@ -165,11 +164,11 @@ namespace AnointedAutomation.ETL.Recipes
         private static List<IReadOnlyDictionary<string, object?>> BuildSalesRows(RollupState state)
         {
             ReportDefinition definition = new ReportDefinition(
-                new List<string> { MonthColumn, SkuColumn, RecipeSupport.CurrencyColumn },
+                new List<string> { MonthColumn, RecipeSupport.SkuColumn, RecipeSupport.CurrencyColumn },
                 new List<ReportColumn>
                 {
                     ReportColumn.Key(MonthColumn, MonthColumn),
-                    ReportColumn.Key(SkuColumn, SkuColumn),
+                    ReportColumn.Key(RecipeSupport.SkuColumn, RecipeSupport.SkuColumn),
                     ReportColumn.Key(RecipeSupport.CurrencyColumn, RecipeSupport.CurrencyColumn),
                     ReportColumn.Aggregate(UnitsSoldColumn, AggregateKind.Sum, QuantityColumn),
                     ReportColumn.Aggregate(RevenueColumn, AggregateKind.Sum, RevenueColumn)
@@ -180,7 +179,7 @@ namespace AnointedAutomation.ETL.Recipes
                 saleRows.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     [MonthColumn] = aggregate.Month,
-                    [SkuColumn] = aggregate.Sku,
+                    [RecipeSupport.SkuColumn] = aggregate.Sku,
                     [RecipeSupport.CurrencyColumn] = aggregate.Currency,
                     [QuantityColumn] = aggregate.Units,
                     [RevenueColumn] = aggregate.Revenue
@@ -195,7 +194,7 @@ namespace AnointedAutomation.ETL.Recipes
                 Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     [MonthColumn] = RequireListText(row, 0),
-                    [SkuColumn] = RequireListText(row, 1),
+                    [RecipeSupport.SkuColumn] = RequireListText(row, 1),
                     [RecipeSupport.CurrencyColumn] = RequireListText(row, 2),
                     [UnitsSoldColumn] = row[3],
                     [RevenueColumn] = RecipeSupport.FormatMoney(Convert.ToDecimal(row[4], CultureInfo.InvariantCulture))
@@ -220,7 +219,7 @@ namespace AnointedAutomation.ETL.Recipes
                 return monthComparison;
             }
 
-            int skuComparison = string.CompareOrdinal(RequireText(left, SkuColumn), RequireText(right, SkuColumn));
+            int skuComparison = string.CompareOrdinal(RequireText(left, RecipeSupport.SkuColumn), RequireText(right, RecipeSupport.SkuColumn));
             if (skuComparison != 0)
             {
                 return skuComparison;
@@ -370,7 +369,7 @@ namespace AnointedAutomation.ETL.Recipes
             out string value)
         {
             entry = null;
-            string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.SkuColumn));
             if (sku.Length == 0)
             {
                 reason = "missing-sku";
@@ -422,7 +421,7 @@ namespace AnointedAutomation.ETL.Recipes
                 return false;
             }
 
-            string sku = RecipeSupport.NormalizeKey(Table.Get(row, SkuColumn));
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, RecipeSupport.SkuColumn));
             if (sku.Length == 0)
             {
                 reason = "missing-sku";

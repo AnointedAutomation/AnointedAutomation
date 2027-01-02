@@ -63,8 +63,6 @@ Supported now:
 
 - Read-only preview and dry-run, exact approval and bounded grants, atomic apply with manifest verification.
 - Editable JSON recipe specs with validation, content hashes and plan fingerprints.
-- Read-only preview and dry-run, exact approval and bounded grants, atomic apply with manifest verification.
-- Editable JSON recipe specs with validation, content hashes and plan fingerprints.
 - Incremental runs with a saved watermark that process only rows after it; a changed recipe or parameter set requires a full preview and apply, while new input rows are picked up from the watermark.
 - Local CSV and JSON inputs; outputs never overwrite inputs.
 
