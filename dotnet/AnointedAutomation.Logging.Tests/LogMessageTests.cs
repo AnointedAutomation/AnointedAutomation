@@ -112,17 +112,19 @@ namespace AnointedAutomation.Logging.Tests
         public void ConstructorWithId_RaisesLogAddedEvent()
         {
             // Arrange
+            int testId = 999;
+            string testMessage = "Event test message with ID";
             bool eventRaised = false;
             LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                eventRaised = true;
-                capturedLog = e.Log;
+                if (e.Log.id == testId && string.Equals(e.Log.Message, testMessage, StringComparison.Ordinal))
+                {
+                    eventRaised = true;
+                    capturedLog = e.Log;
+                }
             };
             LogMessage.LogAdded += handler;
-
-            int testId = 999;
-            string testMessage = "Event test message with ID";
 
             try
             {
@@ -147,16 +149,18 @@ namespace AnointedAutomation.Logging.Tests
         public void Constructor_RaisesLogAddedEvent()
         {
             // Arrange
+            string testMessage = "Event test message";
             bool eventRaised = false;
             LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                eventRaised = true;
-                capturedLog = e.Log;
+                if (string.Equals(e.Log.Message, testMessage, StringComparison.Ordinal))
+                {
+                    eventRaised = true;
+                    capturedLog = e.Log;
+                }
             };
             LogMessage.LogAdded += handler;
-
-            string testMessage = "Event test message";
 
             try
             {
@@ -481,16 +485,18 @@ namespace AnointedAutomation.Logging.Tests
         public void FactoryMethod_RaisesLogAddedEvent()
         {
             // Arrange
+            string testMessage = "Factory method event test";
             bool eventRaised = false;
             LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                eventRaised = true;
-                capturedLog = e.Log;
+                if (string.Equals(e.Log.Message, testMessage, StringComparison.Ordinal))
+                {
+                    eventRaised = true;
+                    capturedLog = e.Log;
+                }
             };
             LogMessage.LogAdded += handler;
-
-            string testMessage = "Factory method event test";
 
             try
             {
