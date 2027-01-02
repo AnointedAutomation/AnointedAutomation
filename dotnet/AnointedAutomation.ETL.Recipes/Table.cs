@@ -425,24 +425,13 @@ namespace AnointedAutomation.ETL.Recipes
             return canonical;
         }
 
-        private static DataMap BuildJsonDataMap(List<string> properties, Dictionary<string, string> mapping)
+        private static DataMap BuildJsonDataMap(Dictionary<string, string> mapping)
         {
-            Dictionary<string, string> effectiveMapping = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string property in properties)
+            List<FieldMapping> fields = new List<FieldMapping>(mapping.Count);
+            foreach (KeyValuePair<string, string> entry in mapping)
             {
-                effectiveMapping[property] = ResolveCanonical(property, mapping);
-            }
-
-            HashSet<string> requiredSources = new HashSet<string>(mapping.Values, StringComparer.Ordinal);
-            List<FieldMapping> fields = new List<FieldMapping>(properties.Count);
-            foreach (string property in properties)
-            {
-                FieldMapping field = FieldMapping.Create(property, effectiveMapping[property]);
-                if (requiredSources.Contains(property))
-                {
-                    field = field.Required();
-                }
-
+                FieldMapping field = FieldMapping.Create(entry.Value, entry.Key);
+                field = field.Required();
                 fields.Add(field);
             }
 
@@ -543,7 +532,9 @@ namespace AnointedAutomation.ETL.Recipes
         }
 
         private static List<IReadOnlyDictionary<string, string?>> MapJsonRows(
-            IReadOnlyList<MapResult> results)
+            IReadOnlyList<MapResult> results,
+            List<JsonObject> sources,
+            List<string> unmapped)
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>(results.Count);
             for (int index = 0; index < results.Count; index++)
@@ -563,6 +554,20 @@ namespace AnointedAutomation.ETL.Recipes
                     values[property.Key] = ConvertJsonNode(property.Value);
                 }
 
+                JsonObject source = sources[index];
+                for (int unmappedIndex = 0; unmappedIndex < unmapped.Count; unmappedIndex++)
+                {
+                    string property = unmapped[unmappedIndex];
+                    if (source.ContainsKey(property))
+                    {
+                        values[property] = ConvertJsonNode(source[property]);
+                    }
+                    else
+                    {
+                        values[property] = null;
+                    }
+                }
+
                 rows.Add(new ReadOnlyDictionary<string, string?>(values));
             }
 
@@ -574,11 +579,23 @@ namespace AnointedAutomation.ETL.Recipes
             List<string> properties,
             Dictionary<string, string> mapping)
         {
-            DataMap dataMap = BuildJsonDataMap(properties, mapping);
+            List<string> unmapped = new List<string>();
+            foreach (string property in properties.Where(property => !mapping.Values.Contains(property, StringComparer.Ordinal)))
+            {
+                unmapped.Add(property);
+            }
+
+            string? duplicateColumn = unmapped.FirstOrDefault(property => mapping.ContainsKey(property));
+            if (duplicateColumn != null)
+            {
+                throw new ArgumentException("The JSON input has a duplicate column '" + duplicateColumn + "'.");
+            }
+
+            DataMap dataMap = BuildJsonDataMap(mapping);
             List<JsonObject> sources = ReadJsonObjects(root);
             IReadOnlyList<MapResult> results = RecordMapper.MapBatch(dataMap, sources);
             List<string> ordered = BuildJsonColumns(properties, mapping);
-            List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results);
+            List<IReadOnlyDictionary<string, string?>> rows = MapJsonRows(results, sources, unmapped);
             return new Table(ordered, rows, properties);
         }
 

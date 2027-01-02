@@ -616,7 +616,7 @@ namespace AnointedAutomation.ETL.Recipes
                 UnitPrice = unitPrice;
             }
 
-public string Currency { get; }
+            public string Currency { get; }
 
             public int Quantity { get; }
 

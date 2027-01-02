@@ -1202,9 +1202,23 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
         /// <summary>
         /// Requires the grant to match the run, be unexpired, have runs left and stay within the row bound.
         /// </summary>
+        /// <param name="result">The run result.</param>
+        /// <param name="inputRowCount">The total input row count.</param>
+        /// <exception cref="RecipeApprovalException">The grant does not allow the run.</exception>
+        public void EnsureAllows(RecipeResult result, long inputRowCount)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+
+            EnsureBudgetAllows(inputRowCount);
+            EnsureIdentityMatches(result);
+        }
+
         /// <summary>Computes the scope fingerprint for a result.</summary>
         /// <param name="result">The result.</param>
-        public static string ComputeScopeFingerprint(RecipeResult result)
+        internal static string ComputeScopeFingerprint(RecipeResult result)
         {
             if (result == null)
             {
@@ -1232,23 +1246,6 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
             }
 
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
-        }
-
-        /// <summary>
-        /// Requires the grant to match the run, be unexpired, have runs left and stay within the row bound.
-        /// </summary>
-        /// <param name="result">The run result.</param>
-        /// <param name="inputRowCount">The total input row count.</param>
-        /// <exception cref="RecipeApprovalException">The grant does not allow the run.</exception>
-        public void EnsureAllows(RecipeResult result, long inputRowCount)
-        {
-            if (result == null)
-            {
-                throw new ArgumentNullException(nameof(result));
-            }
-
-            EnsureBudgetAllows(inputRowCount);
-            EnsureIdentityMatches(result);
         }
 
         private void EnsureBudgetAllows(long inputRowCount)
@@ -1294,6 +1291,7 @@ string[] outputIds = RecipeSupport.SortedKeys(Outputs);
                 throw new RecipeApprovalException("The inputs or parameters changed after the grant was issued.");
             }
         }
+
     }
 
     /// <summary>

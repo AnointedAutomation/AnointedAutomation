@@ -74,7 +74,7 @@ Roadmap (not in this package yet):
 
 ### Migration from AnointedAutomation.Optimization
 
-`AnointedAutomation.Optimization` utilities are optional preparation and review tools, not a required recipe runtime. Use the `AnointedAutomation.ETL` CSV reader and writer (`CsvRecordReader`, `CsvRecordWriter`) and JSON helpers to read large sources in chunks and shape documents before they enter a JSON input, `FileComparator` and `FileManagement` to review or clean up the files around a run, and `JsonFlattener` / `BsonMap` to flatten documents. Point the recipe at the prepared CSV/JSON files and keep the recipe manifest as the run audit record; the recipe itself handles validation, mapping, quarantining and output writing.
+`AnointedAutomation.Optimization` utilities are optional preparation and review tools, not a required recipe runtime. Use the `AnointedAutomation.ETL` CSV reader and writer (`CsvRecordReader`, `CsvRecordWriter`) and its JSON helpers to read large sources in chunks and shape documents before they enter a JSON input, then point the recipe at the prepared CSV/JSON files and keep the recipe manifest as the run audit record; the recipe itself handles validation, mapping, quarantining and output writing.
 
 ## Migration path
 

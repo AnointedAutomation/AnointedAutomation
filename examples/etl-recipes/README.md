@@ -31,9 +31,9 @@ if (!applied.Verified)
 
 ## Layout
 
-- `recipes/*.json` — editable recipe specs with declared inputs, parameters, outputs and the built-in implementation.
-- `inputs/*.csv` — synthetic inputs covering duplicates, invalid rows, inclusive tolerances, unmatched payments, low stock and an incremental watermark boundary.
-- `expected/<recipe>/*.csv` — the exact outputs the example compares against.
-- `EtlRecipesExample.csproj`, `Program.cs` — the example host.
+- `recipes/*.json`: editable recipe specs with declared inputs, parameters, outputs and the built-in implementation.
+- `inputs/*.csv`: synthetic inputs covering duplicates, invalid rows, inclusive tolerances, unmatched payments, low stock and an incremental watermark boundary.
+- `expected/<recipe>/*.csv`: the exact outputs the example compares against.
+- `EtlRecipesExample.csproj`, `Program.cs`: the example host.
 
 The example uses only local CSV inputs and writes only to the requested output directory; it never overwrites an input. `fixtures/etl-recipes/expected` is the same fixture set used by `AnointedAutomation.ETL.Recipes.Tests`.

@@ -1,6 +1,6 @@
-# Decision on #1980 for AnointedAutomation.ETL.Recipes
+# Proposed design decision for #1980 (pending owner approval)
 
-Owner decision: keep plans, approvals, grants and manifests in this package for now.
+Proposed: keep plans, approvals, grants and manifests in this package for now.
 
 The package composes AnointedAutomation.ETL CSV readers and writers, DataMapper, DataQuality, Matching,
 Reconciliation and Reporting. It does not build on the ETL MigrationPlan / MigrationPlanApproval contracts,
