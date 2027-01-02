@@ -38,7 +38,7 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             AnalysisContext analysisContext = new AnalysisContext(symbols, strict);
             IMethodSymbol? method = GetMethodSymbol(cfg);
-            AnalyzeGraph(cfg, method, analysisContext, computeExitState: true, nullBranchResources: null);
+            AnalyzeGraph(cfg, method, analysisContext, computeExitState: true, nullBranchResources: BuildNullBranchResources(cfg, analysisContext.Symbols));
             return analysisContext.CreateResult();
         }
 
@@ -545,8 +545,8 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             return symbol switch
             {
-                ILocalReferenceOperation local => local.Local.Type,
-                IParameterReferenceOperation parameter => parameter.Parameter.Type,
+                ILocalSymbol local => local.Type,
+                IParameterSymbol parameter => parameter.Type,
                 _ => null
             };
         }

@@ -111,7 +111,7 @@ class Test
         while (i < 2)
         {
             Foo x = {|AA1001:a|}.Value;
-            {|AA1008:a.Move()|};
+            {|AA1001:{|AA1008:a.Move()|}|};
             i++;
         }
     }
