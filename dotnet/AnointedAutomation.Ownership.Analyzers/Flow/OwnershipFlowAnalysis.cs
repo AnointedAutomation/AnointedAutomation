@@ -924,11 +924,11 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static int ProcessFlowCapture(IFlowCaptureOperation flowCapture, Step step, OwnershipAnalysisContext context)
         {
+            ISymbol? symbol = OwnershipAssignmentProcessor.TryGetVariableSymbol(flowCapture.Value, context);
             int resource = GetOrCreateResource(flowCapture.Value, step, context);
             ResourceFacts? facts = step.State.GetResourceFacts(resource);
             if (facts != null)
             {
-                ISymbol? symbol = OwnershipAssignmentProcessor.TryGetVariableSymbol(flowCapture.Value);
                 context.SetFlowCapture(context.CurrentCfg, flowCapture.Id, resource, facts, symbol);
             }
             return resource;
@@ -945,7 +945,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 return -1;
             }
-            if (facts != null)
+            if (facts != null && step.State.GetResourceFacts(resourceId) == null)
             {
                 step.State.SetResource(resourceId, facts);
             }

@@ -276,17 +276,66 @@ namespace AnointedAutomation.Ownership.Analyzers
         entries[catchFirst] = OwnershipStateJoiner.Join(entries[catchFirst]!, tryEntry, context, catchFirst);
     }
 
-    private static void PropagateTryEntryStates(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
+    private static void PropagateOneTryFinallyRegion(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
     {
         if (region.Kind == ControlFlowRegionKind.TryAndCatch)
         {
             PropagateOneTryRegion(region, entries, context);
+        }
+        if (region.Kind == ControlFlowRegionKind.TryAndFinally)
+        {
+            PropagateOneTryFinallyRegion(region, entries, context);
         }
 
         foreach (ControlFlowRegion nested in region.NestedRegions)
         {
             PropagateTryEntryStates(nested, entries, context);
         }
+    }
+
+    private static void PropagateTryEntryStates(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
+    {
+        if (region.Kind == ControlFlowRegionKind.TryAndCatch)
+        {
+            PropagateOneTryRegion(region, entries, context);
+        }
+        if (region.Kind == ControlFlowRegionKind.TryAndFinally)
+        {
+            PropagateOneTryFinallyRegion(region, entries, context);
+        }
+
+        foreach (ControlFlowRegion nested in region.NestedRegions)
+        {
+            PropagateTryEntryStates(nested, entries, context);
+        }
+    }
+    {
+        ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
+        ControlFlowRegion? finallyRegion = FindDirectChild(region, ControlFlowRegionKind.Finally);
+        if (tryRegion == null || finallyRegion == null)
+        {
+            return;
+        }
+        if (tryRegion.FirstBlockOrdinal < 0 || tryRegion.FirstBlockOrdinal >= entries.Length)
+        {
+            return;
+        }
+        OwnershipState? tryEntry = entries[tryRegion.FirstBlockOrdinal];
+        if (tryEntry == null)
+        {
+            return;
+        }
+        int finallyFirst = finallyRegion.FirstBlockOrdinal;
+        if (finallyFirst < 0 || finallyFirst >= entries.Length)
+        {
+            return;
+        }
+        if (entries[finallyFirst] == null)
+        {
+            entries[finallyFirst] = tryEntry;
+            return;
+        }
+        entries[finallyFirst] = OwnershipStateJoiner.Join(entries[finallyFirst]!, tryEntry, context, finallyFirst);
     }
     }
 }

@@ -130,8 +130,75 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
 
         ProcessTargetChildren(target, step, context);
+        ITupleOperation? tupleTarget = Unwrap(target) as ITupleOperation;
+        if (tupleTarget != null)
+        {
+            ProcessTupleStoreTargets(tupleTarget, value, step, context);
+            return;
+        }
         int valueResource = OwnershipFlowAnalysis.GetOrCreateResource(value, step, context);
         OwnershipFlowAnalysis.RecordStoreEscape(target, value, valueResource, step, context);
+    }
+
+    internal static void ProcessTupleStoreElement(IOperation element, Step step, OwnershipAnalysisContext context)
+    {
+        ISymbol? targetSymbol = TryGetVariableSymbol(element, context);
+        if (targetSymbol != null)
+        {
+            ProcessTupleStoreSymbol(targetSymbol, element, step, context);
+            return;
+        }
+        ProcessTargetChildren(element, step, context);
+        ITupleOperation? nestedTuple = Unwrap(element) as ITupleOperation;
+        if (nestedTuple != null)
+        {
+            ProcessTupleStoreTargets(nestedTuple, element, step, context);
+        }
+    }
+
+    internal static void ProcessTupleStoreSymbol(ISymbol targetSymbol, IOperation element, Step step, OwnershipAnalysisContext context)
+    {
+        IParameterSymbol? parameter = targetSymbol as IParameterSymbol;
+        if (parameter == null || (parameter.RefKind != RefKind.Out && parameter.RefKind != RefKind.Ref))
+        {
+            step.State.SetBinding(targetSymbol, context.NoneResourceId);
+            return;
+        }
+        int resourceId = context.NoneResourceId;
+        if (OwnershipSymbols.IsOwnerType(parameter.Type))
+        {
+            resourceId = context.GetOrCreateOperationResource(element);
+            step.State.SetResource(resourceId, OwnershipStateJoiner.CreateFacts(Provenance.Owner, true));
+        }
+        else if (OwnershipSymbols.IsLeaseType(parameter.Type))
+        {
+            resourceId = context.GetOrCreateOperationResource(element);
+            step.State.SetResource(resourceId, OwnershipStateJoiner.CreateFacts(Provenance.Lease, false));
+        }
+        step.State.SetBinding(parameter, resourceId);
+    }
+
+    internal static void ProcessTupleStoreTargets(
+        ITupleOperation tupleTarget,
+        IOperation value,
+        Step step,
+        OwnershipAnalysisContext context)
+    {
+        ITupleOperation? tupleValue = Unwrap(value) as ITupleOperation;
+        if (tupleValue != null && tupleTarget.Elements.Length == tupleValue.Elements.Length)
+        {
+            for (int index = 0; index < tupleTarget.Elements.Length; index++)
+            {
+                ProcessTargetValuePair(tupleTarget.Elements[index], tupleValue.Elements[index], step, context);
+            }
+            return;
+        }
+
+        OwnershipFlowAnalysis.GetOrCreateResource(value, step, context);
+        for (int index = 0; index < tupleTarget.Elements.Length; index++)
+        {
+            ProcessTupleStoreElement(tupleTarget.Elements[index], step, context);
+        }
     }
 
 
