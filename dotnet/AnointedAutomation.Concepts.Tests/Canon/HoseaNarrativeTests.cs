@@ -118,7 +118,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's controversy with the land: no truth, no mercy, no knowledge of God, only bloodshed.
             Resolution r = OracleHarness.Grounded("Israel fills the land with bloodshed, lying, and theft, forsaking the knowledge of God",
                 Grounding.InIdol("Israel's lovers"),
-                new Bloodshed(), new Deceit(), new Theft(),
+                new Bloodshed(), new Lying(), new Theft(),
                 new Lawlessness(), new CovenantBreaking());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
@@ -131,8 +131,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Israel exalts herself, crowns kings of her own will, and casts idols, sowing the wind.
             Resolution r = OracleHarness.Grounded("Israel sets up kings without God and makes idols of her silver and gold",
                 Grounding.InIdol("the calf of Samaria"),
-                new Idolatry(), new GravenImage(), new Rebellion(),
-                new Pride(), new Disobedience());
+                new FalseWorship(), new GravenImage(), new Defiance(),
+                new SelfExaltation(), new Disobedience());
             OracleHarness.Sin(r);
         }
 
@@ -143,8 +143,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Israel commits spiritual adultery, attributing her gifts to Baal and forsaking her God.
             Resolution r = OracleHarness.Grounded("Israel plays the harlot and runs after the Baals, forsaking the LORD",
                 Grounding.InIdol("Baal"),
-                new Idolatry(), new Adultery(), new CovenantBreaking(),
-                new Ingratitude(), new Treachery());
+                new FalseWorship(), new Adultery(), new CovenantBreaking(),
+                new Thanklessness(), new Treachery());
             OracleHarness.Sin(r);
         }
 
@@ -155,8 +155,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A spirit of whoredoms leads Israel into idolatrous sacrifice and ritual immorality.
             OracleHarness.Sin(OracleHarness.Grounded("Israel sacrifices on the hilltops and gives herself to idolatrous whoredom",
                 Grounding.InIdol("idols of the high places"),
-                new Idolatry(), new SexualImmorality(), new Defilement(),
-                new Rebellion(), new Disobedience()));
+                new FalseWorship(), new SexualImmorality(), new Defilement(),
+                new Defiance(), new Disobedience()));
         }
     }
 }

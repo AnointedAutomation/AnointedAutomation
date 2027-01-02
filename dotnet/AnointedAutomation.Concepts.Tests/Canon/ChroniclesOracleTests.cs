@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ApostasyUnderWickedKings_IsSin()
         {
             // Manasseh and others lead Judah into idolatry and bloodshed (2 Chronicles 33).
-            OracleHarness.Sin(OracleHarness.Witness("Judah's apostasy", new Idolatry(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("Judah's apostasy", new FalseWorship(), new Defiance()));
         }
         [Fact]
         public void DavidOrdersWholeheartedWorship_IsRighteous()
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DavidsPridefulCensus_IsSin()
         {
             // Numbering the fighting men in pride, trusting strength over God (1 Chronicles 21).
-            OracleHarness.Sin(OracleHarness.Witness("David's prideful census", new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("David's prideful census", new SelfExaltation()));
         }
 
         [Fact]

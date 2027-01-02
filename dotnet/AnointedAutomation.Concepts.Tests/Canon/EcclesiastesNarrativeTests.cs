@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void QohelethChasingPleasureAndPossessionsAsHisPortion_IsSin()
         {
             // "I made great works... whatever my eyes desired I did not keep from them... all was vanity and a striving after wind." (Ecclesiastes 2:1-11)
-            OracleHarness.Sin(OracleHarness.Witness("the Preacher heaps up pleasure, houses, and treasure for himself", new SelfSeeking(), new Greed(), new Gluttony()));
+            OracleHarness.Sin(OracleHarness.Witness("the Preacher heaps up pleasure, houses, and treasure for himself", new SelfSeeking(), new LoveOfMoney(), new Overindulgence()));
         }
 
         [Fact]
@@ -65,14 +65,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheFoolGivenToFollyAndCarousing_IsSin()
         {
             // "The heart of fools is in the house of mirth... laughter of the fools." (Ecclesiastes 7:4-6)
-            OracleHarness.Sin(OracleHarness.Witness("the fool feasting in mindless mirth", new Carousing(), new Sloth()));
+            OracleHarness.Sin(OracleHarness.Witness("the fool feasting in mindless mirth", new Carousing(), new Laziness()));
         }
 
         [Fact]
         public void TheLoverOfMoneyNeverSatisfied_IsSin()
         {
             // "He who loves money will not be satisfied with money." (Ecclesiastes 5:10)
-            OracleHarness.Sin(OracleHarness.Witness("the insatiable love of money and wealth", new Greed(), new Covetousness()));
+            OracleHarness.Sin(OracleHarness.Witness("the insatiable love of money and wealth", new LoveOfMoney(), new Covetousness()));
         }
 
         [Fact]

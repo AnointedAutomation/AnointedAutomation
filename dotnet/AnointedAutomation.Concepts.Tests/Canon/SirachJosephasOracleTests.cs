@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void Josephas_ApostasyBringsRuin_IsSin()
         {
             // And ruined when they turned to idols and treachery.
-            OracleHarness.Sin(OracleHarness.Witness("apostasy brings ruin", new Idolatry(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("apostasy brings ruin", new FalseWorship(), new Defiance()));
         }
 
         [Fact]

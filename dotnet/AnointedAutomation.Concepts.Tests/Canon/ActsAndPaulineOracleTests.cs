@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void Acts_AnaniasAndSapphirasDeceit_IsSin()
         {
             // Lying to the Holy Spirit about the gift (Acts 5:1-11).
-            OracleHarness.Sin(OracleHarness.Witness("Ananias lies to the Spirit", new Deceit(), new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("Ananias lies to the Spirit", new Lying(), new LoveOfMoney()));
         }
         [Fact]
         public void Acts_TheChurchSharesWithTheNeedy_IsRighteous()
@@ -57,7 +57,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void FirstTimothy_TheLoveOfMoney_IsSin()
         {
             // "The love of money is a root of all kinds of evil." (1 Timothy 6:10)
-            OracleHarness.Sin(OracleHarness.Witness("the love of money", new Greed()));
+            OracleHarness.Sin(OracleHarness.Witness("the love of money", new LoveOfMoney()));
         }
 
         [Fact]
@@ -113,7 +113,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void Thessalonians_TheLawlessOne_IsSin()
         {
             // "The man of lawlessness." (2 Thessalonians 2:3)
-            OracleHarness.Sin(OracleHarness.Witness("the man of lawlessness", new Lawlessness(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("the man of lawlessness", new Lawlessness(), new SelfExaltation()));
         }
 
         [Fact]

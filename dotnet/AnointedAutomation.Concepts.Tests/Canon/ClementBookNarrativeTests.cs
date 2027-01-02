@@ -119,7 +119,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Idolatry and its attendant lies disorder reality.
             OracleHarness.Sin(OracleHarness.Grounded("the nations forsake God and turn to idols and forbidden worship",
                 Grounding.InIdol("the idols of the nations"),
-                new Idolatry(), new Sorcery(), new Deceit(), new Rebellion(), new CovenantBreaking()));
+                new FalseWorship(), new Sorcery(), new Lying(), new Defiance(), new CovenantBreaking()));
         }
 
         [Fact]
@@ -129,7 +129,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and defile the daughters of men, teaching forbidden arts (Qalementos, the antediluvian
             // history echoing 1 Enoch). Rebellion, immorality, defilement, and sorcery together.
             Resolution r = OracleHarness.Witness("the watchers abandon heaven and defile the daughters of men, teaching forbidden arts",
-                new Rebellion(), new SexualImmorality(), new Defilement(), new Sorcery(), new Disobedience());
+                new Defiance(), new SexualImmorality(), new Defilement(), new Sorcery(), new Disobedience());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

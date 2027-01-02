@@ -99,8 +99,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // They lavish on their own paneled homes while the LORD's house sits in ruins, serving self before God.
             OracleHarness.Sin(OracleHarness.Grounded("The people live in their own paneled houses while the house of God lies waste",
                 Grounding.InIdol("their own comfort"),
-                new SelfSeeking(), new Indifference(), new Sloth(),
-                new WithholdingWhatIsDue(), new Greed()));
+                new SelfSeeking(), new Indifference(), new Laziness(),
+                new WithholdingWhatIsDue(), new LoveOfMoney()));
         }
         [Fact]
         public void ThePeopleSayTheTimeHasNotComeToBuildTheLordsHouse_IsSin()
@@ -109,8 +109,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The remnant excuses its neglect of God's house, putting off the work He gave them to do.
             OracleHarness.Sin(OracleHarness.Grounded("The people say the time has not yet come to rebuild the house of the LORD",
                 Grounding.InIdol("their own excuses"),
-                new Disobedience(), new Sloth(), new Indifference(),
-                new WithholdingWhatIsDue(), new Ingratitude()));
+                new Disobedience(), new Laziness(), new Indifference(),
+                new WithholdingWhatIsDue(), new Thanklessness()));
         }
 
         [Fact]

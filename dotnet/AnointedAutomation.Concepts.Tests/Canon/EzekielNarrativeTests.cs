@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Jerusalem's defiling idolatry and bloodshed bring the indictment of the city.
             Resolution r = OracleHarness.Grounded("Jerusalem fills the city with bloodshed and idols",
                 Grounding.InIdol("idols of Jerusalem"),
-                new Bloodshed(), new Idolatry(), new Defilement(), new Rebellion());
+                new Bloodshed(), new FalseWorship(), new Defilement(), new Defiance());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The temple-vision exposes secret idolatry done in the very house of God.
             OracleHarness.Sin(OracleHarness.Grounded("the elders worship images and idols within the temple",
                 Grounding.InIdol("temple abominations"),
-                new Idolatry(), new GravenImage(), new Defilement(), new Disobedience()));
+                new FalseWorship(), new GravenImage(), new Defilement(), new Disobedience()));
         }
 
         [Fact]

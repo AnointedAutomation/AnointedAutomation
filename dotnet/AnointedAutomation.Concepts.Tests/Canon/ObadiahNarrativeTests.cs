@@ -46,7 +46,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Do not enter the gate of My people in the day of their calamity, nor loot his wealth in the day of his disaster (Obadiah 1:13).
             Resolution r = OracleHarness.Witness("Edom enters the gate of God's stricken people and seizes their wealth in the day of their disaster",
-                new Theft(), new Greed(), new Oppression());
+                new Theft(), new LoveOfMoney(), new Oppression());
             OracleHarness.Sin(r);
         }
 
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The pride of your heart has deceived you, you who dwell in the clefts of the rock... who say, Who will bring me down? (Obadiah 1:3).
             Resolution r = OracleHarness.Grounded("Edom trusts in the height of its rocky strongholds and boasts in its heart that none can bring it down",
-                Grounding.InIdol("Edom's might"), new Pride(), new Boasting());
+                Grounding.InIdol("Edom's might"), new SelfExaltation(), new Boasting());
             OracleHarness.Sin(r);
         }
 

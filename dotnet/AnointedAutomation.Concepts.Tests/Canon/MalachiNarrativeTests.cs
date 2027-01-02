@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The people break faith with one another and with God, profaning the covenant by marrying into idolatry.
             OracleHarness.Sin(OracleHarness.Grounded("Judah deals treacherously, profanes the covenant of the LORD, and marries the daughter of a foreign god",
                 Grounding.InIdol("foreign gods"),
-                new Treachery(), new CovenantBreaking(), new Idolatry(),
+                new Treachery(), new CovenantBreaking(), new FalseWorship(),
                 new Disobedience(), new Faction()));
         }
 
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The men betray the wives of their covenant, and God testifies that He hates this treacherous putting away.
             OracleHarness.Sin(OracleHarness.Grounded("The men deal treacherously against the wives of their youth and put them away in divorce",
                 Grounding.InIdol("their own desires"),
-                new Treachery(), new CovenantBreaking(), new Deceit(),
+                new Treachery(), new CovenantBreaking(), new Lying(),
                 new Oppression(), new Disobedience()));
         }
 
@@ -120,8 +120,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The whole nation withholds the tithes and offerings owed to God, robbing Him of what is His.
             OracleHarness.Sin(OracleHarness.Grounded("The people rob God by withholding the tithes and offerings they owe Him",
                 Grounding.InIdol("their own greed"),
-                new Theft(), new WithholdingWhatIsDue(), new Greed(),
-                new Disobedience(), new Ingratitude()));
+                new Theft(), new WithholdingWhatIsDue(), new LoveOfMoney(),
+                new Disobedience(), new Thanklessness()));
         }
 
         [Fact]
@@ -131,7 +131,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // They tire God with cynical words, calling evil good and doubting that He judges at all.
             OracleHarness.Sin(OracleHarness.Grounded("The people weary the LORD with their words, calling every evildoer good and asking where is the God of judgment",
                 Grounding.InIdol("their own cynicism"),
-                new DelightingInEvil(), new Blasphemy(), new Deceit(),
+                new DelightingInEvil(), new Blasphemy(), new Lying(),
                 new Slander(), new Disobedience()));
         }
 
@@ -142,7 +142,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // They sniff at the LORD's table and present cheap, blemished, ill-gotten offerings, robbing Him of due honor.
             OracleHarness.Sin(OracleHarness.Grounded("The priests bring the torn, the lame, and the sick as offerings and weary of the LORD's table",
                 Grounding.InIdol("their own greed"),
-                new WithholdingWhatIsDue(), new Greed(), new Deceit(),
+                new WithholdingWhatIsDue(), new LoveOfMoney(), new Lying(),
                 new Disobedience(), new Indifference()));
         }
 
@@ -153,8 +153,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The priests forsake God's way, show partiality in instruction, and trip up the people, breaking Levi's covenant.
             OracleHarness.Sin(OracleHarness.Grounded("The priests depart from the way, cause many to stumble at the law, and corrupt the covenant of Levi",
                 Grounding.InIdol("their own partiality"),
-                new CovenantBreaking(), new Disobedience(), new Deceit(),
-                new SowingDiscord(), new Rebellion()));
+                new CovenantBreaking(), new Disobedience(), new Lying(),
+                new SowingDiscord(), new Defiance()));
         }
 
         [Fact]
@@ -165,12 +165,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(OracleHarness.Grounded("The priests despise the name of the LORD by offering polluted bread and blind and lame animals on His altar",
                 Grounding.InIdol("their own contempt"),
                 new Defilement(), new Blasphemy(), new Disobedience(),
-                new WithholdingWhatIsDue(), new Ingratitude()));
+                new WithholdingWhatIsDue(), new Thanklessness()));
             // capital vice (Defilement) drives disorder to its limit
             Assert.Equal(1.0, OracleHarness.Grounded("The priests despise the name of the LORD by offering polluted bread and blind and lame animals on His altar",
                 Grounding.InIdol("their own contempt"),
                 new Defilement(), new Blasphemy(), new Disobedience(),
-                new WithholdingWhatIsDue(), new Ingratitude()).Disorder);
+                new WithholdingWhatIsDue(), new Thanklessness()).Disorder);
         }
 
         [Fact]

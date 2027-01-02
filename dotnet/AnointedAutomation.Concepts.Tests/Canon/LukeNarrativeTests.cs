@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Then Satan entered into Judas ... he ... conferred ... how he might betray him." (Luke 22:3-6)
             // Judas sells the innocent Christ to His enemies for silver.
             OracleHarness.Sin(OracleHarness.Witness("Judas agrees to betray Jesus for money",
-                new Treachery(), new Greed(), new Deceit(), new CovenantBreaking()));
+                new Treachery(), new LoveOfMoney(), new Lying(), new CovenantBreaking()));
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Man, I do not know what you are talking about ... and the cock crowed." (Luke 22:57-61)
             // Peter denies his Lord out of fear, then weeps bitterly.
             OracleHarness.Sin(OracleHarness.Witness("Peter denies Jesus three times in the courtyard",
-                new Deceit(), new FalseWitness(), new CovenantBreaking()));
+                new Lying(), new FalseWitness(), new CovenantBreaking()));
         }
 
         [Fact]

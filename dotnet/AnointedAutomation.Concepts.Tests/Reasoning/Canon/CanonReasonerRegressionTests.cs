@@ -69,7 +69,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             Assert.Empty(disagreements);
         }
 
-        [Fact] public void TheGoldenCalf() => Assert.Equal(TruthValue.False, Witnessed(new Idolatry()));
+        [Fact] public void TheGoldenCalf() => Assert.Equal(TruthValue.False, Witnessed(new FalseWorship()));
 
         [Fact] public void TheIncarnation() => Assert.Equal(TruthValue.True, Witnessed(new Incarnation()));
 

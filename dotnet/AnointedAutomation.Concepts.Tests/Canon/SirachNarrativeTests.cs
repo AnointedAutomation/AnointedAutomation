@@ -66,14 +66,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void NourishingRageAndNursingTheGrudgeAgainstANeighbor_IsSin()
         {
             // "Anger and wrath, these also are abominations... He who takes vengeance will suffer the vengeance of the Lord." (Sirach 27:30-28:7)
-            OracleHarness.Sin(OracleHarness.Witness("the man who nurses wrath and refuses to forgive his neighbor", new FitsOfRage(), new Grudge(), new Unforgiveness(), new Hatred()));
+            OracleHarness.Sin(OracleHarness.Witness("the man who nurses wrath and refuses to forgive his neighbor", new FitsOfRage(), new Grudge(), new Unforgiveness(), new HatredOfBrother()));
         }
 
         [Fact]
         public void PresumingOnGodsMercyToHeapSinUponSin_IsSin()
         {
             // "Do not say, 'His mercy is great, he will forgive...' and so heap sin upon sin." (Sirach 5:4-7)
-            OracleHarness.Sin(OracleHarness.Witness("the presumptuous man heaps sin upon sin, gambling on God's mercy", new Pride(), new Disobedience(), new Insolence()));
+            OracleHarness.Sin(OracleHarness.Witness("the presumptuous man heaps sin upon sin, gambling on God's mercy", new SelfExaltation(), new Disobedience(), new Insolence()));
         }
 
         [Fact]
@@ -87,7 +87,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheDrunkardAndGluttonGivenToWineAndExcess_IsSin()
         {
             // "Wine drunk to excess is bitterness of soul... Do not try to prove your strength by wine-drinking." (Sirach 31:25-31, 37:27-31)
-            OracleHarness.Sin(OracleHarness.Witness("the man given over to drunkenness and gluttonous excess", new Drunkenness(), new Gluttony(), new Carousing()));
+            OracleHarness.Sin(OracleHarness.Witness("the man given over to drunkenness and gluttonous excess", new Drunkenness(), new Overindulgence(), new Carousing()));
         }
 
         [Fact]

@@ -1,5 +1,15 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.4.0
+Root sins and the Pride hierarchy (#2073). Additive; existing concept names, values and JSON are unchanged.
+
+- New enum `AnointedAutomation.Enums.SinRoot`: values 1 to 18 in order (`Pride`, `Deceit`, `Unbelief`, `Hatred`, `Rebellion`, `Idolatry`, `Lust`, `Injustice`, `Greed`, `Irreverence`, `Folly`, `Cowardice`, `Wrath`, `Sloth`, `Strife`, `Envy`, `Ingratitude`, `Gluttony`), with no member at 0.
+- New abstract `SinConcept : MoralConcept` with `Root` and `AlsoRootedIn` (empty by default; `Greed` also 1 Timothy 6:10, `Lust` James 1:15, `Unbelief` Romans 14:23), both `[JsonIgnore]`.
+- `Pride : SinConcept` is abstract and declares `PrideWitness` (null by default; null for `Lust` and `Cowardice`), also `[JsonIgnore]`. The seventeen root classes are abstract and live in `Reality/Morals/Sins/Roots/`.
+- Existing vices are re-parented under their root; the `Violates(DivineAttribute, Act)` exception for protecting innocent life moves from `Deceit` to the leaf `Lying`.
+- Sealed leaves replace `new` on the old roots: `Pride()` becomes `SelfExaltation()`, `Deceit()` `Lying()`, `Hatred()` `HatredOfBrother()`, `Rebellion()` `Defiance()`, `Idolatry()` `FalseWorship()`, `Lust()` `LustfulDesire()`, `Greed()` `LoveOfMoney()`, `Sloth()` `Laziness()`, `Envy()` `EnvyOfNeighbor()`, `Ingratitude()` `Thanklessness()` and `Gluttony()` `Overindulgence()`. New leaves: `HardnessOfHeart`, `Apostasy`, `RejectingCorrection` and `FearOfMan`.
+- `CataloguedSin` now creates the leaves for its root vices; `Sin.Wrath` still maps to `FitsOfRage`.
+
 ## 5.3.0
 Scripture-first grounding and evidence verification (#1903). Additive; existing prompts, prompt ids and public constructors are unchanged.
 

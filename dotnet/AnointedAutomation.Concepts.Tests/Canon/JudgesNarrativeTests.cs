@@ -39,14 +39,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void EveryoneDidWhatWasRightInHisOwnEyes_IsSin()
         {
             // "In those days Israel had no king; everyone did as they saw fit." (Judges 21:25)
-            OracleHarness.Sin(OracleHarness.Witness("with no king in Israel, everyone does what is right in his own eyes", new Lawlessness(), new Chaos(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("with no king in Israel, everyone does what is right in his own eyes", new Lawlessness(), new Chaos(), new Defiance()));
         }
 
         [Fact]
         public void GideonMakesAnEphodThatBecomesASnare_IsSin()
         {
             // "All Israel prostituted themselves by worshiping it there, and it became a snare to Gideon and his family." (Judges 8:27)
-            OracleHarness.Sin(OracleHarness.Grounded("Gideon makes a golden ephod that Israel worships, ensnaring his house", Grounding.InIdol("Ephod"), new Idolatry(), new GravenImage()));
+            OracleHarness.Sin(OracleHarness.Grounded("Gideon makes a golden ephod that Israel worships, ensnaring his house", Grounding.InIdol("Ephod"), new FalseWorship(), new GravenImage()));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IsraelAbandonsTheLordAndServesTheBaals_IsSin()
         {
             // "They forsook the LORD... and followed and worshiped various gods of the peoples around them." (Judges 2:11-13)
-            OracleHarness.Sin(OracleHarness.Grounded("Israel forsakes the LORD and bows down to the Baals and Ashtoreths", Grounding.InIdol("Baal"), new Idolatry(), new CovenantBreaking(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Grounded("Israel forsakes the LORD and bows down to the Baals and Ashtoreths", Grounding.InIdol("Baal"), new FalseWorship(), new CovenantBreaking(), new Disobedience()));
         }
 
         [Fact]
@@ -103,7 +103,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SamsonBreaksHisNaziriteVowsInLustAndRevelry_IsSin()
         {
             // Samson chases Philistine women, touches the unclean, and is undone at Delilah's feet. (Judges 14-16)
-            OracleHarness.Sin(OracleHarness.Witness("Samson follows his lusts after foreign women and breaks his Nazirite consecration", new Lust(), new SexualImmorality(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Witness("Samson follows his lusts after foreign women and breaks his Nazirite consecration", new LustfulDesire(), new SexualImmorality(), new Disobedience()));
         }
 
         [Fact]

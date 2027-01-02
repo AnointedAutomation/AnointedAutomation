@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AhabAndJezebelMurderNabothForHisVineyard_IsGraveSin()
         {
             // Coveting the vineyard, they have Naboth killed (1 Kings 21).
-            Resolution r = OracleHarness.Witness("Naboth murdered for his vineyard", new Murder(), new Greed());
+            Resolution r = OracleHarness.Witness("Naboth murdered for his vineyard", new Murder(), new LoveOfMoney());
 
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SolomonsIdolatryInOldAge_IsSin()
         {
             // His foreign wives turn his heart after other gods (1 Kings 11:4).
-            OracleHarness.Sin(OracleHarness.Witness("Solomon turns to idols", new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Witness("Solomon turns to idols", new FalseWorship()));
         }
     }
 }

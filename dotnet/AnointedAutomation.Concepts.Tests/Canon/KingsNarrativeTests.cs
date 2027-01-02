@@ -46,7 +46,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GehaziLiesAndTakesNaamansGiftInGreed_IsSin()
         {
             // Gehazi runs after Naaman, lies to get silver and garments, and is struck with leprosy. (2 Kings 5:20-27)
-            OracleHarness.Sin(OracleHarness.Witness("Gehazi greedily chases Naaman, lies to obtain silver and clothing, and deceives Elisha", new Greed(), new Deceit(), new Covetousness()));
+            OracleHarness.Sin(OracleHarness.Witness("Gehazi greedily chases Naaman, lies to obtain silver and clothing, and deceives Elisha", new LoveOfMoney(), new Lying(), new Covetousness()));
         }
 
         [Fact]
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void JeroboamSetsUpGoldenCalves_IsSin()
         {
             // "Here are your gods, Israel, who brought you up out of Egypt." (1 Kings 12:28-30)
-            OracleHarness.Sin(OracleHarness.Grounded("Jeroboam makes two golden calves at Bethel and Dan and leads Israel into idolatry", Grounding.InIdol("GoldenCalf"), new Idolatry(), new GravenImage(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Grounded("Jeroboam makes two golden calves at Bethel and Dan and leads Israel into idolatry", Grounding.InIdol("GoldenCalf"), new FalseWorship(), new GravenImage(), new Defiance()));
         }
 
         [Fact]
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ManassehSacrificesHisSonAndFillsJerusalemWithBlood_IsSin()
         {
             // "He sacrificed his own son in the fire... and shed so much innocent blood." (2 Kings 21:6, 16)
-            Resolution r = OracleHarness.Witness("Manasseh sacrifices his own son in the fire, practices sorcery, and fills Jerusalem with innocent blood", new ChildSacrifice(), new Bloodshed(), new Idolatry(), new Sorcery());
+            Resolution r = OracleHarness.Witness("Manasseh sacrifices his own son in the fire, practices sorcery, and fills Jerusalem with innocent blood", new ChildSacrifice(), new Bloodshed(), new FalseWorship(), new Sorcery());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -103,7 +103,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SolomonTurnsToForeignGodsInOldAge_IsSin()
         {
             // "His wives turned his heart after other gods... He followed Ashtoreth and Molek." (1 Kings 11:4-8)
-            OracleHarness.Sin(OracleHarness.Grounded("Solomon in his old age turns his heart to the gods of his foreign wives and builds high places for them", Grounding.InIdol("Molek"), new Idolatry(), new CovenantBreaking(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Grounded("Solomon in his old age turns his heart to the gods of his foreign wives and builds high places for them", Grounding.InIdol("Molek"), new FalseWorship(), new CovenantBreaking(), new Disobedience()));
         }
 
         [Fact]

@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Before Nehemiah's rebuke, the nobles seize fields and enslave their own brothers (Nehemiah 5:1-5).
             OracleHarness.Sin(OracleHarness.Witness("the nobles oppress the poor with usury",
-                new Oppression(), new Greed()));
+                new Oppression(), new LoveOfMoney()));
         }
 
         [Fact]

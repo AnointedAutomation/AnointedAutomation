@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Ahaz "made metal images for the Baals ... and burned his sons as an offering." (2 Chronicles 28:2-4)
             // Idolatry compounded by child sacrifice in the valley of Hinnom.
             Resolution r = OracleHarness.Grounded("Ahaz burns his sons as offerings to idols", Grounding.InIdol("Baal"),
-                new ChildSacrifice(), new Idolatry(), new Bloodshed(), new Blasphemy());
+                new ChildSacrifice(), new FalseWorship(), new Bloodshed(), new Blasphemy());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Satan stood against Israel and incited David to number Israel." (1 Chronicles 21:1)
             // A proud, faithless census provoking God; "this thing ... was evil in the sight of God." (21:7-8)
             OracleHarness.Sin(OracleHarness.Witness("David proudly numbers Israel against God's will",
-                new Pride(), new Disobedience(), new Wrongdoing()));
+                new SelfExaltation(), new Disobedience(), new Wrongdoing()));
         }
 
         [Fact]
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // King Joash forgets the kindness of Jehoiada and has his son Zechariah stoned in the temple court.
             // "May the LORD see and avenge!" (2 Chronicles 24:20-22) Ingratitude crowned with bloodshed.
             Resolution r = OracleHarness.Witness("Joash has the priest Zechariah stoned to death",
-                new Murder(), new Bloodshed(), new Ingratitude(), new Treachery());
+                new Murder(), new Bloodshed(), new Thanklessness(), new Treachery());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BalaamLovedTheWagesOfUnrighteousness_IsSin()
         {
             // "they have followed the way of Balaam ... who loved gain from wrongdoing." (2 Peter 2:15-16)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers follow the way of Balaam, who loved the wages of wrongdoing and greed", new Greed(), new Wrongdoing(), new Covetousness()));
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers follow the way of Balaam, who loved the wages of wrongdoing and greed", new LoveOfMoney(), new Wrongdoing(), new Covetousness()));
         }
 
         [Fact]
@@ -43,15 +43,15 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void FalseTeachersPromiseFreedomWhileSlavesToCorruption_IsSin()
         {
             // "They promise them freedom, but they themselves are slaves of corruption ... entangled again in defilements." (2 Peter 2:18-20)
-            OracleHarness.Sin(OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new Lust(), new Boasting(), new Defilement()));
-            Assert.Equal(1.0, OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new Lust(), new Boasting(), new Defilement()).Disorder);
+            OracleHarness.Sin(OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new LustfulDesire(), new Boasting(), new Defilement()));
+            Assert.Equal(1.0, OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new LustfulDesire(), new Boasting(), new Defilement()).Disorder);
         }
 
         [Fact]
         public void FalseTeachersSecretlyBringDestructiveHeresiesForGreed_IsSin()
         {
             // "false teachers ... will secretly bring in destructive heresies ... in their greed they will exploit you with false words." (2 Peter 2:1-3)
-            OracleHarness.Sin(OracleHarness.Witness("false teachers secretly bring in destructive heresies, denying the Master and in greed exploiting souls with deceit", new Deceit(), new Greed(), new Blasphemy()));
+            OracleHarness.Sin(OracleHarness.Witness("false teachers secretly bring in destructive heresies, denying the Master and in greed exploiting souls with deceit", new Lying(), new LoveOfMoney(), new Blasphemy()));
         }
 
         [Fact]
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ScoffersWillComeFollowingTheirOwnSinfulDesires_IsSin()
         {
             // "scoffers will come ... following their own sinful desires ... 'Where is the promise of his coming?'" (2 Peter 3:3-4)
-            OracleHarness.Sin(OracleHarness.Witness("scoffers walk after their own sinful desires, mocking the promise of His coming in insolent unbelief", new Lust(), new Insolence(), new Blasphemy()));
+            OracleHarness.Sin(OracleHarness.Witness("scoffers walk after their own sinful desires, mocking the promise of His coming in insolent unbelief", new LustfulDesire(), new Insolence(), new Blasphemy()));
         }
 
         [Fact]
@@ -114,8 +114,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheUngodlyIndulgeDefilingLustAndDespiseAuthority_IsSin()
         {
             // "those who indulge in the lust of defiling passion and despise authority. Bold and willful ..." (2 Peter 2:10)
-            OracleHarness.Sin(OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Rebellion(), new Blasphemy()));
-            Assert.Equal(1.0, OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Rebellion(), new Blasphemy()).Disorder);
+            OracleHarness.Sin(OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Defiance(), new Blasphemy()));
+            Assert.Equal(1.0, OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Defiance(), new Blasphemy()).Disorder);
         }
 
         [Fact]

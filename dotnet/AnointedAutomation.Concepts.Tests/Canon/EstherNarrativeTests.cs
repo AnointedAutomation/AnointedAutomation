@@ -60,7 +60,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Haman, enraged, plots to destroy, slay, and annihilate all the Jews in one day (Esther 3:6-13).
             Resolution r = OracleHarness.Witness("Haman's edict to destroy all the Jews",
-                new Murder(), new Bloodshed(), new WickedScheming(), new Hatred());
+                new Murder(), new Bloodshed(), new WickedScheming(), new HatredOfBrother());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -70,7 +70,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Full of his own honor, Haman despises Mordecai and seeks his ruin out of wounded pride (Esther 3:5; 5:9-13).
             OracleHarness.Sin(OracleHarness.Witness("Haman's pride and contempt for Mordecai",
-                new Pride(), new Boasting(), new Hatred()));
+                new SelfExaltation(), new Boasting(), new HatredOfBrother()));
         }
         [Fact]
         public void MordecaiExposesTheAssassinationPlotAgainstTheKing_IsRighteous()

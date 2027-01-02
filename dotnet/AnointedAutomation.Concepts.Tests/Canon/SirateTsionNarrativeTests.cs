@@ -146,7 +146,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Ambition and avarice corrupting the holy office: pride, greed, and self-seeking.
             OracleHarness.Sin(OracleHarness.Grounded("an unworthy, greedy man seizes the office of bishop for gain",
                 Grounding.InIdol("self"),
-                new Pride(), new Greed(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
+                new SelfExaltation(), new LoveOfMoney(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
         }
     }
 }

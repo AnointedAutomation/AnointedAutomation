@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void RahabsDeception_ReadNaively_LooksLikeSin()
         {
             // Stripped of context, a deception offends the God of truth.
-            OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Lying()));
         }
 
         [Fact]
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God condemns. The verdict FLIPS, which is exactly why context had to be modeled.
             OracleHarness.Righteous(OracleHarness.WitnessInContext(
                 "Rahab hides the spies from those who would kill them",
-                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.Protection)));
+                ProtectingTheInnocent(), new Lying(), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         // ----- The genuine judgment call, stated as such. -----
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The midwives feared God ... so God was kind to them." (Exodus 1:17-21)
             OracleHarness.Righteous(OracleHarness.WitnessInContext(
                 "the midwives deceive Pharaoh to spare the newborns",
-                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
+                ProtectingTheInnocent(), new Lying(), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]

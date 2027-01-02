@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void KorahsRebellion_IsSin()
         {
             // Korah and his company rise against the LORD's appointed order (Numbers 16).
-            OracleHarness.Sin(OracleHarness.Witness("Korah's rebellion", new Rebellion(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("Korah's rebellion", new Defiance(), new SelfExaltation()));
         }
 
         [Fact]
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWildernessGrumbling_IsSin()
         {
             // Refusing to trust God at the border of the land (Numbers 14).
-            OracleHarness.Sin(OracleHarness.Witness("the wilderness rebellion", new Disobedience(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the wilderness rebellion", new Disobedience(), new Defiance()));
         }
     }
 }

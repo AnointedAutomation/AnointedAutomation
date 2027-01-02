@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheSevenThingsTheLordHates_AreGraveSin()
         {
             // Haughty eyes, a lying tongue, and hands that shed innocent blood (Proverbs 6:16-19).
-            Resolution r = OracleHarness.Witness("the things the LORD hates", new Bloodshed(), new Pride(), new Deceit());
+            Resolution r = OracleHarness.Witness("the things the LORD hates", new Bloodshed(), new SelfExaltation(), new Lying());
 
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);

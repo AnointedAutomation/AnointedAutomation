@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The hireling prophets bless those who feed them and curse the rest, deceiving the people for gain.
             OracleHarness.Sin(OracleHarness.Grounded("The false prophets cry peace for bread and declare war on those who do not fill their mouths",
                 Grounding.InIdol("dishonest gain"),
-                new Deceit(), new Greed(), new FalseWitness(),
+                new Lying(), new LoveOfMoney(), new FalseWitness(),
                 new Treachery(), new Lawlessness()));
         }
 
@@ -80,8 +80,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Samaria built her shrines from the wages of idolatrous harlotry, the very sin that brings her ruin.
             OracleHarness.Sin(OracleHarness.Grounded("Samaria heaps up graven images and wages of harlotry in idol worship",
                 Grounding.InIdol("Baal"),
-                new Idolatry(), new GravenImage(), new SexualImmorality(),
-                new CovenantBreaking(), new Rebellion()));
+                new FalseWorship(), new GravenImage(), new SexualImmorality(),
+                new CovenantBreaking(), new Defiance()));
         }
 
         [Fact]
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The merchants cheat with rigged scales, the rich live by violence, and every tongue is full of deceit.
             OracleHarness.Sin(OracleHarness.Grounded("The city's merchants use wicked balances and deceitful weights while the rich are full of violence and lies",
                 Grounding.InIdol("dishonest gain"),
-                new Deceit(), new Greed(), new Oppression(),
+                new Lying(), new LoveOfMoney(), new Oppression(),
                 new FalseWitness(), new Lawlessness()));
         }
 
@@ -103,7 +103,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(OracleHarness.Grounded("The godly have perished and every man hunts his brother with a net to shed blood",
                 Grounding.InIdol("self-seeking violence"),
                 new Bloodshed(), new Treachery(), new Malice(),
-                new Deceit(), new Hatred()));
+                new Lying(), new HatredOfBrother()));
             // capital vice (Bloodshed) drives disorder to its limit
         }
 
@@ -115,7 +115,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(OracleHarness.Grounded("The powerful devise iniquity on their beds and seize the fields and houses of the poor",
                 Grounding.InIdol("their own power"),
                 new WickedScheming(), new Covetousness(), new Theft(),
-                new Oppression(), new Greed()));
+                new Oppression(), new LoveOfMoney()));
         }
         [Fact]
         public void TheLordComesDownToWitnessAgainstSamariaAndJerusalem_IsADivineAct()
@@ -164,7 +164,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The heads of Jacob who should know justice instead devour the people like meat in a pot.
             OracleHarness.Sin(OracleHarness.Grounded("The rulers hate good and love evil, tearing the skin and flesh off the people",
                 Grounding.InIdol("their own appetite"),
-                new Oppression(), new Bloodshed(), new Hatred(),
+                new Oppression(), new Bloodshed(), new HatredOfBrother(),
                 new DelightingInEvil(), new Heartlessness()));
             // capital vice (Bloodshed) drives disorder to its limit
         }
@@ -176,7 +176,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Bribed judges, mercenary priests, and money-prophets presume on God while building Zion with blood.
             OracleHarness.Sin(OracleHarness.Grounded("Zion's heads judge for reward and her priests teach for hire while presuming on the LORD",
                 Grounding.InIdol("bribes and hire"),
-                new Greed(), new Deceit(), new Pride(),
+                new LoveOfMoney(), new Lying(), new SelfExaltation(),
                 new FalseWitness(), new Blasphemy()));
         }
     }

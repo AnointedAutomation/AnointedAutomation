@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheManWhoWouldBuyLoveWithAllHisWealthIsUtterlyScorned_IsSin()
         {
             // "If a man offered for love all the wealth of his house, he would be utterly despised." (Song 8:7)
-            OracleHarness.Sin(OracleHarness.Witness("a man tries to purchase covenant love with the wealth of his house", new Greed(), new Covetousness()));
+            OracleHarness.Sin(OracleHarness.Witness("a man tries to purchase covenant love with the wealth of his house", new LoveOfMoney(), new Covetousness()));
         }
 
         [Fact]

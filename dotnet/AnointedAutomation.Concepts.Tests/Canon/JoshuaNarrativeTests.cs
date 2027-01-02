@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AchanStealsTheDevotedThingsAtJericho_IsSin()
         {
             // "Achan... took some of the devoted things; so the LORD's anger burned against Israel." (Joshua 7:1, 20-21)
-            OracleHarness.Sin(OracleHarness.Witness("Achan steals the devoted spoil of Jericho and hides it", new Theft(), new Covetousness(), new Disobedience(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("Achan steals the devoted spoil of Jericho and hides it", new Theft(), new Covetousness(), new Disobedience(), new Lying()));
         }
 
         [Fact]
@@ -113,7 +113,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheGibeonitesDeceiveIsraelIntoATreaty_IsSin()
         {
             // "They... resorted to a ruse... 'We have come from a distant country.'" (Joshua 9:3-6, 22)
-            OracleHarness.Sin(OracleHarness.Witness("the Gibeonites deceive Israel with a lying ruse to secure a treaty", new Deceit(), new FalseWitness()));
+            OracleHarness.Sin(OracleHarness.Witness("the Gibeonites deceive Israel with a lying ruse to secure a treaty", new Lying(), new FalseWitness()));
         }
     }
 }

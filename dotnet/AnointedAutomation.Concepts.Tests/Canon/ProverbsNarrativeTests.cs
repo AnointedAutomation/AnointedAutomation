@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "A false balance is an abomination to the LORD ... unequal weights are an abomination." (Proverbs 11:1; 20:10,23; 1:10-19)
             // Deceitful greed and robbery that the LORD detests.
             OracleHarness.Sin(OracleHarness.Witness("False balances and ill-gotten gain that ambush blood",
-                new Deceit(), new Greed(), new Theft(), new Oppression()));
+                new Lying(), new LoveOfMoney(), new Theft(), new Oppression()));
         }
 
         [Fact]
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Pride goes before destruction, and a haughty spirit before a fall." (Proverbs 16:18; 11:2)
             // The arrogance the LORD abhors and that brings ruin.
             OracleHarness.Sin(OracleHarness.Witness("Pride and a haughty spirit before the fall",
-                new Pride(), new HaughtyEyes(), new Boasting()));
+                new SelfExaltation(), new HaughtyEyes(), new Boasting()));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Her house sinks down to death ... none who go to her come back." (Proverbs 5:3-5; 7:21-27)
             // The seductress whose path is sexual immorality leading to Sheol.
             OracleHarness.Sin(OracleHarness.Witness("The forbidden woman lures the simple to her bed of death",
-                new Adultery(), new SexualImmorality(), new Deceit(), new Lust()));
+                new Adultery(), new SexualImmorality(), new Lying(), new LustfulDesire()));
         }
 
         [Fact]
@@ -98,11 +98,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "There are six things the LORD hates ... haughty eyes, a lying tongue, hands that shed innocent
             // blood, a heart that devises wicked plans ... a false witness, one who sows discord." (Proverbs 6:16-19)
             OracleHarness.Sin(OracleHarness.Witness("The things the LORD hates: pride, lies, bloodshed, scheming, discord",
-                new HaughtyEyes(), new Deceit(), new Bloodshed(), new WickedScheming(),
+                new HaughtyEyes(), new Lying(), new Bloodshed(), new WickedScheming(),
                 new FalseWitness(), new SowingDiscord()));
             // Bloodshed is a capital vice and drives disorder to its limit.
             Assert.Equal(1.0, OracleHarness.Witness("The things the LORD hates",
-                new HaughtyEyes(), new Deceit(), new Bloodshed(), new WickedScheming(),
+                new HaughtyEyes(), new Lying(), new Bloodshed(), new WickedScheming(),
                 new FalseWitness(), new SowingDiscord()).Disorder);
         }
 
@@ -112,7 +112,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The sluggard does not plow in the autumn; he will seek at harvest and have nothing." (Proverbs 20:4; 6:9-11)
             // Slothful refusal of labor that ends in poverty.
             OracleHarness.Sin(OracleHarness.Witness("The sluggard refuses to plow and falls into want",
-                new Sloth(), new Indifference()));
+                new Laziness(), new Indifference()));
         }
 
         [Fact]
@@ -140,7 +140,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Wine is a mocker, strong drink a brawler ... the drunkard and the glutton will come to poverty." (Proverbs 20:1; 23:20-21,29-35)
             // Drunkenness and gluttony that bring woe, sorrow, and ruin.
             OracleHarness.Sin(OracleHarness.Witness("Drunkenness and gluttony bring woe and poverty",
-                new Drunkenness(), new Gluttony(), new Carousing()));
+                new Drunkenness(), new Overindulgence(), new Carousing()));
         }
 
         [Fact]

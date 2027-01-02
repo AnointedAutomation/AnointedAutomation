@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IsraelWorshipsTheGoldenCalf_IsSinGroundedInAnIdol()
         {
             // "These be thy gods, O Israel, which brought thee up out of the land of Egypt." (Exodus 32:4-8)
-            OracleHarness.Sin(OracleHarness.Grounded("Israel worships the golden calf", Grounding.InIdol("the golden calf"), new Idolatry(), new GravenImage(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Grounded("Israel worships the golden calf", Grounding.InIdol("the golden calf"), new FalseWorship(), new GravenImage(), new Defiance()));
         }
 
         [Fact]
@@ -94,7 +94,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void PharaohHardensHisHeartAndRefusesToReleaseIsrael_IsSin()
         {
             // Pharaoh will not let the people go and increases their burdens (Exodus 5:2-9).
-            OracleHarness.Sin(OracleHarness.Witness("Pharaoh refuses to free Israel and oppresses harder", new Rebellion(), new Oppression(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("Pharaoh refuses to free Israel and oppresses harder", new Defiance(), new Oppression(), new SelfExaltation()));
         }
 
         [Fact]

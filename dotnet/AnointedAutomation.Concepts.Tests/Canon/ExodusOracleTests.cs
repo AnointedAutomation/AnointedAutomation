@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheGoldenCalf_IsSin()
         {
             // "These are your gods, Israel." (Exodus 32:4) Idolatry while the covenant is still fresh.
-            OracleHarness.Sin(OracleHarness.Witness("the golden calf", new Idolatry()));
+            OracleHarness.Sin(OracleHarness.Witness("the golden calf", new FalseWorship()));
         }
 
         [Fact]

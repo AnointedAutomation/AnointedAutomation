@@ -25,7 +25,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // defiling holy things. (Gitsew, disciplinary canons against unworthy ministers)
             // Treachery, theft, and defilement of what is holy.
             OracleHarness.Sin(OracleHarness.Witness("a minister betrays his office, robs the church, and defiles holy things",
-                new Treachery(), new Theft(), new Defilement(), new Greed()));
+                new Treachery(), new Theft(), new Defilement(), new LoveOfMoney()));
         }
 
         [Fact]
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // tears the body of the church. (Gitsew, warning against heresy)
             // Deceit, blasphemy, and sowing of discord against the truth.
             OracleHarness.Sin(OracleHarness.Witness("the heretic perverts the truth and divides the church",
-                new Deceit(), new Blasphemy(), new SowingDiscord(), new Rebellion(), new DelightingInEvil()));
+                new Lying(), new Blasphemy(), new SowingDiscord(), new Defiance(), new DelightingInEvil()));
         }
 
         [Fact]
@@ -126,7 +126,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // wrongdoing is cut off until he repents. (Gitsew, on the treatment of sinners)
             // Hardened disobedience and rebellion against the order of the Lord.
             OracleHarness.Sin(OracleHarness.Witness("the unrepentant sinner spurns the church's discipline and persists in wrongdoing",
-                new Disobedience(), new Rebellion(), new Wrongdoing(), new Pride()));
+                new Disobedience(), new Defiance(), new Wrongdoing(), new SelfExaltation()));
         }
 
         [Fact]

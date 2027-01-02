@@ -154,7 +154,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // For money Judas hands his Master over to those who seek to kill Him.
             OracleHarness.Sin(OracleHarness.Grounded("Judas Iscariot goes to the chief priests and betrays Jesus to them for money",
                 Grounding.InIdol("thirty pieces of silver"),
-                new Treachery(), new Greed(), new Deceit(),
+                new Treachery(), new LoveOfMoney(), new Lying(),
                 new Disobedience(), new WickedScheming()));
         }
 
@@ -165,7 +165,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Out of fear Peter swears he does not know his Lord, denying Christ three times before the cock crows.
             OracleHarness.Sin(OracleHarness.Grounded("Peter denies that he knows Jesus three times in the high priest's courtyard",
                 Grounding.InIdol("fear of the crowd"),
-                new Treachery(), new Deceit(), new FalseWitness(),
+                new Treachery(), new Lying(), new FalseWitness(),
                 new Disobedience(), new CovenantBreaking()));
         }
 
@@ -176,8 +176,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Called to sell all and follow Christ, the man clings to his wealth and walks away from the Lord.
             OracleHarness.Sin(OracleHarness.Grounded("The rich young man refuses to sell his possessions and turns away from following Jesus",
                 Grounding.InIdol("his great possessions"),
-                new Greed(), new Covetousness(), new Disobedience(),
-                new SelfSeeking(), new Idolatry()));
+                new LoveOfMoney(), new Covetousness(), new Disobedience(),
+                new SelfSeeking(), new FalseWorship()));
         }
     }
 }

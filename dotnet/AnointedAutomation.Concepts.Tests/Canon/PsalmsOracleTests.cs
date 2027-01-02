@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWayOfTheWicked_IsSin()
         {
             // "Not so the wicked ... the way of the wicked leads to destruction." (Psalm 1)
-            OracleHarness.Sin(OracleHarness.Witness("the way of the wicked", new Wrongdoing(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("the way of the wicked", new Wrongdoing(), new SelfExaltation()));
         }
     }
 }

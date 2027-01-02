@@ -95,7 +95,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void IsraelRebelsAgainstGod_BringsDisorder()
         {
             // The golden calf and the wilderness rebellions (Exodus 32; Numbers 14).
-            AssertSin(Witness(new Act("Israel rebels", new Disobedience(), new Rebellion())));
+            AssertSin(Witness(new Act("Israel rebels", new Disobedience(), new Defiance())));
         }
 
         [Fact]
@@ -169,7 +169,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // Eating what God forbade is rebellion; death and the curse enter (Genesis 3:6, 3:17-19;
             // Romans 5:12). Disorder enters reality.
-            AssertSin(Witness(new Act("the fall", new Disobedience(), new Rebellion())));
+            AssertSin(Witness(new Act("the fall", new Disobedience(), new Defiance())));
         }
 
         // ===== Jesus saves the entire world: every recorded act is verifiable =====

@@ -20,7 +20,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and burn bran for incense to them while the priests rob their temples. (Baruch 6:8-33)
             // Idolatry, deceit, theft, and sexual defilement bound up in Babylon's false worship.
             OracleHarness.Sin(OracleHarness.Witness("Babylon worships lifeless idols with deceit, theft, and immorality",
-                new Idolatry(), new Deceit(), new Theft(), new SexualImmorality(), new Defilement()));
+                new FalseWorship(), new Lying(), new Theft(), new SexualImmorality(), new Defilement()));
         }
 
         [Fact]
@@ -84,7 +84,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // (Baruch 1:15-2:10)
             // Israel names the very sin that brought the exile: rebellion against the covenant.
             OracleHarness.Sin(OracleHarness.Witness("Israel confesses its covenant-breaking and disobedience to the Lord",
-                new CovenantBreaking(), new Disobedience(), new Rebellion(), new Idolatry()));
+                new CovenantBreaking(), new Disobedience(), new Defiance(), new FalseWorship()));
         }
 
         [Fact]
@@ -94,7 +94,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // thou shouldest have dwelled in peace for ever." (Baruch 3:9-13)
             // The rebuke: Israel abandoned the wisdom and commandments of God.
             OracleHarness.Sin(OracleHarness.Witness("Israel forsakes the fountain of wisdom and walks not in God's way",
-                new Disobedience(), new Rebellion(), new CovenantBreaking()));
+                new Disobedience(), new Defiance(), new CovenantBreaking()));
         }
 
         [Fact]

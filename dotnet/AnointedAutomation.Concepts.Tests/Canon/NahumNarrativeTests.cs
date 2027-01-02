@@ -25,7 +25,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Woe to the bloody city, all full of lies and plunder, no end to the prey! (Nahum 3:1).
             Resolution r = OracleHarness.Witness("Nineveh, the bloody city, is full of lies and plunder with no end to her prey",
-                new Bloodshed(), new Deceit(), new Theft());
+                new Bloodshed(), new Lying(), new Theft());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -35,7 +35,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Because of the countless harlotries of the prostitute, who betrays nations with her whorings and peoples with her sorcery (Nahum 3:4).
             OracleHarness.Sin(OracleHarness.Witness("Nineveh the seductive harlot betrays nations by her whoredom and enslaves peoples by her sorcery",
-                new SexualImmorality(), new Sorcery(), new Deceit()));
+                new SexualImmorality(), new Sorcery(), new Lying()));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // From you, O Nineveh, came one who plotted evil against the LORD, a worthless counselor (Nahum 1:11).
             OracleHarness.Sin(OracleHarness.Witness("the worthless counselor of Nineveh devises evil schemes against the LORD",
-                new WickedScheming(), new Rebellion(), new Pride()));
+                new WickedScheming(), new Defiance(), new SelfExaltation()));
         }
     }
 }

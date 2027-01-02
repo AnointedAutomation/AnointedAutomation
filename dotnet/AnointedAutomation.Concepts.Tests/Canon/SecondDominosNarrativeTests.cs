@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The one who, after renouncing Satan at the laver, turns back to idols and shares the table of
             // demons breaks the covenant he confessed. (2 Covenant / Testament II.8, warning)
             OracleHarness.Sin(OracleHarness.Witness("a baptized believer returns to idols and shares the table of demons",
-                new Idolatry(), new CovenantBreaking(), new Defilement(), new Disobedience()));
+                new FalseWorship(), new CovenantBreaking(), new Defilement(), new Disobedience()));
         }
 
         [Fact]
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Testament is written under the shadow of persecution; the persecutor who sheds the blood
             // of the faithful for their confession does murder. (2 Covenant / Testament, persecution warning)
             Resolution r = OracleHarness.Witness("the persecutor sheds the blood of the faithful for their confession of Christ",
-                new Murder(), new Bloodshed(), new Oppression(), new Hatred());
+                new Murder(), new Bloodshed(), new Oppression(), new HatredOfBrother());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }

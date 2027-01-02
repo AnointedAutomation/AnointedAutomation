@@ -47,7 +47,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SaulsRebellion_IsSin()
         {
             // "Rebellion is like the sin of divination." (1 Samuel 15:23)
-            OracleHarness.Sin(OracleHarness.Witness("Saul disobeys God", new Rebellion(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Witness("Saul disobeys God", new Defiance(), new Disobedience()));
         }
     }
 }

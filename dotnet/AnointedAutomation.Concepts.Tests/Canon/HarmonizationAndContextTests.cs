@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Only the defense of innocent life recontextualizes a deception. A deception in some
             // other circumstance (say, war for gain) is still the lie God condemns.
             Resolution r = OracleHarness.WitnessInContext("a deception for advantage",
-                new[] { new Circumstance("war") }, new Deceit());
+                new[] { new Circumstance("war") }, new Lying());
 
             OracleHarness.Sin(r);
         }
@@ -55,7 +55,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DeceitWithNoContext_IsStillSin()
         {
             // The default path: without any mitigating context, deceit offends the God of truth.
-            OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Lying()));
         }
         [Fact]
         public void DivineCharacter_WithNoFacets_Throws()

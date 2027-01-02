@@ -19,8 +19,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The priest of Bethel slanders Amos to the king and silences God's word for the sake of the shrine.
             OracleHarness.Sin(OracleHarness.Grounded("Amaziah the priest opposes Amos, slanders him to the king, and forbids him to prophesy at Bethel",
                 Grounding.InIdol("the king's sanctuary at Bethel"),
-                new Slander(), new Rebellion(), new Idolatry(),
-                new Pride(), new Disobedience()));
+                new Slander(), new Defiance(), new FalseWorship(),
+                new SelfExaltation(), new Disobedience()));
         }
 
         [Fact]
@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Ammon sheds innocent blood in greed for territory, an atrocity God will not let pass.
             Resolution r = OracleHarness.Grounded("Ammon rips open the pregnant women of Gilead to enlarge its border",
                 Grounding.InIdol("Molech"),
-                new Bloodshed(), new Murder(), new Greed(),
+                new Bloodshed(), new Murder(), new LoveOfMoney(),
                 new Oppression(), new Lawlessness());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(OracleHarness.Grounded("Father and son defile the same girl and feast on pledged garments by every altar",
                 Grounding.InIdol("the altars of the high places"),
                 new SexualImmorality(), new Defilement(), new Blasphemy(),
-                new Idolatry(), new Impurity()));
+                new FalseWorship(), new Impurity()));
         }
 
         [Fact]
@@ -104,7 +104,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Israel monetizes justice, crushing the head of the poor into the dust of the earth.
             Resolution r = OracleHarness.Grounded("Israel sells the righteous for silver and the needy for a pair of shoes",
                 Grounding.InIdol("greed for gain"),
-                new Oppression(), new Greed(), new WithholdingWhatIsDue(),
+                new Oppression(), new LoveOfMoney(), new WithholdingWhatIsDue(),
                 new Heartlessness(), new Lawlessness());
             OracleHarness.Sin(r);
         }
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Greedy traders rig the scales, sell chaff for grain, and buy the poor for silver and sandals.
             OracleHarness.Sin(OracleHarness.Grounded("Merchants falsify the balances by deceit and sell the refuse of wheat to buy the poor",
                 Grounding.InIdol("dishonest gain"),
-                new Deceit(), new Greed(), new Oppression(),
+                new Lying(), new LoveOfMoney(), new Oppression(),
                 new WithholdingWhatIsDue(), new Lawlessness()));
         }
 
@@ -127,8 +127,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Moab desecrates the dead in vengeful hatred, defiling what God says is His to judge.
             OracleHarness.Sin(OracleHarness.Grounded("Moab burns the bones of the king of Edom into lime",
                 Grounding.InIdol("Chemosh"),
-                new Defilement(), new Hatred(), new Treachery(),
-                new Rebellion(), new Insolence()));
+                new Defilement(), new HatredOfBrother(), new Treachery(),
+                new Defiance(), new Insolence()));
         }
 
         [Fact]
@@ -138,8 +138,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The idle rich indulge in luxury, drink, and music, heedless of the coming ruin of the nation.
             OracleHarness.Sin(OracleHarness.Grounded("Those at ease in Zion lie on ivory beds and drink wine, unmoved by the ruin of Joseph",
                 Grounding.InIdol("self-indulgent ease"),
-                new Pride(), new Indifference(), new Drunkenness(),
-                new Gluttony(), new Sloth()));
+                new SelfExaltation(), new Indifference(), new Drunkenness(),
+                new Overindulgence(), new Laziness()));
         }
 
         [Fact]
@@ -149,7 +149,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The pampered women of Samaria demand drink while grinding down the poor in luxury and excess.
             OracleHarness.Sin(OracleHarness.Grounded("The cows of Bashan oppress the poor and crush the needy to fund their feasting",
                 Grounding.InIdol("Samaria's luxury"),
-                new Oppression(), new Greed(), new Drunkenness(),
+                new Oppression(), new LoveOfMoney(), new Drunkenness(),
                 new Heartlessness(), new Indifference()));
         }
 

@@ -50,21 +50,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IsraelJoinsItselfToBaalOfPeorThroughIdolatry_IsSin()
         {
             // "The people... began to indulge in sexual immorality... and bowed down before [the] gods." (Numbers 25:1-3)
-            OracleHarness.Sin(OracleHarness.Grounded("Israel yokes itself to Baal of Peor in immorality and idol worship", Grounding.InIdol("Baal of Peor"), new Idolatry(), new SexualImmorality(), new CovenantBreaking()));
+            OracleHarness.Sin(OracleHarness.Grounded("Israel yokes itself to Baal of Peor in immorality and idol worship", Grounding.InIdol("Baal of Peor"), new FalseWorship(), new SexualImmorality(), new CovenantBreaking()));
         }
 
         [Fact]
         public void KorahsRebellionAgainstMosesAndAaron_IsSin()
         {
             // "They... rose up against Moses... 'You have gone too far!'" (Numbers 16:1-3)
-            OracleHarness.Sin(OracleHarness.Witness("Korah, Dathan and Abiram rebel against God's appointed leaders", new Rebellion(), new Pride(), new Discord()));
+            OracleHarness.Sin(OracleHarness.Witness("Korah, Dathan and Abiram rebel against God's appointed leaders", new Defiance(), new SelfExaltation(), new Discord()));
         }
 
         [Fact]
         public void MiriamAndAaronSpeakAgainstMoses_IsSin()
         {
             // "Miriam and Aaron began to talk against Moses... 'Has the LORD spoken only through Moses?'" (Numbers 12:1-2)
-            OracleHarness.Sin(OracleHarness.Witness("Miriam and Aaron slander Moses out of jealousy", new Slander(), new Jealousy(), new Pride()));
+            OracleHarness.Sin(OracleHarness.Witness("Miriam and Aaron slander Moses out of jealousy", new Slander(), new Jealousy(), new SelfExaltation()));
         }
 
         [Fact]
@@ -106,21 +106,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ThePeopleComplainAtTaberah_IsSin()
         {
             // "Now the people complained about their hardships in the hearing of the LORD." (Numbers 11:1)
-            OracleHarness.Sin(OracleHarness.Witness("Israel grumbles bitterly against the LORD at Taberah", new Ingratitude(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("Israel grumbles bitterly against the LORD at Taberah", new Thanklessness(), new Defiance()));
         }
 
         [Fact]
         public void TheRabbleCraveMeatAndDespiseManna_IsSin()
         {
             // "If only we had meat to eat!... we never see anything but this manna!" (Numbers 11:4-6)
-            OracleHarness.Sin(OracleHarness.Witness("the rabble crave meat and despise the LORD's manna", new Gluttony(), new Ingratitude(), new Covetousness()));
+            OracleHarness.Sin(OracleHarness.Witness("the rabble crave meat and despise the LORD's manna", new Overindulgence(), new Thanklessness(), new Covetousness()));
         }
 
         [Fact]
         public void TheTenSpiesGiveABadReportAndInciteRebellion_IsSin()
         {
             // "They spread among the Israelites a bad report... and the whole assembly talked of stoning them." (Numbers 13:32; 14:2-4)
-            OracleHarness.Sin(OracleHarness.Witness("the ten faithless spies spread a bad report and the people rebel", new FalseWitness(), new Rebellion(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Witness("the ten faithless spies spread a bad report and the people rebel", new FalseWitness(), new Defiance(), new Disobedience()));
         }
     }
 }

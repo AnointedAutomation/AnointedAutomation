@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void CainWhoWasOfTheEvilOneMurderedHisRighteousBrother_IsSin()
         {
             // "not like Cain, who was of the evil one and murdered his brother. And why did he murder him? Because ... his brother's were righteous." (1 John 3:12)
-            Resolution resolution = OracleHarness.Witness("Cain, being of the evil one, hates his righteous brother and rises up to murder him out of envy", new Murder(), new Hatred(), new Envy(), new Bloodshed());
+            Resolution resolution = OracleHarness.Witness("Cain, being of the evil one, hates his righteous brother and rises up to murder him out of envy", new Murder(), new HatredOfBrother(), new EnvyOfNeighbor(), new Bloodshed());
             OracleHarness.Sin(resolution);
             Assert.Equal(1.0, resolution.Disorder);
         }
@@ -45,14 +45,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ClaimingToBeWithoutSinIsSelfDeceptionThatRejectsTheTruth_IsSin()
         {
             // "If we say we have no sin, we deceive ourselves, and the truth is not in us." (1 John 1:8,10)
-            OracleHarness.Sin(OracleHarness.Witness("the proud heart claims to have no sin, deceiving itself, making God a liar and refusing the truth", new Deceit(), new Pride(), new Blasphemy()));
+            OracleHarness.Sin(OracleHarness.Witness("the proud heart claims to have no sin, deceiving itself, making God a liar and refusing the truth", new Lying(), new SelfExaltation(), new Blasphemy()));
         }
 
         [Fact]
         public void ClaimingToLoveGodWhileHatingABrotherIsTheWordOfALiar_IsSin()
         {
             // "If anyone says, 'I love God,' and hates his brother, he is a liar." (1 John 4:20)
-            OracleHarness.Sin(OracleHarness.Witness("the man claims to love God whom he has not seen while he hates the brother whom he has seen, and so is shown to be a liar", new Hatred(), new Deceit(), new FalseWitness()));
+            OracleHarness.Sin(OracleHarness.Witness("the man claims to love God whom he has not seen while he hates the brother whom he has seen, and so is shown to be a liar", new HatredOfBrother(), new Lying(), new FalseWitness()));
         }
 
         [Fact]
@@ -94,14 +94,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void LovingTheWorldAndItsDesiresIsNotFromTheFather_IsSin()
         {
             // "the desires of the flesh and the desires of the eyes and pride of life ... is not from the Father." (1 John 2:15-17)
-            OracleHarness.Sin(OracleHarness.Witness("the heart loves the world with the lust of the flesh, the lust of the eyes, and the proud boasting of life, which is not from the Father", new Lust(), new HaughtyEyes(), new Pride(), new Boasting()));
+            OracleHarness.Sin(OracleHarness.Witness("the heart loves the world with the lust of the flesh, the lust of the eyes, and the proud boasting of life, which is not from the Father", new LustfulDesire(), new HaughtyEyes(), new SelfExaltation(), new Boasting()));
         }
 
         [Fact]
         public void TheAntichristIsTheLiarWhoDeniesTheFatherAndTheSon_IsSin()
         {
             // "Who is the liar but he who denies that Jesus is the Christ? This is the antichrist." (1 John 2:22-23)
-            OracleHarness.Sin(OracleHarness.Witness("the antichrist lies and denies that Jesus is the Christ, rejecting both the Father and the Son", new Deceit(), new FalseWitness(), new Blasphemy(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the antichrist lies and denies that Jesus is the Christ, rejecting both the Father and the Son", new Lying(), new FalseWitness(), new Blasphemy(), new Defiance()));
         }
 
         [Fact]
@@ -129,7 +129,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void WhoeverHatesHisBrotherIsAMurderer_IsSin()
         {
             // "Everyone who hates his brother is a murderer, and ... no murderer has eternal life abiding in him." (1 John 3:15)
-            Resolution resolution = OracleHarness.Witness("the one who hates his brother is in truth a murderer, having no eternal life abiding in him", new Hatred(), new Murder(), new Malice());
+            Resolution resolution = OracleHarness.Witness("the one who hates his brother is in truth a murderer, having no eternal life abiding in him", new HatredOfBrother(), new Murder(), new Malice());
             OracleHarness.Sin(resolution);
             Assert.Equal(1.0, resolution.Disorder);
         }
@@ -138,7 +138,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void WhoeverHatesHisBrotherWalksInDarknessAndBlindness_IsSin()
         {
             // "Whoever ... hates his brother is still in darkness ... and walks in the darkness, and does not know where he is going." (1 John 2:9-11)
-            OracleHarness.Sin(OracleHarness.Witness("the one who claims the light yet hates his brother walks in darkness, blinded, and stumbles in discord", new Hatred(), new Discord(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("the one who claims the light yet hates his brother walks in darkness, blinded, and stumbles in discord", new HatredOfBrother(), new Discord(), new Lying()));
         }
 
         [Fact]

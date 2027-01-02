@@ -78,14 +78,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IsraelRebelsAndRefusesToEnterAtKadesh_IsSin()
         {
             // "Ye rebelled against the commandment of the LORD your God: and ye believed him not." (Deuteronomy 1:26, 32)
-            OracleHarness.Sin(OracleHarness.Witness("Israel refuses to enter the land and distrusts the LORD", new Rebellion(), new Disobedience()));
+            OracleHarness.Sin(OracleHarness.Witness("Israel refuses to enter the land and distrusts the LORD", new Defiance(), new Disobedience()));
         }
 
         [Fact]
         public void PassingChildrenThroughTheFireToIdols_IsSin()
         {
             // "There shall not be found among you any one that maketh his son or his daughter to pass through the fire." (Deuteronomy 18:10; 12:31)
-            Resolution r = OracleHarness.Grounded("the nations burn their sons and daughters to false gods", Grounding.InIdol("Molech"), new ChildSacrifice(), new Idolatry(), new Bloodshed());
+            Resolution r = OracleHarness.Grounded("the nations burn their sons and daughters to false gods", Grounding.InIdol("Molech"), new ChildSacrifice(), new FalseWorship(), new Bloodshed());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -101,7 +101,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void RemovingLandmarksAndFalseWitnessAreForbidden_IsSin()
         {
             // "Thou shalt not remove thy neighbour's landmark... One witness shall not rise up... a false witness." (Deuteronomy 19:14-19)
-            OracleHarness.Sin(OracleHarness.Witness("a man bears false witness and steals his neighbor's boundary", new FalseWitness(), new Theft(), new Deceit()));
+            OracleHarness.Sin(OracleHarness.Witness("a man bears false witness and steals his neighbor's boundary", new FalseWitness(), new Theft(), new Lying()));
         }
 
         [Fact]

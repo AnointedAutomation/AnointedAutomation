@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DiotrephesLovesPreeminenceAndRefusesTheElder_IsSin()
         {
             // "Diotrephes, who loveth to have the preeminence among them, receiveth us not." (3 John 9)
-            OracleHarness.Sin(OracleHarness.Witness("Diotrephes loves to be first and refuses to receive the elder", new Pride(), new SelfishAmbition(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("Diotrephes loves to be first and refuses to receive the elder", new SelfExaltation(), new SelfishAmbition(), new Defiance()));
         }
 
         [Fact]

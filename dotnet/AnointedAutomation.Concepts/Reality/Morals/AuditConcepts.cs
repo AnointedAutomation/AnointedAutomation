@@ -21,7 +21,7 @@ namespace AnointedAutomation.Concepts
     /// <summary>Provision: meeting the needs of the dependent. "Your heavenly Father feeds them." (Matthew 6:26)</summary>
     /// <summary>Comfort: consoling the afflicted. "The God of all comfort." (2 Corinthians 1:3-4)</summary>
     /// <summary>Cruelty: hardhearted infliction of suffering. "A cruel man brings trouble on himself." (Proverbs 11:17)</summary>
-    public sealed class Cruelty : MoralConcept
+    public sealed class Cruelty : Hatred
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Tyranny: oppressive, unjust rule over the powerless. "When the wicked rule, the people groan." (Proverbs 29:2)</summary>
-    public sealed class Tyranny : MoralConcept
+    public sealed class Tyranny : Injustice
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Plunder: violent seizing of others' goods. "Woe to you who have plundered." (Isaiah 33:1)</summary>
-    public sealed class Plunder : MoralConcept
+    public sealed class Plunder : Greed
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -70,7 +70,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Sacrilege: profaning what is holy to God. "You who abhor idols, do you rob temples?" (Romans 2:22; Daniel 5)</summary>
-    public sealed class Sacrilege : MoralConcept
+    public sealed class Sacrilege : Irreverence
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Hypocrisy: an outward form of godliness denying its power. "Inside you are full of hypocrisy." (Matthew 23:28)</summary>
-    public sealed class Hypocrisy : MoralConcept
+    public sealed class Hypocrisy : Deceit
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
@@ -102,7 +102,7 @@ namespace AnointedAutomation.Concepts
     }
 
     /// <summary>Simony: trafficking in the holy things of God for gain. "May your money perish with you!" (Acts 8:20)</summary>
-    public sealed class Simony : MoralConcept
+    public sealed class Simony : Greed
     {
         /// <inheritdoc/>
         [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]

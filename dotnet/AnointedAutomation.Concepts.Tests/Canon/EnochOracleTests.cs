@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "The moon shall alter her order ... the stars shall transgress." (1 Enoch 80) Sin warps
             // the very order of reality.
-            Resolution r = OracleHarness.Witness("the days of sinners", new Rebellion(), new Idolatry());
+            Resolution r = OracleHarness.Witness("the days of sinners", new Defiance(), new FalseWorship());
 
             OracleHarness.Sin(r);
             Assert.True(r.Disorder > 0.0);
@@ -43,7 +43,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheWatchersCorruptTheEarth_IsSin()
         {
             // The Watchers teach violence and bloodshed and corrupt the earth (1 Enoch 6-9).
-            OracleHarness.Sin(OracleHarness.Witness("the Watchers corrupt the earth", new Bloodshed(), new Rebellion()));
+            OracleHarness.Sin(OracleHarness.Witness("the Watchers corrupt the earth", new Bloodshed(), new Defiance()));
         }
     }
 }

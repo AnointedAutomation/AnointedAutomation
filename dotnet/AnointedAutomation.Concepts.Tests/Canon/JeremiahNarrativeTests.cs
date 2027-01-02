@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // They built the high places of Baal to burn their sons in the fire, which I never commanded (Jeremiah 7:31; 19:5).
             Resolution r = OracleHarness.Grounded("Judah sacrifices its children to Baal in the Valley of Hinnom",
-                Grounding.InIdol("Baal"), new ChildSacrifice(), new Idolatry(), new Bloodshed());
+                Grounding.InIdol("Baal"), new ChildSacrifice(), new FalseWorship(), new Bloodshed());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
         }
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // My people have forsaken Me, the fountain of living waters, for broken cisterns that hold no water (Jeremiah 2:13).
             OracleHarness.Sin(OracleHarness.Witness("Judah forsakes the LORD for worthless idols",
-                new Idolatry(), new CovenantBreaking()));
+                new FalseWorship(), new CovenantBreaking()));
         }
 
         [Fact]
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Among My people are wicked men; they grow rich and do not defend the orphan's cause or the rights of the needy (Jeremiah 5:26-28).
             OracleHarness.Sin(OracleHarness.Witness("the wealthy of Judah oppress the fatherless and the needy",
-                new Oppression(), new Greed(), new WithholdingWhatIsDue()));
+                new Oppression(), new LoveOfMoney(), new WithholdingWhatIsDue()));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // As Jehudi read, the king cut the scroll and threw it into the fire, refusing the word of the LORD (Jeremiah 36:23-25).
             OracleHarness.Sin(OracleHarness.Witness("King Jehoiakim cuts and burns the scroll of the LORD's word",
-                new Rebellion(), new Blasphemy(), new Disobedience()));
+                new Defiance(), new Blasphemy(), new Disobedience()));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The officials, hating his words, lower Jeremiah into a cistern of mud to die of hunger (Jeremiah 38:4-6).
             OracleHarness.Sin(OracleHarness.Witness("the officials cast Jeremiah into the miry cistern to die",
-                new Hatred(), new Oppression(), new Malice()));
+                new HatredOfBrother(), new Oppression(), new Malice()));
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // From prophet to priest everyone deals falsely, crying Peace, peace, when there is no peace (Jeremiah 6:13-14; 8:10-11).
             OracleHarness.Sin(OracleHarness.Witness("priests and prophets deal falsely and cry peace where there is none",
-                new Deceit(), new Greed(), new FalseWitness()));
+                new Lying(), new LoveOfMoney(), new FalseWitness()));
         }
     }
 }

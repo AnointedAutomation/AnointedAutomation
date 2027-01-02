@@ -50,7 +50,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             reality.Witness(new Act("a faithful generation", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
             Assert.Equal(1.0, reality.Tablets.Coherence());
 
-            reality.Witness(new Act("the next generation turns to idols", new Idolatry(), new Rebellion()));
+            reality.Witness(new Act("the next generation turns to idols", new FalseWorship(), new Defiance()));
 
             Assert.True(reality.Tablets.Coherence() < 1.0, "Apostasy forfeits the standing order.");
         }

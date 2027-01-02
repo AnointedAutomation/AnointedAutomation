@@ -139,8 +139,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Judas, the thief who carried the bag, hands his Master over to those who seek His blood.
             OracleHarness.Sin(OracleHarness.Grounded("Judas Iscariot accepts the sop and goes out into the night to betray Jesus",
                 Grounding.InIdol("the money bag he carried"),
-                new Treachery(), new Greed(), new Theft(),
-                new Deceit(), new WickedScheming()));
+                new Treachery(), new LoveOfMoney(), new Theft(),
+                new Lying(), new WickedScheming()));
         }
 
         [Fact]
@@ -150,7 +150,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Afraid in the high priest's courtyard, Peter swears three times that he does not know his Lord.
             OracleHarness.Sin(OracleHarness.Grounded("Peter denies that he knows Jesus three times before the cock crows",
                 Grounding.InIdol("fear of the bystanders"),
-                new Treachery(), new Deceit(), new FalseWitness(),
+                new Treachery(), new Lying(), new FalseWitness(),
                 new CovenantBreaking(), new Disobedience()));
         }
 
