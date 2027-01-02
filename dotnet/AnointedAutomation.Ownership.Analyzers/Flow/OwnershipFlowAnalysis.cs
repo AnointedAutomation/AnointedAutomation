@@ -437,6 +437,11 @@ namespace AnointedAutomation.Ownership.Analyzers
                     int transferred = GetResourceIdOfExpression(argument.Value, state, analysisContext, collectUses);
                     if (transferred >= 0)
                     {
+                        ResourceFacts? facts = state.GetFacts(transferred);
+                        if (facts != null && facts.Flags.HasFlag(OwnerStates.Moved))
+                        {
+                            analysisContext.RecordUse(argument, argument.Syntax.GetLocation(), true);
+                        }
                         state.Transition(transferred, OwnerStates.Moved);
                     }
 
@@ -502,6 +507,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (analysisContext.Symbols.HasReturnsOwnership(method))
             {
                 ProcessInvocationOperands(invocation, state, analysisContext, collectUses);
+                ProcessArguments(invocation, state, analysisContext, collectUses);
                 return CreateResource(invocation, state, analysisContext);
             }
 
@@ -542,6 +548,10 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             ResourceFacts? original = state.GetFacts(targetResource);
             bool owned = original != null && original.Owned;
+if (original != null && original.Flags.HasFlag(OwnerStates.Moved))
+                    {
+                        analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), true);
+                    }
             state.Transition(targetResource, OwnerStates.Moved);
             int successor = analysisContext.GetOrCreateOperationResource(invocation);
             state.SetResource(successor, new ResourceFacts

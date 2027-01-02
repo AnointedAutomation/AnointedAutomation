@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
@@ -25,13 +26,24 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The rule checkers, one per rule.
         /// </summary>
         private static readonly ImmutableArray<IOwnershipRule> Rules =
-            ImmutableArray.Create<IOwnershipRule>(new UseAfterMoveRule());
+            ImmutableArray.Create<IOwnershipRule>(
+                new UseAfterMoveRule(),
+                new TwoWriteLeasesRule(),
+                new DoubleReleaseRule(),
+                new WriteThroughReadLeaseRule(),
+                new ReleaseDuringLeaseRule());
 
         /// <summary>
         /// Gets the descriptors this analyzer reports.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(OwnershipDescriptors.InvalidConfiguration, OwnershipDescriptors.UseAfterMove);
+            ImmutableArray.Create(
+                OwnershipDescriptors.InvalidConfiguration,
+                OwnershipDescriptors.UseAfterMove,
+                OwnershipDescriptors.TwoWriteLeases,
+                OwnershipDescriptors.DoubleRelease,
+                OwnershipDescriptors.WriteThroughReadLease,
+                OwnershipDescriptors.ReleaseDuringLease);
 
         /// <summary>
         /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
@@ -73,8 +85,20 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
-            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
+            var allUses = new List<OwnershipUse>();
+            OwnershipFlowResult? lastResult = null;
+
+            foreach (var block in context.OperationBlocks)
+            {
+                ControlFlowGraph cfg = context.GetControlFlowGraph(block);
+                lastResult = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
+                if (lastResult != null)
+                {
+                    allUses.AddRange(lastResult.Uses);
+                }
+            }
+
+            var result = lastResult!;
 
             foreach (IOwnershipRule rule in Rules)
             {
