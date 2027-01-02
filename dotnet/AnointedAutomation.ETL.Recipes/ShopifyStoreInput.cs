@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -533,15 +534,7 @@ namespace AnointedAutomation.ETL.Recipes
 
         private static bool Contains(IReadOnlyList<string> values, string value)
         {
-            for (int index = 0; index < values.Count; index++)
-            {
-                if (string.Equals(values[index], value, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return values.Any(item => string.Equals(item, value, StringComparison.Ordinal));
         }
 
         private static string? ExtractText(JsonObject target, string logical)
