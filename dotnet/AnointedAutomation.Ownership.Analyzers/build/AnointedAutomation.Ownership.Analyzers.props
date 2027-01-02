@@ -10,7 +10,7 @@
 
   <!-- AA100x rules -->
   <ItemGroup>
-    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers.globalconfig" />
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)AnointedAutomation.Ownership.Analyzers.globalconfig" />
   </ItemGroup>
 
 </Project>
