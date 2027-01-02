@@ -199,7 +199,7 @@ class Test
         public async Task Strict_UnknownMethodCapture_AA1013()
         {
             string source = @"
-using System;
+using System.Threading;
 using AnointedAutomation.Ownership;
 
 class Foo { public void Touch() { } }
@@ -209,13 +209,9 @@ class Test
     void M()
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Unknown.Run(() => {|AA1013:owner|}.Value.Touch());
+        CancellationToken token = default;
+        token.Register(() => {|AA1013:owner|}.Value.Touch());
     }
-}
-
-class Unknown
-{
-    public static void Run(Action action) { }
 }
 ";
             await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source, globalSettings: "build_property.AnointedOwnershipStrict = true");
@@ -225,7 +221,7 @@ class Unknown
         public async Task Standard_SameCall_Clean()
         {
             string source = @"
-using System;
+using System.Threading;
 using AnointedAutomation.Ownership;
 
 class Foo { public void Touch() { } }
@@ -235,13 +231,9 @@ class Test
     void M()
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Unknown.Run(() => owner.Value.Touch());
+        CancellationToken token = default;
+        token.Register(() => owner.Value.Touch());
     }
-}
-
-class Unknown
-{
-    public static void Run(Action action) { }
 }
 ";
             await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
