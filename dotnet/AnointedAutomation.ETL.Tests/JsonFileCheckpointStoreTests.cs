@@ -141,13 +141,10 @@ namespace AnointedAutomation.ETL.Tests
                     LogMessage? logged = null;
                     lock (gate)
                     {
-                        foreach (LogMessage candidate in captured)
-                        {
-                            if (candidate.Message != null && candidate.Message.Contains("corrupt or truncated", StringComparison.Ordinal) && candidate.Message.Contains("plan-hash", StringComparison.Ordinal))
-                            {
-                                logged = candidate;
-                            }
-                        }
+                        logged = captured.FirstOrDefault(candidate =>
+                            candidate.Message != null &&
+                            candidate.Message.Contains("corrupt or truncated", StringComparison.Ordinal) &&
+                            candidate.Message.Contains("plan-hash", StringComparison.Ordinal));
                     }
 
                     Assert.NotNull(logged);
