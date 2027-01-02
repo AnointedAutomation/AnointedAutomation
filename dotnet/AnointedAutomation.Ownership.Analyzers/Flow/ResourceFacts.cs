@@ -16,14 +16,20 @@ namespace AnointedAutomation.Ownership.Analyzers
         public OwnerStates Flags { get; set; }
 
         /// <summary>
-        /// The live lease resource ids associated with this owner.
+        /// The kind of lease this resource is, or null for an owner or non-lease resource.
         /// </summary>
-        public ImmutableHashSet<int> LiveLeaseResourceIds { get; set; } = ImmutableHashSet<int>.Empty;
+        public LeaseKind? LeaseKind { get; set; }
 
         /// <summary>
-        /// The live leases associated with this resource.
+        /// The local or parameter this lease resource is bound to, or null for an owner or non-lease resource.
         /// </summary>
-        public ImmutableHashSet<ISymbol> LiveLeases { get; set; } = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default);
+        public ISymbol? LeaseSymbol { get; set; }
+
+        /// <summary>
+        /// The live leases keyed by lease symbol, with the lease kind.
+        /// </summary>
+        public ImmutableDictionary<ISymbol, LeaseKind> LiveLeases { get; set; } =
+            ImmutableDictionary.Create<ISymbol, LeaseKind>(SymbolEqualityComparer.Default);
 
         /// <summary>
         /// True when this resource is owned by the method; false for a borrowed parameter.

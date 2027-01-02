@@ -34,7 +34,8 @@ namespace AnointedAutomation.Ownership.Analyzers
             ImmutableArray.Create(
                 OwnershipDescriptors.InvalidConfiguration,
                 OwnershipDescriptors.UseAfterMove,
-                OwnershipDescriptors.ReleaseDuringLease);
+                OwnershipDescriptors.ReleaseDuringLease,
+                OwnershipDescriptors.DebugInfo);
 
         /// <summary>
         /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers

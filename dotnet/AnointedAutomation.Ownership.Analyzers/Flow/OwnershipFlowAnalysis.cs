@@ -1,8 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.FlowAnalysis;
@@ -16,6 +18,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// </summary>
     internal static class OwnershipFlowAnalysis
     {
+        internal static readonly ConcurrentQueue<string> DebugLog = new ConcurrentQueue<string>();
         public static OwnershipFlowResult Run(ControlFlowGraph cfg, OwnershipSymbols symbols, bool strict)
         {
             if (cfg == null)
@@ -211,7 +214,8 @@ namespace AnointedAutomation.Ownership.Analyzers
                 int ordinal = queue.Dequeue();
                 inQueue[ordinal] = false;
                 OwnershipState blockExit = ProcessBlock(cfg.Blocks[ordinal], entries[ordinal]!, analysisContext, collectUses: false);
-                EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue);
+                IReadOnlyDictionary<int, OwnershipState>? successorStates = GetNullBranchExitStates(cfg.Blocks[ordinal], blockExit);
+                EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue, successorStates);
             }
 
             return entries;
@@ -238,7 +242,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     Flags = OwnerStates.Live,
                     Owned = analysisContext.Symbols.HasTransfersOwnership(parameter),
-                    LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
+                    LiveLeases = ImmutableDictionary.Create<ISymbol, LeaseKind>(SymbolEqualityComparer.Default)
                 });
             }
 
@@ -255,7 +259,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 Flags = OwnerStates.Live,
                 Owned = true,
-                LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
+                LiveLeases = ImmutableDictionary.Create<ISymbol, LeaseKind>(SymbolEqualityComparer.Default)
             });
             return resourceId;
         }
@@ -264,12 +268,16 @@ namespace AnointedAutomation.Ownership.Analyzers
             OwnershipState blockExit,
             OwnershipState?[] entries,
             bool[] inQueue,
-            Queue<int> queue)
+            Queue<int> queue,
+            IReadOnlyDictionary<int, OwnershipState>? successorStates = null)
         {
             foreach (int successor in successors)
             {
+                OwnershipState state = successorStates != null && successorStates.TryGetValue(successor, out OwnershipState? specific)
+                    ? specific
+                    : blockExit;
                 OwnershipState? existing = entries[successor];
-                OwnershipState joined = existing == null ? blockExit : Join(existing, blockExit);
+                OwnershipState joined = existing == null ? state : Join(existing, state);
                 if (existing != null && StateEquals(existing, joined))
                 {
                     continue;
@@ -287,9 +295,10 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             return first.Flags == second.Flags
                 && first.Owned == second.Owned
-                && first.LiveLeases.SetEquals(second.LiveLeases)
+                && LeasesEqual(first.LiveLeases, second.LiveLeases)
                 && first.OwnerResourceId == second.OwnerResourceId
-                && first.LiveLeaseResourceIds.SetEquals(second.LiveLeaseResourceIds);
+                && first.LeaseKind == second.LeaseKind
+                && SymbolEqualityComparer.Default.Equals(first.LeaseSymbol, second.LeaseSymbol);
         }
         private static ControlFlowRegion? FindNestedRegion(ControlFlowRegion region, ControlFlowRegionKind kind)
         {
@@ -326,6 +335,15 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return exits;
         }
+        private static LeaseKind? GetLeaseKind(IMethodSymbol method)
+        {
+            if (IsLeaseCreationMethod(method))
+            {
+                return string.Equals(method.Name, "BorrowRead", StringComparison.Ordinal) ? LeaseKind.Read : LeaseKind.Write;
+            }
+
+            return null;
+        }
         private static IOperation? GetLeaseReceiver(IInvocationOperation invocation)
         {
             if (invocation.Instance != null)
@@ -340,6 +358,17 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return null;
         }
+        private static ISymbol? GetLeaseSymbol(IInvocationOperation invocation, ResourceFacts facts)
+        {
+            if (facts.LeaseSymbol != null)
+            {
+                return facts.LeaseSymbol;
+            }
+
+            return invocation.Instance != null && TryGetReferencedSymbol(invocation.Instance, out ISymbol? receiverSymbol)
+                ? receiverSymbol
+                : null;
+        }
         private static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
         {
             SemanticModel? model = cfg.OriginalOperation.SemanticModel;
@@ -350,6 +379,55 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             ISymbol? symbol = model.GetDeclaredSymbol(cfg.OriginalOperation.Syntax);
             return symbol as IMethodSymbol;
+        }
+        private static IReadOnlyDictionary<int, OwnershipState>? GetNullBranchExitStates(
+            BasicBlock block,
+            OwnershipState exitState)
+        {
+if (block.BranchValue is not IBinaryOperation operation || !IsNullComparison(operation))
+            {
+                return null;
+            }
+
+            ISymbol? leaseSymbol = GetNullCheckedSymbol(operation);
+            if (leaseSymbol == null)
+            {
+                return null;
+            }
+
+            if (!TryGetLeaseOwner(exitState, leaseSymbol, out int ownerResource))
+            {
+                return null;
+            }
+
+            if (!TryGetNullSuccessor(block, operation, out int nullSuccessor))
+            {
+                return null;
+            }
+
+StateBuilder nullState = new StateBuilder(exitState);
+            RemoveLeaseSymbol(nullState, ownerResource, leaseSymbol);
+            ResourceFacts? beforeFacts = new StateBuilder(exitState).GetFacts(ownerResource);
+            ResourceFacts? afterFacts = nullState.GetFacts(ownerResource);
+            int beforeCount = beforeFacts == null ? 0 : beforeFacts.LiveLeases.Count;
+            int afterCount = afterFacts == null ? 0 : afterFacts.LiveLeases.Count;
+            string keys = afterFacts == null ? string.Empty : string.Join(",", afterFacts.LiveLeases.Keys.Select(k => k.Name));
+            DebugLog.Enqueue($"block={block.Ordinal} branch={block.BranchValue} lease={leaseSymbol} owner={ownerResource} nullSuccessor={nullSuccessor} before={beforeCount} after={afterCount} keys={keys}");
+            return new Dictionary<int, OwnershipState> { [nullSuccessor] = nullState.ToState() };
+        }
+        private static ISymbol? GetNullCheckedSymbol(IBinaryOperation operation)
+        {
+            if (TryGetReferencedSymbol(operation.LeftOperand, out ISymbol? left))
+            {
+                return left;
+            }
+
+            if (TryGetReferencedSymbol(operation.RightOperand, out ISymbol? right))
+            {
+                return right;
+            }
+
+            return null;
         }
         private static int GetResourceIdOfExpression(
             IOperation? expression,
@@ -369,11 +447,28 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             return ProcessOperation(expression, state, analysisContext, collectUses);
         }
+        private static bool IsFlowCapture(ISymbol symbol)
+        {
+            return symbol is ILocalSymbol local && local.Name.Contains("<>", StringComparison.Ordinal);
+        }
         private static bool IsLeaseCreationMethod(IMethodSymbol method)
         {
             string methodName = method.Name;
             return string.Equals(methodName, "BorrowRead", StringComparison.Ordinal)
                 || string.Equals(methodName, "BorrowWrite", StringComparison.Ordinal);
+        }
+        private static bool IsNullComparison(IBinaryOperation operation)
+        {
+            if (operation.OperatorKind != BinaryOperatorKind.Equals && operation.OperatorKind != BinaryOperatorKind.NotEquals)
+            {
+                return false;
+            }
+
+            return IsNullLiteral(operation.LeftOperand) || IsNullLiteral(operation.RightOperand);
+        }
+        private static bool IsNullLiteral(IOperation operation)
+        {
+            return operation is ILiteralOperation literal && literal.ConstantValue.HasValue && literal.ConstantValue.Value == null;
         }
         private static bool IsStructuredExit(ControlFlowBranch? branch)
         {
@@ -408,10 +503,30 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 Flags = first.Flags | second.Flags,
                 Owned = first.Owned || second.Owned,
-                LiveLeases = first.LiveLeases.Union(second.LiveLeases),
+                LiveLeases = UnionLeases(first.LiveLeases, second.LiveLeases),
                 OwnerResourceId = first.OwnerResourceId == second.OwnerResourceId ? first.OwnerResourceId : null,
-                LiveLeaseResourceIds = first.LiveLeaseResourceIds.Intersect(second.LiveLeaseResourceIds)
+                LeaseKind = first.LeaseKind == second.LeaseKind ? first.LeaseKind : null,
+                LeaseSymbol = SymbolEqualityComparer.Default.Equals(first.LeaseSymbol, second.LeaseSymbol) ? first.LeaseSymbol : null
             };
+        }
+        private static bool LeasesEqual(
+            ImmutableDictionary<ISymbol, LeaseKind> first,
+            ImmutableDictionary<ISymbol, LeaseKind> second)
+        {
+            if (first.Count != second.Count)
+            {
+                return false;
+            }
+
+            foreach (KeyValuePair<ISymbol, LeaseKind> pair in first)
+            {
+                if (!second.TryGetValue(pair.Key, out LeaseKind value) || value != pair.Value)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
         private static void MergeBindings(
             ImmutableDictionary<ISymbol, int> incoming,
@@ -482,6 +597,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 if (valueResource >= 0)
                 {
                     state.SetBinding(targetSymbol, valueResource);
+                    TrackLease(state, valueResource, targetSymbol);
                 }
                 return -1;
             }
@@ -539,11 +655,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return leaseResource;
             }
 
-            if (TryProcessLeaseDispose(invocation, state, analysisContext, collectUses))
-            {
-                return -1;
-            }
-
             if (invocation.Instance != null)
             {
                 ProcessOperation(invocation.Instance, state, analysisContext, collectUses);
@@ -578,7 +689,7 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             ResourceFacts? original = state.GetFacts(targetResource);
             bool owned = original != null && original.Owned;
-            if (original != null && original.LiveLeaseResourceIds.Count > 0)
+            if (original != null && original.LiveLeases.Count > 0)
             {
                 analysisContext.RecordLeaseViolation(invocation, targetResource);
             }
@@ -589,7 +700,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 Flags = OwnerStates.Live,
                 Owned = owned,
-                LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
+                LiveLeases = ImmutableDictionary.Create<ISymbol, LeaseKind>(SymbolEqualityComparer.Default)
             });
             return successor;
         }
@@ -706,9 +817,10 @@ namespace AnointedAutomation.Ownership.Analyzers
                 int valueResource = ProcessOperation(declaration.Initializer.Value, state, analysisContext, collectUses);
                 if (valueResource >= 0)
                 {
-                    foreach (IVariableDeclaratorOperation declarator in declaration.Declarators)
+                    foreach (ISymbol leaseSymbol in declaration.Declarators.Select(declarator => declarator.Symbol))
                     {
-                        state.SetBinding(declarator.Symbol, valueResource);
+                        state.SetBinding(leaseSymbol, valueResource);
+                        TrackLease(state, valueResource, leaseSymbol);
                     }
                 }
             }
@@ -738,6 +850,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 if (valueResource >= 0)
                 {
                     state.SetBinding(declarator.Symbol, valueResource);
+                    TrackLease(state, valueResource, declarator.Symbol);
                 }
             }
             return -1;
@@ -757,10 +870,10 @@ namespace AnointedAutomation.Ownership.Analyzers
             bool uncertain = facts.Flags != OwnerStates.Moved;
             analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), uncertain);
         }
-        private static void RemoveLease(StateBuilder state, int ownerResource, int leaseResource)
+        private static void RemoveLeaseSymbol(StateBuilder state, int ownerResource, ISymbol leaseSymbol)
         {
             ResourceFacts? ownerFacts = state.GetFacts(ownerResource);
-            if (ownerFacts == null)
+            if (ownerFacts == null || !ownerFacts.LiveLeases.ContainsKey(leaseSymbol))
             {
                 return;
             }
@@ -769,9 +882,10 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 Flags = ownerFacts.Flags,
                 Owned = ownerFacts.Owned,
-                LiveLeases = ownerFacts.LiveLeases,
-                OwnerResourceId = null,
-                LiveLeaseResourceIds = ownerFacts.LiveLeaseResourceIds.Remove(leaseResource)
+                LiveLeases = ownerFacts.LiveLeases.Remove(leaseSymbol),
+                OwnerResourceId = ownerFacts.OwnerResourceId,
+                LeaseKind = ownerFacts.LeaseKind,
+                LeaseSymbol = ownerFacts.LeaseSymbol
             });
         }
         private static bool StateEquals(OwnershipState first, OwnershipState second)
@@ -818,6 +932,83 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return builder.ToImmutable();
+        }
+        private static void TrackLease(StateBuilder state, int leaseResource, ISymbol leaseSymbol)
+        {
+            if (IsFlowCapture(leaseSymbol))
+            {
+                return;
+            }
+
+            ResourceFacts? leaseFacts = state.GetFacts(leaseResource);
+            if (leaseFacts == null || !leaseFacts.OwnerResourceId.HasValue)
+            {
+                return;
+            }
+
+            int ownerResource = leaseFacts.OwnerResourceId.Value;
+            ResourceFacts? ownerFacts = state.GetFacts(ownerResource);
+            if (ownerFacts == null)
+            {
+                return;
+            }
+
+            LeaseKind? leaseKind = leaseFacts.LeaseKind;
+            if (leaseKind == null)
+            {
+                return;
+            }
+
+            state.SetResource(ownerResource, new ResourceFacts
+            {
+                Flags = ownerFacts.Flags,
+                Owned = ownerFacts.Owned,
+                LiveLeases = ownerFacts.LiveLeases.SetItem(leaseSymbol, leaseKind.Value),
+                OwnerResourceId = ownerFacts.OwnerResourceId,
+                LeaseKind = ownerFacts.LeaseKind,
+                LeaseSymbol = ownerFacts.LeaseSymbol
+            });
+            state.SetResource(leaseResource, new ResourceFacts
+            {
+                Flags = leaseFacts.Flags,
+                Owned = false,
+                OwnerResourceId = ownerResource,
+                LeaseKind = leaseFacts.LeaseKind,
+                LeaseSymbol = leaseSymbol
+            });
+        }
+        private static bool TryGetLeaseOwner(OwnershipState exitState, ISymbol leaseSymbol, out int ownerResource)
+        {
+            ownerResource = -1;
+            StateBuilder builder = new StateBuilder(exitState);
+            int leaseResource = builder.GetBinding(leaseSymbol);
+            if (leaseResource < 0)
+            {
+                return false;
+            }
+
+            ResourceFacts? facts = builder.GetFacts(leaseResource);
+            if (facts == null || !facts.OwnerResourceId.HasValue)
+            {
+                return false;
+            }
+
+            ownerResource = facts.OwnerResourceId.Value;
+            return true;
+        }
+        private static bool TryGetNullSuccessor(BasicBlock block, IBinaryOperation operation, out int nullSuccessor)
+        {
+            ControlFlowBranch? branch = operation.OperatorKind == BinaryOperatorKind.NotEquals
+                ? block.ConditionalSuccessor
+                : block.FallThroughSuccessor;
+            if (branch == null || branch.Destination == null)
+            {
+                nullSuccessor = -1;
+                return false;
+            }
+
+            nullSuccessor = branch.Destination.Ordinal;
+            return true;
         }
         private static bool TryGetReferencedSymbol(IOperation operation, out ISymbol symbol)
         {
@@ -927,11 +1118,20 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (targetResource >= 0)
             {
                 ResourceFacts? facts = state.GetFacts(targetResource);
-                if (facts != null && facts.OwnerResourceId.HasValue)
+                if (facts == null)
                 {
-                    RemoveLease(state, facts.OwnerResourceId.Value, targetResource);
+                    return true;
                 }
-                else if (facts != null && facts.LiveLeaseResourceIds.Count > 0)
+
+                if (facts.OwnerResourceId.HasValue)
+                {
+                    ISymbol? leaseSymbol = GetLeaseSymbol(invocation, facts);
+                    if (leaseSymbol != null)
+                    {
+                        RemoveLeaseSymbol(state, facts.OwnerResourceId.Value, leaseSymbol);
+                    }
+                }
+                else if (facts.LiveLeases.Count > 0)
                 {
                     analysisContext.RecordLeaseViolation(invocation, targetResource);
                 }
@@ -981,45 +1181,10 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 Flags = OwnerStates.Live,
                 Owned = false,
-                OwnerResourceId = ownerResource
-            });
-            state.SetResource(ownerResource, new ResourceFacts
-            {
-                Flags = ownerFacts.Flags,
-                Owned = ownerFacts.Owned,
-                LiveLeases = ownerFacts.LiveLeases,
-                OwnerResourceId = null,
-                LiveLeaseResourceIds = ownerFacts.LiveLeaseResourceIds.Add(leaseId)
+                OwnerResourceId = ownerResource,
+                LeaseKind = GetLeaseKind(invocation.TargetMethod)
             });
             leaseResource = leaseId;
-            return true;
-        }
-        private static bool TryProcessLeaseDispose(
-            IInvocationOperation invocation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            IMethodSymbol method = invocation.TargetMethod;
-            if (method.IsStatic || !string.Equals(method.Name, "Dispose", StringComparison.Ordinal) || method.Parameters.Length != 0)
-            {
-                return false;
-            }
-
-            int leaseResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses);
-            if (leaseResource < 0)
-            {
-                return false;
-            }
-
-            ResourceFacts? facts = state.GetFacts(leaseResource);
-            if (facts == null || !facts.OwnerResourceId.HasValue)
-            {
-                return false;
-            }
-
-            RemoveLease(state, facts.OwnerResourceId.Value, leaseResource);
-            state.Transition(leaseResource, OwnerStates.Released);
             return true;
         }
         private static bool TryProcessMoveInvocation(
@@ -1038,6 +1203,33 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             result = ProcessMoveInvocation(invocation, state, analysisContext, collectUses);
             return true;
+        }
+        private static ImmutableDictionary<ISymbol, LeaseKind> UnionLeases(
+            ImmutableDictionary<ISymbol, LeaseKind> first,
+            ImmutableDictionary<ISymbol, LeaseKind> second)
+        {
+            if (first.Count == 0)
+            {
+                return second;
+            }
+
+            if (second.Count == 0)
+            {
+                return first;
+            }
+
+            ImmutableDictionary<ISymbol, LeaseKind>.Builder builder = ImmutableDictionary.CreateBuilder<ISymbol, LeaseKind>(SymbolEqualityComparer.Default);
+            foreach (KeyValuePair<ISymbol, LeaseKind> pair in first)
+            {
+                builder.Add(pair.Key, pair.Value);
+            }
+
+            foreach (KeyValuePair<ISymbol, LeaseKind> pair in second)
+            {
+                builder[pair.Key] = pair.Value;
+            }
+
+            return builder.ToImmutable();
         }
         private sealed class AnalysisContext
         {
@@ -1215,7 +1407,8 @@ namespace AnointedAutomation.Ownership.Analyzers
                         Owned = facts.Owned,
                         LiveLeases = facts.LiveLeases,
                         OwnerResourceId = facts.OwnerResourceId,
-                        LiveLeaseResourceIds = facts.LiveLeaseResourceIds
+                        LeaseKind = facts.LeaseKind,
+                        LeaseSymbol = facts.LeaseSymbol
                     });
                 }
             }

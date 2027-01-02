@@ -12,6 +12,17 @@ namespace AnointedAutomation.Ownership.Analyzers
         private const string HelpLinkBase = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/";
 
         /// <summary>
+        /// Temporary debug descriptor used while diagnosing lease tracking.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor DebugInfo = new DiagnosticDescriptor(
+            "DEBUG0001",
+            "Debug info",
+            "{0}",
+            "AnointedAutomation.Ownership",
+            DiagnosticSeverity.Info,
+            isEnabledByDefault: true);
+
+        /// <summary>
         /// AA1000: the ownership configuration is invalid.
         /// </summary>
         internal static readonly DiagnosticDescriptor InvalidConfiguration = new DiagnosticDescriptor(
