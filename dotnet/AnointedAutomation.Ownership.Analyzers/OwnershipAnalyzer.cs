@@ -27,11 +27,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// </summary>
         private static readonly ImmutableArray<IOwnershipRule> Rules =
             ImmutableArray.Create<IOwnershipRule>(
-                new UseAfterMoveRule(),
-                new TwoWriteLeasesRule(),
-                new DoubleReleaseRule(),
-                new WriteThroughReadLeaseRule(),
-                new ReleaseDuringLeaseRule());
+                new UseAfterMoveRule());
 
         /// <summary>
         /// Gets the descriptors this analyzer reports.
@@ -39,11 +35,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(
                 OwnershipDescriptors.InvalidConfiguration,
-                OwnershipDescriptors.UseAfterMove,
-                OwnershipDescriptors.TwoWriteLeases,
-                OwnershipDescriptors.DoubleRelease,
-                OwnershipDescriptors.WriteThroughReadLease,
-                OwnershipDescriptors.ReleaseDuringLease);
+                OwnershipDescriptors.UseAfterMove);
 
         /// <summary>
         /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
