@@ -823,120 +823,115 @@ Snowflake warehouse helpers (official .NET driver): identifier quoting, merge du
 - Tests: `AnointedAutomation.Repository.Snowflake.Tests`.
 - README.md: usage and reference.
 
-### AnointedAutomation.Repository.PostgreSql v0.1.0 (`dotnet/AnointedAutomation.Repository.PostgreSql/`)
+### 36. AnointedAutomation.Repository.PostgreSql v0.1.0 (`dotnet/AnointedAutomation.Repository.PostgreSql/`)
 Native PostgreSQL helper and generic repository over Npgsql with pooled connections, parameterized queries, streaming reads, transactions and savepoints.
 
 - Tests: `AnointedAutomation.Repository.PostgreSql.Tests`.
 - README.md: usage and reference.
 
-### AnointedAutomation.Repository.SqlServer v0.1.0 (`dotnet/AnointedAutomation.Repository.SqlServer/`)
-A native Microsoft.Data.SqlClient helper and generic repository for SQL Server.
-
-- Tests: `AnointedAutomation.Repository.SqlServer.Tests`.
-
-### 36. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
+### 37. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
 Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
 
 - Tests: `AnointedAutomation.SEO.Tests`.
 - README.md: usage and reference.
 
-### 37. AnointedAutomation.SEO.AspNetCore v1.0.0 (`dotnet/AnointedAutomation.SEO.AspNetCore/`)
+### 38. AnointedAutomation.SEO.AspNetCore v1.0.0 (`dotnet/AnointedAutomation.SEO.AspNetCore/`)
 ASP.NET Core middleware for the Anointed SEO kit: permanent redirects from a RedirectTable with canonical URL enforcement, and Markdown content negotiation (Accept: text/markdown and .md URLs) with Vary: Accept.
 
 - Tests: `AnointedAutomation.SEO.AspNetCore.Tests`.
 - README.md: usage and reference.
 
-### 38. AnointedAutomation.SEO.Cli v1.2.0 (`dotnet/AnointedAutomation.SEO.Cli/`)
+### 39. AnointedAutomation.SEO.Cli v1.2.0 (`dotnet/AnointedAutomation.SEO.Cli/`)
 A dotnet tool that audits a URL for agent and search readiness: sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence, as a scored readable or JSON report.
 
 - Tests: `AnointedAutomation.SEO.Cli.Tests`.
 - README.md: usage and reference.
 
-### 39. AnointedAutomation.SSO v3.0.2 (`dotnet/AnointedAutomation.SSO/`)
+### 40. AnointedAutomation.SSO v3.0.2 (`dotnet/AnointedAutomation.SSO/`)
 Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.
 
 - Tests: `AnointedAutomation.SSO.Tests`.
 - README.md: usage and reference.
 
-### 40. AnointedAutomation.Search v2.0.2 (`dotnet/AnointedAutomation.Search/`)
+### 41. AnointedAutomation.Search v2.0.2 (`dotnet/AnointedAutomation.Search/`)
 In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
 
 - Tests: `AnointedAutomation.Search.Tests`.
 - README.md: usage and reference.
 
-### 40. AnointedAutomation.Shopify v3.1.1 (`dotnet/AnointedAutomation.Shopify/`)
+### 42. AnointedAutomation.Shopify v3.1.1 (`dotnet/AnointedAutomation.Shopify/`)
 Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 
 - Tests: `AnointedAutomation.Shopify.Tests`.
 - README.md: usage and reference.
 
-### 41. AnointedAutomation.GraphTheory v1.0.0 (`dotnet/AnointedAutomation.GraphTheory/`)
+### 43. AnointedAutomation.GraphTheory v1.0.0 (`dotnet/AnointedAutomation.GraphTheory/`)
 Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.
 
 - Tests: `AnointedAutomation.GraphTheory.Tests`.
 - README.md: usage and reference.
 
-### 42. AnointedAutomation.ETL v1.0.0 (`dotnet/AnointedAutomation.ETL/`)
+### 44. AnointedAutomation.ETL v1.0.0 (`dotnet/AnointedAutomation.ETL/`)
 
 - Provider-neutral resumable extract/transform/load engine: declarative serializable migration plans, schema/capability adapters, deterministic mapping/validation (reuses DataMapper/DataQuality/Matching), dry-run with zero writes, checkpointed idempotent apply, verify, and machine-readable run summaries.
 - No DDL/CDC/destructive sync; explicit insert/upsert only; unknown write outcomes stop for reconciliation.
 - Tests: `AnointedAutomation.ETL.Tests`.
 
-### 43. AnointedAutomation.DataMapper v1.0.0 (`dotnet/AnointedAutomation.DataMapper/`)
+### 45. AnointedAutomation.DataMapper v1.0.0 (`dotnet/AnointedAutomation.DataMapper/`)
 Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.
 
 - Tests: `AnointedAutomation.DataMapper.Tests`.
 - README.md: usage and reference.
 
-### 44. AnointedAutomation.DataQuality v1.0.0 (`dotnet/AnointedAutomation.DataQuality/`)
+### 46. AnointedAutomation.DataQuality v1.0.0 (`dotnet/AnointedAutomation.DataQuality/`)
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
 
 - Tests: `AnointedAutomation.DataQuality.Tests`.
 - README.md: usage and reference.
 
-### 45. AnointedAutomation.Reconciliation v1.0.0 (`dotnet/AnointedAutomation.Reconciliation/`)
+### 47. AnointedAutomation.Reconciliation v1.0.0 (`dotnet/AnointedAutomation.Reconciliation/`)
 Compare two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
 
 - Key types: `Reconciler`, `ReconRecord`, `ReconciliationOptions`, `ReconciliationResult`, `MatchedPair`, `ReconConflict`, `AmbiguousSet`, `CurrencyTotals`
 - Tests: `AnointedAutomation.Reconciliation.Tests`.
 - README.md: usage and reference.
 
-### 46. AnointedAutomation.StateMachines v1.0.0 (`dotnet/AnointedAutomation.StateMachines/`)
+### 48. AnointedAutomation.StateMachines v1.0.0 (`dotnet/AnointedAutomation.StateMachines/`)
 Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result; the library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
 
 - Key types: `StateMachineBuilder<TState, TTrigger>`, `StateMachineDefinition<TState, TTrigger>`, `TransitionResult<TState, TTrigger>`, `TransitionOutcome`, `StateMachineDefinitionException`, `DefinitionProblem`
 - Tests: `AnointedAutomation.StateMachines.Tests`.
 - README.md: usage and reference.
 
-### 47. AnointedAutomation.Scheduling v1.0.0 (`dotnet/AnointedAutomation.Scheduling/`)
+### 49. AnointedAutomation.Scheduling v1.0.0 (`dotnet/AnointedAutomation.Scheduling/`)
 Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps, DST overlaps and month-end days.
 
 - Key types: `RecurrenceFrequency`, `RecurrenceRule`, `RecurrenceCalculator`, `LocalTimeResolver`
 - Tests: `AnointedAutomation.Scheduling.Tests`.
 - README.md: usage and reference.
 
-### 48. AnointedAutomation.Matching v1.0.0 (`dotnet/AnointedAutomation.Matching/`)
+### 50. AnointedAutomation.Matching v1.0.0 (`dotnet/AnointedAutomation.Matching/`)
 Rune-aware normalized edit-distance similarity, a weighted multi-field scorer that explains each field's contribution, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging anything. Pure, in-memory, no dependencies.
 
 - Key types: `StringSimilarity`, `MatchField`, `FieldContribution`, `MatchCandidate`, `MatchResult`, `MatchScorer`
 - Tests: `AnointedAutomation.Matching.Tests`.
 - README.md: usage and reference.
 
-### 49. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
+### 51. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
 - Key types: `Pipeline`, `PipelineBuilder<TIn, TCurrent>`, `Pipeline<TIn, TOut>`, `StageResult<T>`, `StageContext`, `PipelineResult<TOut>`, `PipelineOutcome`
 - Tests: `AnointedAutomation.Pipelines.Tests`.
 - README.md: usage and reference.
 
-### 50. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
+### 52. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
 Channel-independent notification messages, validation findings, per-channel formatting with caller-supplied formatters, and deterministic delivery-channel resolution from recipient preferences, exclusions and an ordered fallback list.
 
 - Key types: `NotificationMessage`, `NotificationValidator`, `NotificationFinding`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
 - Tests: `AnointedAutomation.Notifications.Tests`.
 - README.md: usage and reference.
 
-### 51. AnointedAutomation.Workflows v1.0.0 (`dotnet/AnointedAutomation.Workflows/`)
+### 53. AnointedAutomation.Workflows v1.0.0 (`dotnet/AnointedAutomation.Workflows/`)
 
 **Purpose & Functionality:**
 - Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; the library never runs a step.
@@ -956,26 +951,26 @@ Channel-independent notification messages, validation findings, per-channel form
 **Tests:** `AnointedAutomation.Workflows.Tests` (xunit): dependency order, validation, transitions, blocking and README example.
 **README:** Usage and reference.
 
-### 52. AnointedAutomation.Units v1.0.0 (`dotnet/AnointedAutomation.Units/`)
+### 54. AnointedAutomation.Units v1.0.0 (`dotnet/AnointedAutomation.Units/`)
 Typed quantities with explicit units for length, mass, duration and temperature with no dependencies: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division.
 
 - Key types: `Dimension`, `Unit`, `Units`, `Quantity`, `TemperatureKind`
 - Tests: `AnointedAutomation.Units.Tests`.
 
-### 53. AnointedAutomation.Webhooks v1.0.0 (`dotnet/AnointedAutomation.Webhooks/`)
+### 55. AnointedAutomation.Webhooks v1.0.0 (`dotnet/AnointedAutomation.Webhooks/`)
 Provider-independent webhook delivery decisions with no I/O: envelope validation with your payload validator on the original bytes, new/duplicate/expired classification against your receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock; the caller owns the wiring, the storage and the deduplication, and must atomically claim (source, delivery id) before processing an accepted delivery.
 
 - Key types: `WebhookDelivery`, `IPayloadValidator`, `WebhookIntake`, `IntakeResult`, `IntakeOutcome`, `ReceiptState`, `DuplicateClassifier`, `DeliveryFreshness`, `RetryPolicy`, `RetryPlanner`, `RetryDecision`, `RetryAction`, `FailureKind`
 - Tests: `AnointedAutomation.Webhooks.Tests`.
 - README.md: usage and reference.
 
-### 54. AnointedAutomation.Firecrawl v1.0.0 (`dotnet/AnointedAutomation.Firecrawl/`)
+### 56. AnointedAutomation.Firecrawl v1.0.0 (`dotnet/AnointedAutomation.Firecrawl/`)
 Typed Firecrawl v2 client for deterministic product extraction and team credit usage with no dependencies: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.
 
 - Key types: `FirecrawlClient`, `FirecrawlProductResult`, `FirecrawlVariant`, `FirecrawlPrice`, `FirecrawlSale`, `FirecrawlAvailability`, `FirecrawlCreditUsage`, `FirecrawlException`, `FirecrawlFailure`
 - Tests: `AnointedAutomation.Firecrawl.Tests` (xunit).
 
-### 55. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
+### 57. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
 Evaluate typed rule expressions against a supplied fact set with three-valued logic and no dependencies.
 
 - Key types: `FactSet`, `RuleExpression`, `Comparison`, `ComparisonOperator`, `AllOf`, `AnyOf`, `Not`, `NullCheck`, `Rule`, `RuleEvaluator`, `RuleResult`, `RuleDecision`, `RuleProblem`
@@ -983,75 +978,75 @@ Evaluate typed rule expressions against a supplied fact set with three-valued lo
 
 - README.md: usage and reference.
 
-### 56. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
+### 58. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
 - Tests: `AnointedAutomation.Reporting.Tests`.
 
-### 57. AnointedAutomation.Diffing v1.0.0 (`dotnet/AnointedAutomation.Diffing/`)
+### 59. AnointedAutomation.Diffing v1.0.0 (`dotnet/AnointedAutomation.Diffing/`)
 Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison.
 
 - Key types: `TextDiffer`, `NewlineMode`, `LineChange`, `JsonDiffer`, `JsonDiffOptions`, `JsonChange`, `ObjectDiffer`, `ChangeKind`
 - Tests: `AnointedAutomation.Diffing.Tests`.
 - README.md: usage and reference.
 
-### 58. AnointedAutomation.Pagination v1.0.0 (`dotnet/AnointedAutomation.Pagination/`)
+### 60. AnointedAutomation.Pagination v1.0.0 (`dotnet/AnointedAutomation.Pagination/`)
 Validated offset page requests and results, and keyset pagination by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.
 
 - Key types: `OffsetPageRequest`, `OffsetPage<T>`, `KeysetCursor<TSortKey, TId>`, `KeysetPage<T, TSortKey, TId>`, `KeysetPager`, `CursorCodec`, `CursorFormatException`
 - Tests: `AnointedAutomation.Pagination.Tests`.
 - README.md: usage and reference.
 
-### 59. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
+### 61. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
 Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
 
 - Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
 - Tests: `AnointedAutomation.Forms.Tests`.
 - README.md: usage and reference.
 
-### 60. AnointedAutomation.SolutionChecks v1.0.0 (`dotnet/AnointedAutomation.SolutionChecks/`)
+### 62. AnointedAutomation.SolutionChecks v1.0.0 (`dotnet/AnointedAutomation.SolutionChecks/`)
 The aa-solution tool checks evaluated C# sources within and across projects on solution Build and Rebuild. GitHub Actions runs AA0020 on pushes, pull requests and merge groups. Every detected duplicate fails the check. Individual project builds can bypass solution targets.
 
 - Key types: `Program`, `Scanner`
 - Tests: `AnointedAutomation.SolutionChecks.Tests`.
 - README.md: usage and reference.
 
-### 61. AnointedAutomation.Analyzers.Cli v1.0.0 (dotnet/AnointedAutomation.Analyzers.Cli/)
+### 63. AnointedAutomation.Analyzers.Cli v1.0.0 (dotnet/AnointedAutomation.Analyzers.Cli/)
 The `anointed-analyze` dotnet tool (PackAsTool, ToolCommandName `anointed-analyze`). Runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any .sln, .slnx or .csproj locally, prints one summary line per rule, writes JSON and SARIF 2.1.0, and gates on new findings with a baseline. Nothing is sent anywhere and no analyzer package is added to the target.
 
 - Key types: `AnalyzerCli`, `AnalysisEngine`, `AnalyzeCommand`, `AnalyzerCatalog`, `MsBuildProjectLoader`, `ProjectOptionsProvider`, `Finding`, `Baseline`, `GlobPattern`, `SarifReport`, `JsonReport`, `IProjectLoader`
 - Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
 - README.md: usage and reference.
 
-### 62. AnointedAutomation.Conscience.Cli v1.0.0 (`dotnet/AnointedAutomation.Conscience.Cli/`)
+### 64. AnointedAutomation.Conscience.Cli v1.0.0 (`dotnet/AnointedAutomation.Conscience.Cli/`)
 A dotnet tool (`conscience`) that checks a proposed agent action against the conscience (love God, love neighbor) via `check`, `claude-hook`, `mcp` and `serve` commands, with a JSON Lines judgment store and a function-calling adapter.
 
 - Key types: `ConscienceCli`, `ConscienceHost`, `ConscienceConfig`, `JsonLinesJudgmentStore`, `McpServer`, `HttpEndpoint`, `ClaudeCodeHook`
 - Tests: `AnointedAutomation.Conscience.Cli.Tests`.
 - README.md: usage and reference.
 
-### 63. AnointedAutomation.OpenData v1.0.0 (`dotnet/AnointedAutomation.OpenData/`)
+### 65. AnointedAutomation.OpenData v1.0.0 (`dotnet/AnointedAutomation.OpenData/`)
 Generic Socrata (SODA) open-data client with tie-safe keyset paging, an optional app token, per-request timeout and no automatic retries.
 
 - Key types: `SocrataClient`, `SocrataQuery`, `SocrataPage`, `SocrataException`, `SocrataRateLimitedException`
 - Tests: `AnointedAutomation.OpenData.Tests`.
 - README.md: usage and reference.
 
-### 65. AnointedAutomation.ETL.Cli v1.0.0 (`dotnet/AnointedAutomation.ETL.Cli/`)
+### 66. AnointedAutomation.ETL.Cli v1.0.0 (`dotnet/AnointedAutomation.ETL.Cli/`)
 Local data migration runner (`anointed-etl`): discover, validate, preview, dry-run, apply, status, cancel, resume, reconcile, verify, export, and a secure loopback host for graphical clients.
 
 - Key types: `MigrationEngine`, `MigrationCli`, `MigrationHost`, `MigrationPlan`, `MigrationJob`, `PathSecurity`, `RunId`, `FileJobStore`, `MigrationHostOptions`
 - Tests: `AnointedAutomation.ETL.Cli.Tests`.
 - README.md: setup, commands, API and UI integration.
 
-### 64. AnointedAutomation.Ownership v1.0.0 (`dotnet/AnointedAutomation.Ownership/`)
+### 67. AnointedAutomation.Ownership v1.0.0 (`dotnet/AnointedAutomation.Ownership/`)
 Explicit ownership contracts for .NET: ownership attributes, the allocation-free freestanding OwnershipCell state machine and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release.
 
 - Key types: `Owner`, `OwnershipCell`, `OwnershipResult`, `OwnershipViolationException`, `LinearAttribute`, `TransfersOwnershipAttribute`, `ReturnsOwnershipAttribute`, `OwnedFieldAttribute`, `ImmutableViewAttribute`, `ThreadShareableAttribute`, `ConcurrentInvocationAttribute`
 - Tests: `AnointedAutomation.Ownership.Tests`.
 - README.md: usage and reference.
 
-### 65. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
+### 68. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
 Exact and fuzzy entity matching for data migration: normalized exact identifiers and blocking keys, bounded pair scoring with MatchScorer, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies, reviewable exact/fuzzy/ambiguous/rejected/incomplete/unmatched groups, and typed reviewer decisions applied with ApplyDecisions. No silent loss past bounds and no merging of unrelated block members; source records are unchanged.
 
 - Key types: `MigrationRecord`, `MatchingConfiguration`, `DataMigrationEngine`, `SurvivorPolicy`, `ReviewDecision`, `MatchGroup`, `MatchGroupKind`, `EntityDecision`, `MatchingReport`
