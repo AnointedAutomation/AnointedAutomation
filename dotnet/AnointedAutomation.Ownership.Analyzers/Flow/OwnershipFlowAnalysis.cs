@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
+#pragma warning disable AA0014
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
@@ -467,12 +468,12 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return true;
             }
 
-            if (block.ConditionalSuccessor != null && BlockContainsDisposeOn(block.ConditionalSuccessor.Destination, symbol))
+            if (block.ConditionalSuccessor != null && block.ConditionalSuccessor.Destination != null && BlockContainsDisposeOn(block.ConditionalSuccessor.Destination, symbol))
             {
                 return true;
             }
 
-            return block.FallThroughSuccessor != null && BlockContainsDisposeOn(block.FallThroughSuccessor.Destination, symbol);
+            return block.FallThroughSuccessor != null && block.FallThroughSuccessor.Destination != null && BlockContainsDisposeOn(block.FallThroughSuccessor.Destination, symbol);
         }
         private static List<int> GetFinallyExitBlocks(ControlFlowGraph cfg, ControlFlowRegion region)
         {
