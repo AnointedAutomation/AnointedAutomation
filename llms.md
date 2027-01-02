@@ -1666,6 +1666,21 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 dotnet add package AnointedAutomation.Ownership
 ```
 
+### AnointedAutomation.Ownership.Analyzers 1.0.0
+
+Roslyn analyzers for ownership contracts: the shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move), AA1004 (use after release), AA1005 (double release) and AA1008 (abandoned owner at exit). The other AA1002, AA1003, AA1006, AA1007 and AA1009-AA1015 ids are reserved for follow-up issues.
+
+- Depends on: NuGet none (the Roslyn compiler assemblies are private development dependencies); AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Rules`
+- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `ResourceFacts`, `OwnerStates`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`, `UseAfterReleaseRule`, `DoubleReleaseRule`, `AbandonedOwnerRule`
+- Notes: Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies. The analyzer resolves Owner<T> and the ownership attributes by metadata name. AnalyzerReleases.Unshipped.md lists AA1000 (Error), AA1001, AA1004, AA1005 and AA1008 (Warning).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers
+- Target: netstandard2.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership.Analyzers
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.2
