@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace AnointedAutomation.Ownership.Analyzers.Tests
@@ -33,7 +35,9 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a violating consumer fails in strict mode and reports AA1001 as an error.
+        /// Proves a violating consumer fails in strict mode, reports AA1001 as an error and carries only AA10xx ids,
+        /// so no AnointedAutomation.Analyzers id appears beside the ownership diagnostics. The fixture holds one
+        /// AA1001 case; the AA1014 case and assertion join this test as soon as the AA1014 rule of #1174 ships.
         /// </summary>
         [Fact]
         public void Violation_Fails_WithAA1001AndAA1014()
@@ -42,6 +46,13 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
 
             Assert.NotEqual(0, result.ExitCode);
             Assert.Contains("error AA1001", result.AllOutput);
+
+            MatchCollection ids = Regex.Matches(result.AllOutput, @"\bAA\d{4}\b");
+            Assert.NotEmpty(ids);
+            foreach (Match id in ids)
+            {
+                Assert.StartsWith("AA10", id.Value, StringComparison.Ordinal);
+            }
         }
 
         /// <summary>
