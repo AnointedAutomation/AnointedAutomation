@@ -40,7 +40,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         public const string Rule13 = "AA1012";
 
         /// <summary>
-        /// The id reserved for the fourteenth rule: AA1013 generation mismatch.
+        /// The id reserved for the fourteenth rule: AA1013 conflicting captures in concurrent operations.
         /// </summary>
         public const string Rule14 = "AA1013";
 
