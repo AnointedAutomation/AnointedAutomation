@@ -823,6 +823,11 @@ Snowflake warehouse helpers (official .NET driver): identifier quoting, merge du
 - Tests: `AnointedAutomation.Repository.Snowflake.Tests`.
 - README.md: usage and reference.
 
+### AnointedAutomation.Repository.SqlServer v0.1.0 (`dotnet/AnointedAutomation.Repository.SqlServer/`)
+A native Microsoft.Data.SqlClient helper and generic repository for SQL Server.
+
+- Tests: `AnointedAutomation.Repository.SqlServer.Tests`.
+
 ### 36. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
 Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
 

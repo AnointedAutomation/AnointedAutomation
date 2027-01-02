@@ -1263,6 +1263,23 @@ Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
 
+### AnointedAutomation.Repository.SqlServer 0.1.0
+
+A native Microsoft.Data.SqlClient helper and generic repository for SQL Server.
+
+- Depends on: NuGet Microsoft.Data.SqlClient 6.0.0; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Repository.SqlServer`
+- Key types: `ISqlServerHelper`, `SqlServerConnectionString`, `SqlServerIdentifier`, `SqlServerParameters`, `SqlEntityModel<T>`, `SqlServerConnectionOptions`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.SqlServer
+
+```bash
+dotnet add package AnointedAutomation.Repository.SqlServer
+```
+
+```csharp
+using AnointedAutomation.Repository.SqlServer;
+```
+
 ### AnointedAutomation.Repository.Relational 0.1.0
 
 Provider-neutral ADO.NET input binding and bounded asynchronous row streaming.
