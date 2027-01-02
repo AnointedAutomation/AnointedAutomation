@@ -17,6 +17,9 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <summary>AA1005: Double release</summary>
         public const string DoubleRelease = "AA1005";
 
+        /// <summary>AA1001: Use after move</summary>
+        public const string UseAfterMove = "AA1001";
+
         /// <summary>AA1004: Use after release</summary>
         public const string UseAfterRelease = "AA1004";
     }

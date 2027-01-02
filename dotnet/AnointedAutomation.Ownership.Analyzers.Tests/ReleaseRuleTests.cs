@@ -90,5 +90,31 @@ class Test
 }
 ");
         }
+
+        [Fact]
+        public async Task MovedAndReleasedPaths_ReportsAA1001Only()
+        {
+            await VerifyAnalyzerAsync<OwnershipAnalyzer>(@"
+using AnointedAutomation.Ownership;
+
+class Test
+{
+    void M(bool condition)
+    {
+        Owner<object> a = Owner<object>.Create(() => new object(), _ => { });
+        if (condition)
+        {
+            a.Move();
+        }
+        else
+        {
+            a.Dispose();
+        }
+
+        _ = {|AA1001:a|}.Value;
+    }
+}
+");
+        }
     }
 }

@@ -11,6 +11,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     {
         internal const string AbandonedOwnerHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1008.md";
         internal const string DoubleReleaseHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1005.md";
+        internal const string UseAfterMoveHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1001.md";
         internal const string UseAfterReleaseHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1004.md";
 
         /// <summary>AA1008: Abandoned owner at exit</summary>
@@ -34,6 +35,17 @@ namespace AnointedAutomation.Ownership.Analyzers
             isEnabledByDefault: true,
             description: "A resource was disposed more than once.",
             helpLinkUri: DoubleReleaseHelpLink);
+
+        /// <summary>AA1001: Use after move</summary>
+        public static readonly DiagnosticDescriptor UseAfterMove = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.UseAfterMove,
+            title: "Use after move",
+            messageFormat: "Resource was used after it was moved",
+            category: OwnershipDiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "A resource was accessed after it was moved.",
+            helpLinkUri: UseAfterMoveHelpLink);
 
         /// <summary>AA1004: Use after release</summary>
         public static readonly DiagnosticDescriptor UseAfterRelease = new DiagnosticDescriptor(

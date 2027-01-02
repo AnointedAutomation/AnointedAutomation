@@ -51,7 +51,17 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
             AnalyzeBlock(methodDeclaration.Body, context);
 
             foreach (TrackedOwner tracked in context.TrackedOwners.Where(
-                tracked => context.HasState(tracked.Symbol, OwnershipState.Live)))
+                tracked =>
+                {
+                    OwnershipState state;
+                    if (!context.TryGetState(tracked.Symbol, out state))
+                    {
+                        return false;
+                    }
+
+                    return (state & OwnershipState.Live) != OwnershipState.None
+                        && (state & OwnershipState.Moved) == OwnershipState.None;
+                }))
             {
                 result.AddFinding(OwnershipDiagnosticIds.AbandonedOwner, tracked.Location);
             }
@@ -254,6 +264,12 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
                 return;
             }
 
+            if ((state & OwnershipState.Moved) != OwnershipState.None)
+            {
+                context.Result.AddFinding(OwnershipDiagnosticIds.UseAfterMove, invocation.GetLocation());
+                return;
+            }
+
             context.SetState(receiver, OwnershipState.Moved);
         }
 
@@ -440,7 +456,22 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
             foreach (IdentifierNameSyntax identifier in node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
             {
                 ISymbol? symbol = context.ResolveIdentifier(identifier);
-                if (symbol != null && context.HasState(symbol, OwnershipState.Released))
+                if (symbol == null || !context.IsTracked(symbol))
+                {
+                    continue;
+                }
+
+                OwnershipState state;
+                if (!context.TryGetState(symbol, out state))
+                {
+                    continue;
+                }
+
+                if ((state & OwnershipState.Moved) != OwnershipState.None)
+                {
+                    context.Result.AddFinding(OwnershipDiagnosticIds.UseAfterMove, identifier.GetLocation());
+                }
+                else if ((state & OwnershipState.Released) != OwnershipState.None)
                 {
                     context.Result.AddFinding(OwnershipDiagnosticIds.UseAfterRelease, identifier.GetLocation());
                 }
@@ -646,12 +677,6 @@ namespace AnointedAutomation.Ownership.Analyzers.Flow
                     clone.states.Add(entry.Key, entry.Value);
                 }
                 return clone;
-            }
-
-            public bool HasState(ISymbol symbol, OwnershipState state)
-            {
-                OwnershipState current;
-                return states.TryGetValue(symbol, out current) && (current & state) != OwnershipState.None;
             }
 
             public bool IsTracked(ISymbol symbol)

@@ -21,6 +21,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     {
         private static readonly ImmutableArray<IOwnershipRule> Rules =
             ImmutableArray.Create<IOwnershipRule>(
+                new UseAfterMoveRule(),
                 new UseAfterReleaseRule(),
                 new DoubleReleaseRule(),
                 new AbandonedOwnerRule());
@@ -28,6 +29,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <inheritdoc />
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(
+                OwnershipDescriptors.UseAfterMove,
                 OwnershipDescriptors.UseAfterRelease,
                 OwnershipDescriptors.DoubleRelease,
                 OwnershipDescriptors.AbandonedOwner);
