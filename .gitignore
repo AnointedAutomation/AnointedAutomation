@@ -76,7 +76,7 @@ dotnet/AnointedAutomation.APIMiddlewares/Bombs/
 !.template.config/
 !**/.template.config/*.json
 
-# Local git worktrees
+# Local agent worktrees (never commit)
 .worktrees/
 
 # BenchmarkDotNet

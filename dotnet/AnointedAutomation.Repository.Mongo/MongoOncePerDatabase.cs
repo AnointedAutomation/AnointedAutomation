@@ -1,10 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using AnointedAutomation.Logging;
+using AnointedAutomation.Repository;
 using MongoDB.Driver;
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,7 +16,7 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class MongoOncePerDatabase
     {
-        private static readonly ConcurrentDictionary<string, Lazy<Task>> Runs = new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal);
+        private const string Provider = "mongo";
 
         /// <summary>True when the scope already completed successfully for the database name.</summary>
         /// <param name="scope">The scope.</param>
@@ -26,8 +24,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>Whether the work is marked done.</returns>
         public static bool IsDone(string scope, string databaseName)
         {
-            Lazy<Task>? run;
-            return Runs.TryGetValue(Key(scope, databaseName), out run) && run.IsValueCreated && run.Value.IsCompletedSuccessfully;
+            return OncePerDatabase.IsDone(Provider, scope, databaseName);
         }
 
         /// <summary>Runs <paramref name="work"/> unless this scope already completed (or is running) for this database name.</summary>
@@ -36,12 +33,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
         public static void Run(string scope, string databaseName, Action work)
         {
-            ArgumentNullException.ThrowIfNull(work);
-            RunAsync(scope, databaseName, () =>
-            {
-                work();
-                return Task.CompletedTask;
-            }).GetAwaiter().GetResult();
+            OncePerDatabase.Run(Provider, scope, databaseName, work);
         }
 
         /// <summary>
@@ -51,45 +43,37 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="scope">What the work is (a name unique to the setup step).</param>
         /// <param name="databaseName">The database the work is for.</param>
         /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
+        /// <param name="cancellationToken">Cancels only this caller's wait for the in-flight run.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        public static async Task RunAsync(string scope, string databaseName, Func<Task> work)
+        public static Task RunAsync(string scope, string databaseName, Func<Task> work, CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(work);
-            string key = Key(scope, databaseName);
-            Lazy<Task> run = Runs.GetOrAdd(key, _ => new Lazy<Task>(work, LazyThreadSafetyMode.ExecutionAndPublication));
-            try
-            {
-                await run.Value.ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Runs.TryRemove(new KeyValuePair<string, Lazy<Task>>(key, run));
-                LogMessage.Warning($"MongoOncePerDatabase: setup '{scope}' for database '{databaseName}' failed and will run again on the next call", ex);
-                throw;
-            }
+            Task run = OncePerDatabase.RunAsync(Provider, scope, databaseName, work, cancellationToken);
+            return run;
         }
 
-        /// <summary>Same as <see cref="RunAsync(string, string, Func{Task})"/>, keyed by the name of <paramref name="database"/>.</summary>
+        /// <summary>Same as <see cref="RunAsync(string, string, Func{Task}, CancellationToken)"/>, keyed by the name of <paramref name="database"/>.</summary>
         /// <param name="scope">What the work is (a name unique to the setup step).</param>
         /// <param name="database">The database the work is for.</param>
         /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
+        /// <param name="cancellationToken">Cancels only this caller's wait for the in-flight run.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        public static Task RunAsync(string scope, IMongoDatabase database, Func<Task> work)
+        public static Task RunAsync(string scope, IMongoDatabase database, Func<Task> work, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(database);
-            return RunAsync(scope, database.DatabaseNamespace.DatabaseName, work);
+            return RunAsync(scope, database.DatabaseNamespace.DatabaseName, work, cancellationToken);
         }
 
         /// <summary>
-        /// Same as <see cref="RunAsync(string, string, Func{Task})"/>, keyed by <see cref="IMongoHelper.DbName"/> read now. A routing helper
+        /// Same as <see cref="RunAsync(string, string, Func{Task}, CancellationToken)"/>, keyed by <see cref="IMongoHelper.DbName"/> read now. A routing helper
         /// (for example a <see cref="DelegatingMongoHelper"/>) resolves its database name per call, so the key is read at call time.
         /// </summary>
         /// <param name="scope">What the work is (a name unique to the setup step).</param>
         /// <param name="mongo">The helper whose database the work is for; required.</param>
         /// <param name="work">The work; an exception removes the entry so the next call runs it again.</param>
+        /// <param name="cancellationToken">Cancels only this caller's wait for the in-flight run.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
         /// <exception cref="InvalidOperationException">The helper has no database name.</exception>
-        public static Task RunAsync(string scope, IMongoHelper mongo, Func<Task> work)
+        public static Task RunAsync(string scope, IMongoHelper mongo, Func<Task> work, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(mongo);
             string? name = mongo.DbName;
@@ -97,14 +81,8 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 throw new InvalidOperationException($"MongoOncePerDatabase: the helper has no database name for scope {scope}.");
             }
-            return RunAsync(scope, name, work);
-        }
 
-        private static string Key(string scope, string databaseName)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(scope);
-            ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
-            return scope + "|" + databaseName;
+            return RunAsync(scope, name, work, cancellationToken);
         }
     }
 }

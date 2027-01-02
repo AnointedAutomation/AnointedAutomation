@@ -46,6 +46,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Voice](https://www.nuget.org/packages/AnointedAutomation.Voice/)
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects/)
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API/)
+- [AnointedAutomation.OncePerDatabase](https://www.nuget.org/packages/AnointedAutomation.OncePerDatabase/) (publish after Logging, before Repository.Mongo and Repository.Relational)
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo/)
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql/)
 - [AnointedAutomation.Repository.Relational](https://www.nuget.org/packages/AnointedAutomation.Repository.Relational/)
