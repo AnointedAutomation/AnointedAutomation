@@ -1045,6 +1045,13 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Tests: `AnointedAutomation.Ownership.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
+Roslyn analyzers for ownership contracts: a shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move), AA1006 (borrow outlives its scope) and AA1007 (unauthorized ownership escape). The flow result records escape sites for lease-derived and owner-bound values.
+
+- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `ResourceFacts`, `OwnerStates`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`, `EscapeSiteKind`, `EscapeValueKind`, `EscapeSite`
+- Tests: `AnointedAutomation.Ownership.Analyzers.Tests`.
+- README.md: usage and reference.
+
 ### 65. AnointedAutomation.DataMigration v1.0.0 (`dotnet/AnointedAutomation.DataMigration/`)
 Exact and fuzzy entity matching for data migration: normalized exact identifiers and blocking keys, bounded pair scoring with MatchScorer, configurable ambiguity margin and candidate/comparison limits, deterministic survivor policies, reviewable exact/fuzzy/ambiguous/rejected/incomplete/unmatched groups, and typed reviewer decisions applied with ApplyDecisions. No silent loss past bounds and no merging of unrelated block members; source records are unchanged.
 
