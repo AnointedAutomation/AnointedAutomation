@@ -1,5 +1,10 @@
 # Changelog: AnointedAutomation.Analyzers
 
+## 1.3.0
+
+- The shipped `build/AnointedAutomation.Analyzers.globalconfig` turns off eight more third-party rules (SonarAnalyzer S1172, S1144, S1481, S1854, S4487; Roslynator RCS1213, RCS1163; Meziantou MA0046) and enables their Microsoft replacements as errors: IDE0060, IDE0051, IDE0052, IDE0059 and CA1003. It also sets `dotnet_code_quality_unused_parameters = all` and `dotnet_code_quality.CA1003.api_surface = all`.
+- `build/AnointedAutomation.Analyzers.props` sets `EnforceCodeStyleInBuild` to true so the IDE rules run during a build.
+
 ## 1.2.1
 
 - Internal refactor: move the symbol-type helper into `SymbolTypes` and the `build_property.IsTestProject` key into `AnalyzerPropertyKeys`; no public rule, diagnostic, option or behavior changed.

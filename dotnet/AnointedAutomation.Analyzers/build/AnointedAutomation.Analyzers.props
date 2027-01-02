@@ -8,8 +8,15 @@
     <CompilerVisibleProperty Include="IsTestProject" />
   </ItemGroup>
 
-  <!-- AA0019 replaces SonarAnalyzer S107. The global analyzer config turns S107 off for every consumer; its
-       global_level beats a consumer's own global config (see the file). -->
+  <!-- IDE0051, IDE0052, IDE0059 and IDE0060 are code-style rules that stay silent in a build unless code style
+       runs in the build. They replace third-party rules, so they must run in every consumer's build. -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- AA0019 replaces SonarAnalyzer S107, and Microsoft IDE/CA rules replace eight other third-party rules. The
+       global analyzer config turns the replaced rules off and enables their Microsoft replacements for every
+       consumer; its global_level beats a consumer's own global config (see the file). -->
   <ItemGroup>
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers.globalconfig" />
   </ItemGroup>
