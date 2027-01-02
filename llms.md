@@ -1478,6 +1478,22 @@ dotnet tool install -g AnointedAutomation.Analyzers.Cli
 anointed-analyze ../MySolution.sln --baseline analyzers.baseline.json --sarif analyzers.sarif
 ```
 
+### AnointedAutomation.Ownership.Analyzers 1.0.0
+
+Roslyn analyzers for ownership contracts: a shared per-method ownership flow engine and opt-in strict build props for AA1000 to AA1015.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Rules`
+- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`, `OwnershipSymbols`, `OwnershipFlowAnalysis`, `OwnershipFlowResult`, `OwnerStates`, `ResourceFacts`, `IOwnershipRule`, `UseAfterMoveRule`, `ReleaseDuringLeaseRule`
+- Rules: AA1000 invalid ownership configuration, AA1001 use after move, AA1014 release during lease; AA1002 to AA1013 and AA1015 reserved.
+- Notes: A development dependency (`developmentDependency` true, `IncludeBuildOutput` false): the analyzer dll ships in `analyzers/dotnet/cs`, so the package has no `lib/` folder and no dependencies, and `build/AnointedAutomation.Ownership.Analyzers.props` exposes `AnointedOwnershipStrict` as `build_property.AnointedOwnershipStrict` while the packed `build/AnointedAutomation.Ownership.Analyzers.targets` appends AA1000 to AA1015 to `WarningsAsErrors` when it is `true`. The targets is imported after the project body, so setting the property in the consumer csproj works. netstandard2.0 is deliberate: analyzers load into compilers that run on older runtimes. Types are recognized by metadata name (`AnointedAutomation.Ownership.Owner`1`, `ReadLease`1`, `WriteLease`1`) so the analyzer has no runtime dependency on the Ownership library.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md)
+- Target: netstandard2.0.
+
+```bash
+dotnet add package AnointedAutomation.Ownership.Analyzers
+```
+
 ### AnointedAutomation.Reconciliation 1.0.1
 
 Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
@@ -1660,7 +1676,7 @@ Explicit ownership contracts for .NET: ownership attributes, the allocation-free
 - Key types: `Owner`, `OwnershipCell`, `OwnershipResult`, `OwnershipViolationException`, `LinearAttribute`, `TransfersOwnershipAttribute`, `ReturnsOwnershipAttribute`, `OwnedFieldAttribute`, `ImmutableViewAttribute`, `ThreadShareableAttribute`, `ConcurrentInvocationAttribute`
 - Notes: `Owner<T>.Create(factory, release)` takes exclusive ownership of a new payload and `Owner<T>.Adopt(existing, release)` takes caller-asserted ownership of an existing one (IsAdopted true); adoption cannot see aliases that existed before the call. A null factory or release throws ArgumentNullException and a factory that returns null throws ArgumentException naming the factory. One owner reference and all its copies share one cell, so Move() invalidates every copy at once and returns the single live successor; Dispose() runs the release action exactly once outside the private lock. A second Dispose() throws OwnershipViolationException(Released) and Dispose() or Move() on a moved owner throws OwnershipViolationException(Moved). OwnershipCell lives in Freestanding/ and ships as freestanding/ source: integer fields only, no exceptions, no allocation and no generics; it is single-threaded with live, moved and released states, overlapping shared leases, one exclusive lease and a generation that increases on Move and Release so stale lease handles return StaleLease.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership/README.md)
-- Target: net10.0.
+- Target: netstandard2.0.
 
 ```bash
 dotnet add package AnointedAutomation.Ownership

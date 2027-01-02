@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Library</OutputType>
+    <!-- The case is selected by the test; default is Valid so a plain build is a clean build. -->
+    <FixtureCase Condition="'$(FixtureCase)' == ''">Valid</FixtureCase>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <Import Project="$(OwnershipAnalyzersProps)" />
+
+  <PropertyGroup>
+    <AnointedOwnershipStrict Condition="'$(FixtureStrict)' == 'true'">true</AnointedOwnershipStrict>
+    <AnointedOwnershipStrict Condition="'$(FixtureStrict)' == 'false'">false</AnointedOwnershipStrict>
+  </PropertyGroup>
+
+  <!-- The strict elevation is applied after the project body so a property set above takes effect. -->
+  <Import Project="$(OwnershipAnalyzersTargets)" />
+
+  <ItemGroup>
+    <Compile Remove="Valid/**/*.cs;Violation/**/*.cs;Suppressed/**/*.cs" />
+    <Compile Include="$(FixtureCase)/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The ownership analyzer under test. -->
+    <ProjectReference Include="..\..\..\AnointedAutomation.Ownership.Analyzers\AnointedAutomation.Ownership.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <!-- The ownership runtime types the analyzer recognizes by metadata name. -->
+    <ProjectReference Include="..\..\..\AnointedAutomation.Ownership\AnointedAutomation.Ownership.csproj" />
+    <!-- Coexistence: the repository's other analyzer package must not break a clean ownership build. -->
+    <ProjectReference Include="..\..\..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>
