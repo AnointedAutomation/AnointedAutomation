@@ -52,6 +52,9 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
 | `dotnet_diagnostic.AA0001.severity` … `AA0022.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
+| `aa0020.max_complexity` | int 1-255, default `15` | AA0020: the maximum cognitive complexity allowed. |
+| `aa0021.max_depth` | int 0-100, default `3` | AA0021: the maximum control flow nesting depth allowed. |
+| `aa0022.max_lines` | int 1-1000, default `80` | AA0022: the maximum number of code lines allowed. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
 | `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |
 | `aa0005.logging_helpers` | list | AA0005: helpers in other assemblies that log or rethrow. |

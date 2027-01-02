@@ -11,6 +11,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 #pragma warning disable CS1591
 #pragma warning disable CA1506
 #pragma warning disable S3776
+#pragma warning disable S3776
+#pragma warning disable S3267
 #pragma warning disable S1871
 #pragma warning disable S3267
 
