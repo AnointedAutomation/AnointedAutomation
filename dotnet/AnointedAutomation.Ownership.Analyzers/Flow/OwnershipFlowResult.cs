@@ -13,7 +13,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <summary>
         /// The ownership state bindings: local or parameter to resource id.
         /// </summary>
-        public ImmutableDictionary<ISymbol, int> Bindings { get; set; } = ImmutableDictionary<ISymbol, int>.Empty.WithComparer(SymbolEqualityComparer.Default);
+        public ImmutableDictionary<ISymbol, int> Bindings { get; set; } = ImmutableDictionary<ISymbol, int>.Empty.WithComparers(SymbolEqualityComparer.Default);
 
         /// <summary>
         /// The resource facts.
