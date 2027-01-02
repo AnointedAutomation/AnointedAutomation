@@ -6,25 +6,30 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace AnointedAutomation.Ownership.Analyzers.Rules
 {
     /// <summary>
-    /// AA1007: unauthorized ownership escape through an unannotated metadata call in strict mode.
+    /// AA1007: unauthorized ownership escape rule checker.
     /// </summary>
     internal sealed class OwnerEscapeRule : IOwnershipRule
     {
         /// <summary>
-        /// Reports every strict-mode call to an unannotated metadata method that receives an owner.
+        /// Checks the ownership flow result for owner-bound values that escape without an explicit transfer.
         /// </summary>
         /// <param name="result">The ownership flow result.</param>
         /// <param name="context">The operation block analysis context.</param>
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
-            if (!result.IsStrict)
+            foreach (EscapeSite site in result.Escapes)
             {
-                return;
-            }
+                if (site.ValueKind != EscapeValueKind.Owner || site.IsAccepted)
+                {
+                    continue;
+                }
 
-            foreach (MetadataCallSite call in result.MetadataCalls)
-            {
-                context.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.OwnerEscape, call.Operation.Syntax.GetLocation()));
+                if (site.Kind == EscapeSiteKind.MetadataCall && !result.Strict)
+                {
+                    continue;
+                }
+
+                context.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.OwnerEscape, site.Location));
             }
         }
     }

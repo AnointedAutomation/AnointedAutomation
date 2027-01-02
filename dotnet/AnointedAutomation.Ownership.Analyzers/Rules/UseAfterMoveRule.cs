@@ -11,18 +11,20 @@ namespace AnointedAutomation.Ownership.Analyzers.Rules
     internal sealed class UseAfterMoveRule : IOwnershipRule
     {
         /// <summary>
-        /// Reports every owner use whose state before the use includes Moved.
+        /// Checks the ownership flow result for use after move.
         /// </summary>
         /// <param name="result">The ownership flow result.</param>
         /// <param name="context">The operation block analysis context.</param>
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
-            foreach (OwnerUseSite site in result.Uses)
+            foreach (OwnershipUse use in result.Uses)
             {
-                if ((site.StateBefore & OwnerStates.Moved) == OwnerStates.Moved)
-                {
-                    context.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.UseAfterMove, site.Operation.Syntax.GetLocation()));
-                }
+                string suffix = use.Uncertain ? " on some path" : string.Empty;
+                Diagnostic diagnostic = Diagnostic.Create(
+                    OwnershipDescriptors.UseAfterMove,
+                    use.Location,
+                    suffix);
+                context.ReportDiagnostic(diagnostic);
             }
         }
     }

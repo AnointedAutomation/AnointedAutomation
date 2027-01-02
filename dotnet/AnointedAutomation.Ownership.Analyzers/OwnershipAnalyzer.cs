@@ -1,96 +1,129 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Immutable;
 using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Operations;
+using Microsoft.CodeAnalysis.FlowAnalysis;
 
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
-    /// The single ownership analyzer. It runs <see cref="OwnershipFlowAnalysis"/> once per method body and hands the
-    /// result to each rule checker in <see cref="Rules"/>; it never adds a second analyzer or a second flow pass.
+    /// Ownership analyzer that runs the shared flow engine once per method body
+    /// and hands the result to one internal rule checker per rule.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class OwnershipAnalyzer : DiagnosticAnalyzer
     {
         /// <summary>
-        /// The build property that enables strict mode, exposed to the analyzer by the package props file.
+        /// The build property that enables strict mode.
         /// </summary>
-        public const string StrictKey = "build_property.AnointedOwnershipStrict";
-
-        internal static readonly ImmutableArray<IOwnershipRule> Rules = ImmutableArray.Create<IOwnershipRule>(
-            new UseAfterMoveRule(),
-            new OwnerEscapeRule());
+        public const string StrictPropertyKey = "build_property.AnointedOwnershipStrict";
 
         /// <summary>
-        /// The descriptors every rule in this analyzer reports.
+        /// The rule checkers, one per rule.
+        /// </summary>
+        private static readonly ImmutableArray<IOwnershipRule> Rules =
+            ImmutableArray.Create<IOwnershipRule>(
+                new UseAfterMoveRule(),
+                new BorrowEscapeRule(),
+                new OwnerEscapeRule());
+
+        /// <summary>
+        /// Gets the descriptors this analyzer reports.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(OwnershipDescriptors.InvalidConfiguration, OwnershipDescriptors.UseAfterMove, OwnershipDescriptors.OwnerEscape);
+            ImmutableArray.Create(
+                OwnershipDescriptors.InvalidConfiguration,
+                OwnershipDescriptors.UseAfterMove,
+                OwnershipDescriptors.BorrowEscape,
+                OwnershipDescriptors.OwnerEscape);
 
         /// <summary>
-        /// Registers the method-body analysis once per compilation.
+        /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
+        /// the operation block action only when Owner`1 is present.
         /// </summary>
         /// <param name="context">The analysis context.</param>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterCompilationStartAction(start =>
+            context.RegisterCompilationStartAction(startContext =>
             {
-                bool strict = false;
-                if (start.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictKey, out string? configured)
-                    && configured != null)
-                {
-                    if (bool.TryParse(configured, out bool parsed))
-                    {
-                        strict = parsed;
-                    }
-                    else
-                    {
-                        start.RegisterCompilationEndAction(end =>
-                            end.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.InvalidConfiguration, Location.None, configured)));
-                    }
-                }
-
                 OwnershipSymbols symbols = new OwnershipSymbols();
-                symbols.Resolve(start.Compilation);
+                symbols.Resolve(startContext.Compilation);
                 if (!symbols.HasOwnerType)
                 {
                     return;
                 }
 
-                start.RegisterOperationBlockAction(blockContext => AnalyzeMethodBody(blockContext, strict));
+                bool strict = ReadStrictOption(startContext.Options, out string? malformedValue);
+                if (malformedValue != null)
+                {
+                    startContext.RegisterCompilationEndAction(endContext =>
+                    {
+                        endContext.ReportDiagnostic(Diagnostic.Create(
+                            OwnershipDescriptors.InvalidConfiguration,
+                            Location.None,
+                            string.Format(
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                "{0} has the value '{1}'; use true or false.",
+                                StrictPropertyKey,
+                                malformedValue)));
+                    });
+                }
+
+                startContext.RegisterOperationBlockAction(blockContext => CheckOwnership(blockContext, symbols, strict));
             });
         }
 
-        private static void AnalyzeMethodBody(OperationBlockAnalysisContext context, bool strict)
+        private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            foreach (IOperation operation in context.OperationBlocks)
+            IMethodSymbol? method = context.OwningSymbol as IMethodSymbol;
+            if (method == null)
             {
-                IOperation? body = operation;
-                if (operation is IMethodBodyOperation methodBody)
-                {
-                    body = methodBody.BlockBody;
-                    if (body == null)
-                    {
-                        body = methodBody.ExpressionBody;
-                    }
-                }
-
-                if (body == null)
-                {
-                    continue;
-                }
-
-                OwnershipFlowResult result = OwnershipFlowAnalysis.Analyze(body, strict);
-                foreach (IOwnershipRule rule in Rules)
-                {
-                    rule.Check(result, context);
-                }
+                return;
             }
+
+            IOperation? bodyBlock = OwnershipMethodBody.FindBodyBlock(context, method);
+            if (bodyBlock == null)
+            {
+                return;
+            }
+
+            ControlFlowGraph cfg = context.GetControlFlowGraph(bodyBlock);
+            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(
+                cfg,
+                method,
+                symbols,
+                strict,
+                context.CancellationToken);
+
+            foreach (IOwnershipRule rule in Rules)
+            {
+                rule.Check(result, context);
+            }
+        }
+
+        private static bool ReadStrictOption(AnalyzerOptions options, out string? malformedValue)
+        {
+            malformedValue = null;
+            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictPropertyKey, out string? value))
+            {
+                return false;
+            }
+            if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (string.Equals(value, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            malformedValue = value;
+            return false;
         }
     }
 }

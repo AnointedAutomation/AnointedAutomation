@@ -53,7 +53,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             public override bool TryGetValue(string key, out string value)
             {
-                if (string.Equals(key, OwnershipAnalyzer.StrictKey, StringComparison.Ordinal))
+                if (string.Equals(key, OwnershipAnalyzer.StrictPropertyKey, StringComparison.Ordinal))
                 {
                     value = "true";
                     return true;
