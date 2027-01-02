@@ -913,6 +913,33 @@
       "notes": "NativeBuffer<T>.Allocate(INativeAllocator allocator, int length, int alignment) is the only factory: a null allocator throws ArgumentNullException, length < 1, an alignment that is not a positive power of two and length * sizeof(T) above int.MaxValue throw ArgumentOutOfRangeException before any allocation, and an allocator that returns IntPtr.Zero throws NativeAllocationException with the byte count and alignment. Read and Write check the index against [0, Length) and throw ObjectDisposedException after Dispose. BorrowSpan returns a SpanLease<T> that adds one SafeHandle reference; Dispose ends it exactly once, Span after that throws ObjectDisposedException, and a buffer disposed while leased frees the memory when the last lease ends. SystemNativeAllocator.Instance uses NativeMemory.AlignedAlloc and AlignedFree; the memory is not zeroed."
     },
     {
+      "id": "AnointedAutomation.Ownership.Analyzers",
+      "version": "1.0.0",
+      "targetFramework": "netstandard2.0",
+      "description": "Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Ownership.Analyzers"
+      ],
+      "keyTypes": [
+        "OwnershipAnalyzer",
+        "OwnershipFlowAnalysis",
+        "OwnershipState",
+        "ResourceFacts",
+        "OwnerStates",
+        "OwnershipFlowResult",
+        "OwnershipSymbols",
+        "OwnershipDiagnosticIds",
+        "UseAfterMoveRule"
+      ],
+      "notes": "Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.2",
       "targetFramework": "net10.0",
