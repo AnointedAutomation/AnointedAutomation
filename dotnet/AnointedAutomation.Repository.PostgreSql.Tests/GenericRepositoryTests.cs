@@ -137,6 +137,15 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Equal("DELETE FROM \"items\" WHERE \"Id\" = @p0 AND \"Version\" = @p1", capture.Value);
         }
 
+        /// <summary>Proves a version-guarded delete rejects a null version instead of deleting without a guard.</summary>
+        [Fact]
+        public async Task DeleteAsync_WithConcurrency_NullVersion_Throws()
+        {
+            var (repo, _) = CreateNonQueryCaptureRepo();
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.DeleteAsync(9, version: null, useConcurrency: true));
+        }
+
         [Fact]
         public async Task DeleteAsync_WithoutConcurrency_DeletesByKey()
         {
@@ -278,6 +287,20 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Contains("ON CONFLICT (\"Id\") DO NOTHING RETURNING \"Id\"", capturedSql);
         }
 
+        /// <summary>Proves a versioned update increments the Version column in the SET and matches the old version in the WHERE.</summary>
+        [Fact]
+        public async Task UpdateAsync_WithConcurrency_IncrementsVersionInSet()
+        {
+            var (repo, capture) = CreateNonQueryCaptureRepo();
+            int affected = await repo.UpdateAsync(new TestEntity { Id = 9, Name = "new", Version = 2 }, useConcurrency: true);
+
+            Assert.Equal(1, affected);
+            Assert.NotNull(capture.Value);
+            Assert.Contains("\"Version\" = \"Version\" + 1", capture.Value);
+            Assert.Contains("AND \"Version\" = @p2", capture.Value);
+            Assert.DoesNotContain("\"Version\" = @p1", capture.Value);
+        }
+
         [Fact]
         public async Task UpdateAsync_WithConcurrency_MatchesVersion()
         {
@@ -287,6 +310,30 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Equal(1, affected);
             Assert.NotNull(capture.Value);
             Assert.Contains("AND \"Version\" = @p2", capture.Value);
+        }
+
+        /// <summary>Proves an entity without a Version property fails instead of updating without a guard.</summary>
+        [Fact]
+        public async Task UpdateAsync_WithConcurrency_MissingVersion_Throws()
+        {
+            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
+            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(1);
+            GenericRepository<NoVersionEntity> repo = new(helper.Object, "items");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => repo.UpdateAsync(new NoVersionEntity { Id = 9, Name = "new" }, useConcurrency: true));
+        }
+
+        /// <summary>Proves a nullable Version set to null fails instead of updating without a guard.</summary>
+        [Fact]
+        public async Task UpdateAsync_WithConcurrency_NullableVersion_Throws()
+        {
+            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
+            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(1);
+            GenericRepository<NullableVersionEntity> repo = new(helper.Object, "items");
+
+            await Assert.ThrowsAsync<ArgumentException>(() => repo.UpdateAsync(new NullableVersionEntity { Id = 9, Name = "new", Version = null }, useConcurrency: true));
         }
 
         [Fact]
@@ -381,6 +428,33 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         {
             /// <summary>A property without an Id.</summary>
             public string? Name { get; set; }
+        }
+
+        /// <summary>
+        /// An entity without a Version property for concurrency tests.
+        /// </summary>
+        public class NoVersionEntity
+        {
+            /// <summary>The primary key.</summary>
+            public int Id { get; set; }
+
+            /// <summary>A mutable text column.</summary>
+            public string? Name { get; set; }
+        }
+
+        /// <summary>
+        /// An entity with a nullable Version property for concurrency tests.
+        /// </summary>
+        public class NullableVersionEntity
+        {
+            /// <summary>The primary key.</summary>
+            public int Id { get; set; }
+
+            /// <summary>A mutable text column.</summary>
+            public string? Name { get; set; }
+
+            /// <summary>The optimistic-concurrency version.</summary>
+            public int? Version { get; set; }
         }
 
         /// <summary>

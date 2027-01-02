@@ -20,6 +20,61 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
     /// </summary>
     public class PostgreSqlAcceptanceTests
     {
+        /// <summary>Proves a default identity key is omitted so PostgreSQL generates it and the generated value is read back.</summary>
+        [SkippableFact]
+        public async Task AddAsync_WithIdentityKey_GeneratesAndReadsKey()
+        {
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
+            await PostgreSqlFixture.ExecuteAsync(helper, "DROP TABLE IF EXISTS \"IdentityItems\"");
+            await PostgreSqlFixture.ExecuteAsync(helper, """
+                    CREATE TABLE "IdentityItems" (
+                        "Id" integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                        "Name" text NOT NULL
+                    )
+                    """);
+
+            GenericRepository<IdentityItem> repo = new(helper, "IdentityItems");
+            IdentityItem first = new() { Name = "first" };
+            IdentityItem second = new() { Name = "second" };
+            await repo.AddAsync(first);
+            await repo.AddAsync(second);
+
+            Assert.True(first.Id > 0);
+            Assert.True(second.Id > 0);
+            Assert.NotEqual(first.Id, second.Id);
+            Assert.Equal("first", (await repo.GetByIdAsync(first.Id))!.Name);
+            Assert.Equal("second", (await repo.GetByIdAsync(second.Id))!.Name);
+        }
+
+        /// <summary>Proves AddRangeAsync commits every row and returns the inserted count with keys populated.</summary>
+        [SkippableFact]
+        public async Task AddRangeAsync_InsertsAllAndReturnsCount()
+        {
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
+            await PostgreSqlFixture.ExecuteAsync(helper, "DROP TABLE IF EXISTS \"RangeInsertItems\"");
+            await PostgreSqlFixture.ExecuteAsync(helper, """
+                    CREATE TABLE "RangeInsertItems" (
+                        "Id" integer PRIMARY KEY,
+                        "Name" text NOT NULL,
+                        "Version" integer NOT NULL
+                    )
+                    """);
+
+            GenericRepository<IntegrationItem> repo = new(helper, "RangeInsertItems");
+            int inserted = await repo.AddRangeAsync(new[]
+            {
+                    new IntegrationItem { Id = 1, Name = "one", Version = 0 },
+                    new IntegrationItem { Id = 2, Name = "two", Version = 0 },
+                    new IntegrationItem { Id = 3, Name = "three", Version = 0 }
+                });
+
+            Assert.Equal(3, inserted);
+            Assert.Equal(3, await repo.CountAsync());
+            Assert.Equal("two", (await repo.GetByIdAsync(2))!.Name);
+        }
+
         [SkippableFact]
         public async Task AddRangeAsync_RollsBackWholeRangeOnFailure()
         {
@@ -114,6 +169,56 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
                 new[] { new PgParameter("email", NpgsqlDbType.Text, "match@example.com") });
 
             Assert.Equal(1, count);
+        }
+
+        /// <summary>Proves a Kind=Utc DateTime is written to timestamp without time zone instead of failing.</summary>
+        [SkippableFact]
+        public async Task DateTime_UtcNow_WritesToTimestampWithoutTimeZone()
+        {
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
+            await PostgreSqlFixture.ExecuteAsync(helper, "DROP TABLE IF EXISTS \"TimestampItems\"");
+            await PostgreSqlFixture.ExecuteAsync(helper, """
+                CREATE TABLE "TimestampItems" (
+                    "Id" integer PRIMARY KEY,
+                    "CreatedAt" timestamp without time zone NOT NULL
+                )
+                """);
+
+            GenericRepository<TimestampItem> repo = new(helper, "TimestampItems");
+            var created = DateTime.UtcNow;
+            created = new DateTime(created.Ticks - created.Ticks % 10, DateTimeKind.Utc);
+            TimestampItem entity = new() { Id = 1, CreatedAt = created };
+            await repo.AddAsync(entity);
+
+            TimestampItem? loaded = await repo.GetByIdAsync(1);
+            Assert.NotNull(loaded);
+            Assert.Equal(entity.CreatedAt.Ticks, loaded.CreatedAt.Ticks);
+        }
+
+        /// <summary>Proves a version-guarded delete rejects a stale version and removes the row only for the current version.</summary>
+        [SkippableFact]
+        public async Task DeleteAsync_WithConcurrency_RejectsStaleVersion()
+        {
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
+            await PostgreSqlFixture.ExecuteAsync(helper, "DROP TABLE IF EXISTS \"DeleteVersionItems\"");
+            await PostgreSqlFixture.ExecuteAsync(helper, """
+                CREATE TABLE "DeleteVersionItems" (
+                    "Id" integer PRIMARY KEY,
+                    "Name" text NOT NULL,
+                    "Version" integer NOT NULL
+                )
+                """);
+
+            GenericRepository<IntegrationItem> repo = new(helper, "DeleteVersionItems");
+            await repo.AddAsync(new IntegrationItem { Id = 1, Name = "keep", Version = 1 });
+
+            Assert.Equal(0, await repo.DeleteAsync(1, 2, useConcurrency: true));
+            Assert.NotNull(await repo.GetByIdAsync(1));
+
+            Assert.Equal(1, await repo.DeleteAsync(1, 1, useConcurrency: true));
+            Assert.Null(await repo.GetByIdAsync(1));
         }
 
         [SkippableFact]
@@ -251,6 +356,37 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Equal(1000, Convert.ToInt64(count, CultureInfo.InvariantCulture));
         }
 
+        /// <summary>Proves rolling back to a savepoint undoes later work while keeping earlier work.</summary>
+        [SkippableFact]
+        public async Task Savepoint_RollbackToSavepoint_UndoesPartialWork()
+        {
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
+            await PostgreSqlFixture.ExecuteAsync(helper, "DROP TABLE IF EXISTS \"SavepointItems\"");
+            await PostgreSqlFixture.ExecuteAsync(helper, """
+                CREATE TABLE "SavepointItems" (
+                    "Id" integer PRIMARY KEY,
+                    "Name" text NOT NULL,
+                    "Version" integer NOT NULL
+                )
+                """);
+
+            await using IPostgreSqlTransaction transaction = await helper.BeginTransactionAsync();
+            await transaction.ExecuteNonQueryAsync(
+                "INSERT INTO \"SavepointItems\" (\"Id\", \"Name\", \"Version\") VALUES (1, 'kept', 0)",
+                Array.Empty<PgParameter>());
+            await transaction.SavepointAsync("sp_one");
+            await transaction.ExecuteNonQueryAsync(
+                "INSERT INTO \"SavepointItems\" (\"Id\", \"Name\", \"Version\") VALUES (2, 'rolled back', 0)",
+                Array.Empty<PgParameter>());
+            await transaction.RollbackToSavepointAsync("sp_one");
+            await transaction.CommitAsync();
+
+            GenericRepository<IntegrationItem> repo = new(helper, "SavepointItems");
+            Assert.NotNull(await repo.GetByIdAsync(1));
+            Assert.Null(await repo.GetByIdAsync(2));
+        }
+
         [SkippableFact]
         public async Task SchemaRoutingAndReservedIdentifiers_Work()
         {
@@ -298,6 +434,40 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Equal(0, Convert.ToInt64(publicCount, CultureInfo.InvariantCulture));
         }
 
+        /// <summary>Proves concurrent inserts with the same key insert once and report the duplicate as skipped.</summary>
+        [SkippableFact]
+        public async Task TryInsertAsync_ConcurrentConflict_InsertsOnlyOnce()
+        {
+            await PostgreSqlFixture.SkipIfUnavailableAsync();
+            await using PostgreSqlHelper helper = await PostgreSqlFixture.CreateHelperAsync();
+            await PostgreSqlFixture.ExecuteAsync(helper, "DROP TABLE IF EXISTS \"TryInsertItems\"");
+            await PostgreSqlFixture.ExecuteAsync(helper, """
+                CREATE TABLE "TryInsertItems" (
+                    "Id" integer PRIMARY KEY,
+                    "Name" text NOT NULL
+                )
+                """);
+
+            GenericRepository<IdentityItem> repo = new(helper, "TryInsertItems");
+            TaskCompletionSource<bool> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<bool> first = Task.Run(async () =>
+            {
+                await ready.Task;
+                return await repo.TryInsertAsync(new IdentityItem { Id = 1, Name = "first" });
+            });
+            Task<bool> second = Task.Run(async () =>
+            {
+                await ready.Task;
+                return await repo.TryInsertAsync(new IdentityItem { Id = 1, Name = "second" });
+            });
+            ready.SetResult(true);
+            bool[] results = await Task.WhenAll(first, second);
+
+            Assert.Single(results, inserted => inserted);
+            Assert.Single(results, inserted => !inserted);
+            Assert.Equal(1, await repo.CountAsync());
+        }
+
         [SkippableFact]
         public async Task Types_RoundTrip_AllSupportedTypes()
         {
@@ -315,6 +485,9 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
                     "UpdatedAt" timestamptz NOT NULL,
                     "Ticket" uuid NOT NULL,
                     "Payload" bytea NOT NULL,
+                    "SmallNumber" smallint NOT NULL,
+                    "TinyNumber" smallint NOT NULL,
+                    "Duration" interval NOT NULL,
                     "Status" integer NOT NULL,
                     "MaybeName" text,
                     "MaybeCount" integer
@@ -333,6 +506,9 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
                 UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
                 Ticket = Guid.Parse("11111111-2222-3333-4444-555555555555"),
                 Payload = new byte[] { 1, 2, 3, 255 },
+                SmallNumber = -1234,
+                TinyNumber = 255,
+                Duration = TimeSpan.FromMinutes(90),
                 Status = ItemStatus.Active,
                 MaybeName = null,
                 MaybeCount = null
@@ -349,6 +525,9 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
             Assert.Equal(entity.UpdatedAt.UtcDateTime, loaded.UpdatedAt.UtcDateTime);
             Assert.Equal(entity.Ticket, loaded.Ticket);
             Assert.Equal(entity.Payload, loaded.Payload);
+            Assert.Equal(entity.SmallNumber, loaded.SmallNumber);
+            Assert.Equal(entity.TinyNumber, loaded.TinyNumber);
+            Assert.Equal(entity.Duration, loaded.Duration);
             Assert.Equal(ItemStatus.Active, loaded.Status);
             Assert.Null(loaded.MaybeName);
             Assert.Null(loaded.MaybeCount);
@@ -364,6 +543,9 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
                 UpdatedAt = new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.FromHours(2)),
                 Ticket = Guid.NewGuid(),
                 Payload = Array.Empty<byte>(),
+                SmallNumber = 7,
+                TinyNumber = 200,
+                Duration = TimeSpan.FromSeconds(45),
                 Status = ItemStatus.Inactive,
                 MaybeName = "present",
                 MaybeCount = 7
@@ -427,6 +609,9 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         /// <summary>A computed value that must not be mapped to a column.</summary>
         public int DoubleValue => (int)(Id % 1000);
 
+        /// <summary>An interval column.</summary>
+        public TimeSpan Duration { get; set; }
+
         /// <summary>The primary key.</summary>
         public long Id { get; set; }
 
@@ -448,11 +633,17 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         /// <summary>A numeric column.</summary>
         public decimal Score { get; set; }
 
+        /// <summary>A small integer column.</summary>
+        public short SmallNumber { get; set; }
+
         /// <summary>An integer-backed enum column.</summary>
         public ItemStatus Status { get; set; }
 
         /// <summary>A UUID column.</summary>
         public Guid Ticket { get; set; }
+
+        /// <summary>A tiny integer column.</summary>
+        public byte TinyNumber { get; set; }
 
         /// <summary>A timestamp with time zone column.</summary>
         public DateTimeOffset UpdatedAt { get; set; }
@@ -498,6 +689,26 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
 
         /// <summary>The optimistic-concurrency version.</summary>
         public int Version { get; set; }
+    }
+
+    /// <summary>An entity with a database-generated identity key.</summary>
+    public class IdentityItem
+    {
+        /// <summary>The database-generated primary key.</summary>
+        public int Id { get; set; }
+
+        /// <summary>A text column.</summary>
+        public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>An entity with a timestamp column for UTC DateTime writes.</summary>
+    public class TimestampItem
+    {
+        /// <summary>A timestamp without time zone column.</summary>
+        public DateTime CreatedAt { get; set; }
+
+        /// <summary>The primary key.</summary>
+        public int Id { get; set; }
     }
 
     /// <summary>
