@@ -1,6 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
@@ -32,7 +31,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             // Find the resource id this operation binds to, if any
             // and return the associated facts.
-            foreach (KeyValuePair<ISymbol, int> binding in Bindings)
+            foreach (var binding in Bindings)
             {
                 if (operation.Syntax != null)
                 {

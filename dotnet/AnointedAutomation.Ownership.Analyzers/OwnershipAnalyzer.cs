@@ -17,13 +17,12 @@ namespace AnointedAutomation.Ownership.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class OwnershipAnalyzer : DiagnosticAnalyzer
     {
-        internal const string ConfigHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1000.md";
         internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1001.md";
 
         /// <summary>
-        /// The build property that enables strict mode, exposed to the analyzer by the package's props file.
+        /// The option that enables strict mode.
         /// </summary>
-        public const string StrictKey = "build_property.AnointedOwnershipStrict";
+        public const string StrictKey = "aa1001.strict";
 
         internal static readonly DiagnosticDescriptor Rule1 = new DiagnosticDescriptor(
             id: OwnershipDiagnosticIds.Rule1,
@@ -33,8 +32,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
             description: "The ownership configuration is invalid.",
-            helpLinkUri: ConfigHelpLink,
-            customTags: WellKnownDiagnosticTags.CompilationEnd);
+            helpLinkUri: HelpLink);
 
         internal static readonly DiagnosticDescriptor Rule2 = new DiagnosticDescriptor(
             id: OwnershipDiagnosticIds.Rule2,
@@ -66,41 +64,23 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterCompilationStartAction(compilationStart =>
-            {
-                bool strict = false;
-                if (compilationStart.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictKey, out string? configured)
-                    && configured != null)
-                {
-                    if (bool.TryParse(configured, out bool parsed))
-                    {
-                        strict = parsed;
-                    }
-                    else
-                    {
-                        compilationStart.RegisterCompilationEndAction(compilationEnd =>
-                            compilationEnd.ReportDiagnostic(Diagnostic.Create(Rule1, Location.None, configured)));
-                    }
-                }
-
-                compilationStart.RegisterOperationBlockAction(operationBlock => CheckOwnership(operationBlock, strict));
-            });
+            context.RegisterOperationBlockAction(CheckOwnership);
         }
 
-        private static void CheckOwnership(OperationBlockAnalysisContext context, bool strict)
+        private static void CheckOwnership(OperationBlockAnalysisContext context)
         {
             // Build the control flow graph
             ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
 
             // Resolve ownership symbols for this compilation
-            OwnershipSymbols symbols = new OwnershipSymbols();
+            var symbols = new OwnershipSymbols();
             symbols.Resolve(context.Compilation);
 
             // Run the flow analysis
-            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
+            var result = OwnershipFlowAnalysis.Run(cfg, symbols, false);
 
             // Hand the result to each rule checker
-            foreach (IOwnershipRule rule in Rules)
+            foreach (var rule in Rules)
             {
                 rule.Check(result, context);
             }

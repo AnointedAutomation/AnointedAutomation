@@ -27,8 +27,8 @@ namespace AnointedAutomation.Ownership.Analyzers
         public static OwnershipFlowResult Run(ControlFlowGraph cfg, OwnershipSymbols symbols, bool strict)
         {
             // Initialize the state at the entry point
-            ImmutableDictionary<ISymbol, int>.Builder state = ImmutableDictionary<ISymbol, int>.Empty.ToBuilder();
-            ImmutableDictionary<int, ResourceFacts>.Builder resources = ImmutableDictionary<int, ResourceFacts>.Empty.ToBuilder();
+            var state = ImmutableDictionary<ISymbol, int>.Empty.ToBuilder();
+            var resources = ImmutableDictionary<int, ResourceFacts>.Empty.ToBuilder();
 
             // ... forward analysis worklist algorithm
             // Join = union of flags and lease sets

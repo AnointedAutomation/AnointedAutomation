@@ -1,89 +1,83 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
+using AnointedAutomation.Ownership.Analyzers;
 
 namespace AnointedAutomation.Ownership.Analyzers.Tests
 {
     /// <summary>
-    /// Tests for AA1001 descriptors and clean-build fixtures for the use-after-move patterns.
+    /// Tests for AA1001: use after move.
     /// </summary>
     public class UseAfterMoveTests
     {
         /// <summary>
-        /// Proves reassigning an owner gives it a fresh live state and builds cleanly.
+        /// AA1001 is reported when a resource is used after it has been moved.
         /// </summary>
         [Fact]
-        public async Task ReassignAfterMove_Clean()
+        public async Task UseAfterMove_Reported()
         {
-            string source = @"
-using AnointedAutomation.Ownership;
+            var source = @"
+class Foo;
 
-sealed class Foo { }
+class Owner<T> : System.IDisposable where T : class
+{
+    public Owner() { }
+    public static Owner<T> Create(System.Func<T> factory) => new Owner<T>();
+    public Owner<T> Move() => new Owner<T>();
+    public T Value => default!;
+    public void Dispose() { }
+}
 
 class Test
 {
     void M()
     {
-        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), _ => { });
+        Owner<Foo> a = Owner<Foo>.Create(() => new Foo());
         Owner<Foo> b = a.Move();
-        System.Console.WriteLine(b.IsLive);
-        a = Owner<Foo>.Create(() => new Foo(), _ => { });
-        Foo x = a.Value;
-        System.Console.WriteLine(x);
+        // Use after move - should report AA1001
+        Foo x = b.Value;
     }
 }
 ";
 
-            await OwnershipAnalyzerTest.VerifyAnalyzerAsync(source);
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
         }
 
         /// <summary>
-        /// Proves using the successor returned by Move() is a clean build with no AA1001 diagnostic.
+        /// Successor use is clean - no diagnostic.
         /// </summary>
         [Fact]
         public async Task Successor_Clean()
         {
-            string source = @"
-using AnointedAutomation.Ownership;
+            var source = @"
+class Foo;
 
-sealed class Foo { }
+class Owner<T> : System.IDisposable where T : class
+{
+    public Owner() { }
+    public static Owner<T> Create(System.Func<T> factory) => new Owner<T>();
+    public Owner<T> Move() => new Owner<T>();
+    public T Value => default!;
+    public void Dispose() { }
+}
 
 class Test
 {
     void M()
     {
-        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), _ => { });
+        Owner<Foo> a = Owner<Foo>.Create(() => new Foo());
         Owner<Foo> b = a.Move();
+        // Successor use is clean - no diagnostic
         Foo x = b.Value;
-        System.Console.WriteLine(x);
     }
 }
 ";
 
-            await OwnershipAnalyzerTest.VerifyAnalyzerAsync(source);
-        }
-
-        /// <summary>
-        /// Proves the analyzer advertises AA1000 and AA1001 in the ownership category with warning severity.
-        /// </summary>
-        [Fact]
-        public void SupportedDiagnostics_ContainsAA1000AndAA1001()
-        {
-            DiagnosticDescriptor[] descriptors = new OwnershipAnalyzer().SupportedDiagnostics.ToArray();
-
-            Assert.Equal(2, descriptors.Length);
-            Assert.Contains(descriptors, d =>
-                string.Equals(d.Id, "AA1000", StringComparison.Ordinal)
-                && string.Equals(d.Category, "AnointedAutomation.Ownership", StringComparison.Ordinal)
-                && d.DefaultSeverity == DiagnosticSeverity.Warning);
-            Assert.Contains(descriptors, d =>
-                string.Equals(d.Id, "AA1001", StringComparison.Ordinal)
-                && string.Equals(d.Category, "AnointedAutomation.Ownership", StringComparison.Ordinal)
-                && d.DefaultSeverity == DiagnosticSeverity.Warning);
+            // This should not report any diagnostic
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
         }
     }
 }

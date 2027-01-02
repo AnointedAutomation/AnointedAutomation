@@ -32,10 +32,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="AnointedAutomation.Ownership.Analyzers.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" PrivateAssets="all" />
   </ItemGroup>
@@ -49,7 +45,7 @@
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="$(OutputPath)AnointedAutomation.Ownership.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
-    <None Update="build\\AnointedAutomation.Ownership.Analyzers.props" Pack="true" PackagePath="build\\AnointedAutomation.Ownership.Analyzers.props" Visible="false" />
+    <None Update="build\AnointedAutomation.Ownership.Analyzers.props" Pack="true" PackagePath="build\AnointedAutomation.Ownership.Analyzers.props" Visible="false" />
   </ItemGroup>
 
 </Project>

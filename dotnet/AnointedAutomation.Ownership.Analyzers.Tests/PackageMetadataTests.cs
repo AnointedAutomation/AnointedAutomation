@@ -21,7 +21,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         {
             string csproj = ReadPackageFile("AnointedAutomation.Ownership.Analyzers.csproj.txt");
 
-            Assert.Contains("<None Update=\"build\\\\AnointedAutomation.Ownership.Analyzers.props\" Pack=\"true\" PackagePath=\"build\\\\AnointedAutomation.Ownership.Analyzers.props\"", csproj);
+            Assert.Contains("<None Update=\"build\\AnointedAutomation.Ownership.Analyzers.props\" Pack=\"true\" PackagePath=\"build\\AnointedAutomation.Ownership.Analyzers.props\"", csproj);
             Assert.Contains("PackagePath=\"analyzers/dotnet/cs\"", csproj);
         }
 
