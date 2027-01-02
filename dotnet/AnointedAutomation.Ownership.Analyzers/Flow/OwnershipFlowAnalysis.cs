@@ -309,22 +309,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             return resourceId;
         }
 
-        private static IEnumerable<IVariableDeclaratorOperation> Declarators(IOperation operation, HashSet<ISymbol> seen)
-        {
-            if (operation is IVariableDeclaratorOperation declarator && declarator.Symbol != null && seen.Add(declarator.Symbol))
-            {
-                yield return declarator;
-            }
-
-            foreach (IOperation child in operation.ChildOperations)
-            {
-                foreach (IVariableDeclaratorOperation nested in Declarators(child, seen))
-                {
-                    yield return nested;
-                }
-            }
-        }
-
         private static void EnqueueSuccessors(
             List<int> successors,
             OwnershipState blockExit,
@@ -394,15 +378,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             return exits;
         }
 
-        private static IEnumerable<IVariableDeclaratorOperation> GetDeclarators(IOperation operation)
-        {
-            HashSet<ISymbol> seen = new(SymbolEqualityComparer.Default);
-            foreach (IVariableDeclaratorOperation declarator in Declarators(operation, seen))
-            {
-                yield return declarator;
-            }
-        }
-
         private static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
         {
             SemanticModel? model = cfg.OriginalOperation.SemanticModel;
@@ -437,7 +412,8 @@ namespace AnointedAutomation.Ownership.Analyzers
         private static int HandleDispose(
             IInvocationOperation invocation,
             StateBuilder state,
-            AnalysisContext analysisContext)
+            AnalysisContext analysisContext,
+            bool collectUses)
         {
             int targetResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses: false);
             if (targetResource < 0)
@@ -451,7 +427,10 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return -1;
             }
 
-            analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), facts.Flags, isDispose: true);
+            if (collectUses)
+            {
+                analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), facts.Flags, isDispose: true);
+            }
             state.Transition(targetResource, OwnerStates.Released);
             return -1;
         }
@@ -459,7 +438,8 @@ namespace AnointedAutomation.Ownership.Analyzers
         private static int HandleMove(
             IInvocationOperation invocation,
             StateBuilder state,
-            AnalysisContext analysisContext)
+            AnalysisContext analysisContext,
+            bool collectUses)
         {
             int targetResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses: false);
             if (targetResource < 0)
@@ -473,7 +453,10 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return -1;
             }
 
-            analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), facts.Flags, isDispose: false);
+            if (collectUses)
+            {
+                analysisContext.RecordUse(invocation, invocation.Syntax.GetLocation(), facts.Flags, isDispose: false);
+            }
             if (facts.Flags.HasFlag(OwnerStates.Moved) || facts.Flags.HasFlag(OwnerStates.Released))
             {
                 return -1;
@@ -572,6 +555,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                     int transferred = GetResourceIdOfExpression(argument.Value, state, analysisContext, collectUses);
                     if (transferred >= 0)
                     {
+                        RecordTransferUse(argument.Value, transferred, state, analysisContext, collectUses);
                         state.Transition(transferred, OwnerStates.Moved);
                     }
 
@@ -617,6 +601,21 @@ namespace AnointedAutomation.Ownership.Analyzers
             if (block.BranchValue != null)
             {
                 ProcessOperation(block.BranchValue, state, analysisContext, collectUses);
+            }
+
+            // A return is the block's fall-through branch with Return semantics; IReturnOperation does not
+            // occur in a control-flow graph. For [ReturnsOwnership] methods, transition the returned resource
+            // to Moved so it is not reported as abandoned at exit.
+            if (block.FallThroughSuccessor is { } fallThrough && fallThrough.Semantics == ControlFlowBranchSemantics.Return
+                && analysisContext.Method != null
+                && analysisContext.Symbols.HasReturnsOwnership(analysisContext.Method)
+                && block.BranchValue != null)
+            {
+                int returnedResource = GetResourceIdOfExpression(block.BranchValue, state, analysisContext, collectUses: false);
+                if (returnedResource >= 0)
+                {
+                    state.Transition(returnedResource, OwnerStates.Moved);
+                }
             }
             state.ReleaseUsingResources();
             return state.ToState();
@@ -681,6 +680,11 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     return ownerResult;
                 }
+            }
+
+            if (TryHandleDisposeInvocation(invocation, state, analysisContext, collectUses))
+            {
+                return -1;
             }
 
             if (analysisContext.Symbols.HasReturnsOwnership(method))
@@ -759,11 +763,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             AnalysisContext analysisContext,
             bool collectUses)
         {
-            if (operation is IReturnOperation returnOperation)
-            {
-                return ProcessReturn(returnOperation, state, analysisContext);
-            }
-
             if (operation is IUsingDeclarationOperation usingDeclaration)
             {
                 ProcessUsingDeclaration(usingDeclaration, state, analysisContext, collectUses);
@@ -808,12 +807,12 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             if (!method.IsStatic && string.Equals(method.Name, "Move", StringComparison.Ordinal) && method.Parameters.Length == 0)
             {
-                return HandleMove(invocation, state, analysisContext);
+                return HandleMove(invocation, state, analysisContext, collectUses);
             }
 
             if (!method.IsStatic && string.Equals(method.Name, "Dispose", StringComparison.Ordinal) && method.Parameters.Length == 0)
             {
-                return HandleDispose(invocation, state, analysisContext);
+                return HandleDispose(invocation, state, analysisContext, collectUses);
             }
 
             if (method.IsStatic
@@ -866,32 +865,6 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
         }
 
-        private static int ProcessReturn(
-            IReturnOperation returnOperation,
-            StateBuilder state,
-            AnalysisContext analysisContext)
-        {
-            IOperation? returnedValue = returnOperation.ReturnedValue;
-            if (returnedValue == null)
-            {
-                return -1;
-            }
-
-            if (analysisContext.Method != null && analysisContext.Symbols.HasReturnsOwnership(analysisContext.Method))
-            {
-                int returnedResource = ProcessOperation(returnedValue, state, analysisContext, collectUses: false);
-                if (returnedResource >= 0)
-                {
-                    state.Transition(returnedResource, OwnerStates.Moved);
-                }
-            }
-            else
-            {
-                ProcessOperation(returnedValue, state, analysisContext, collectUses: true);
-            }
-            return -1;
-        }
-
         private static int ProcessSymbolReference(
             IOperation operation,
             ISymbol symbol,
@@ -923,15 +896,7 @@ namespace AnointedAutomation.Ownership.Analyzers
             AnalysisContext analysisContext,
             bool collectUses)
         {
-            foreach (IVariableDeclaratorOperation declarator in GetDeclarators(usingDeclaration))
-            {
-                ProcessDeclarator(declarator, state, analysisContext, collectUses);
-                int resourceId = state.GetBinding(declarator.Symbol);
-                if (resourceId >= 0)
-                {
-                    state.AddUsingResource(resourceId);
-                }
-            }
+            throw new InvalidOperationException("DEBUG ProcessUsingDeclaration called");
         }
 
         private static int ProcessVariableDeclaration(
@@ -958,6 +923,27 @@ namespace AnointedAutomation.Ownership.Analyzers
                 default:
                     return -1;
             }
+        }
+
+        private static void RecordTransferUse(
+            IOperation operation,
+            int resourceId,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (!collectUses)
+            {
+                return;
+            }
+
+            ResourceFacts? facts = state.GetFacts(resourceId);
+            if (facts == null)
+            {
+                return;
+            }
+
+            analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), facts.Flags, isDispose: false);
         }
 
         private static bool StateEquals(OwnershipState first, OwnershipState second)
@@ -1039,6 +1025,32 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             symbol = null!;
             return false;
+        }
+
+        private static bool TryHandleDisposeInvocation(
+            IInvocationOperation invocation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            IMethodSymbol method = invocation.TargetMethod;
+            if (invocation.Instance == null
+                || !string.Equals(method.Name, "Dispose", StringComparison.Ordinal)
+                || method.Parameters.Length != 0)
+            {
+                return false;
+            }
+
+            // Treat IDisposable.Dispose on an Owner<T> instance (e.g. the implicit Dispose from a `using`)
+            // as a release when the instance resolves to a tracked Owner<T> resource.
+            int targetResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses: false);
+            if (targetResource < 0)
+            {
+                return false;
+            }
+
+            HandleDispose(invocation, state, analysisContext, collectUses);
+            return true;
         }
 
         private sealed class AnalysisContext

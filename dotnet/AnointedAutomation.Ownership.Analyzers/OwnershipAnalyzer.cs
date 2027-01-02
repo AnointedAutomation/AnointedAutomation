@@ -2,10 +2,12 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.FlowAnalysis;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace AnointedAutomation.Ownership.Analyzers
 {
@@ -82,7 +84,17 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
+            // OperationBlocks[0] is not always the method body: when a parameter carries an attribute or a default
+            // value, the first block is that attribute or initializer. Analyse the block whose operation is the body.
+            IOperation? bodyOperation = context.OperationBlocks
+                .FirstOrDefault(operation => operation is IBlockOperation);
+
+            if (bodyOperation == null)
+            {
+                return;
+            }
+
+            ControlFlowGraph cfg = context.GetControlFlowGraph(bodyOperation);
             OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
 
             foreach (IOwnershipRule rule in Rules)
