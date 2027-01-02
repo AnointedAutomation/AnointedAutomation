@@ -68,6 +68,18 @@ namespace AnointedAutomation.Ownership
         };
 
         /// <summary>
+        /// Proves acquiring a lease via await does not report at that acquiring await.
+        /// </summary>
+        [Fact]
+        public async Task AcquireAwaitDoesNotReport_Clean()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        ReadLease<Resource> r = await Task.FromResult(TestAssets.Take<Resource>());\n        await Task.Yield();\n        r.Dispose();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
         /// Proves an await using of a lease is reported at the declaration.
         /// </summary>
         [Fact]
@@ -75,6 +87,54 @@ namespace AnointedAutomation.Ownership
         {
             string source = Create(
                 "public async Task M()\n    {\n        await using var {|AA1009:lease|} = TestAssets.Take<Resource>();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves an await using statement form is reported at the declaration.
+        /// </summary>
+        [Fact]
+        public async Task AwaitUsingStatementForm_ReportsAtDeclaration()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        await using (ReadLease<Resource> r = TestAssets.Take<Resource>()) {|AA1009:|}\n        {\n        }\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves a lease ended by an early return does not report at a subsequent await.
+        /// </summary>
+        [Fact]
+        public async Task EarlyReturnEndsLease_Clean()
+        {
+            string source = Create(
+                "public async Task M(bool cond)\n    {\n        if (cond)\n        {\n            using ReadLease<Resource> r = TestAssets.Take<Resource>();\n            return;\n        }\n        await Task.Yield();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves an 'is' pattern check does not break the rule.
+        /// </summary>
+        [Fact]
+        public async Task IsPatternDoesNotBreak_Clean()
+        {
+            string source = Create(
+                "public async Task M(bool cond)\n    {\n        ReadLease<Resource> r = TestAssets.Take<Resource>();\n        if (r is not null)\n        {\n            r.Dispose();\n        }\n        await Task.Yield();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves lambda bodies do not inherit outer leases; an await in a lambda does not report outer leases.
+        /// </summary>
+        [Fact]
+        public async Task LambdaDoesNotInheritOuterLeases_Clean()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        ReadLease<Resource> r = TestAssets.Take<Resource>();\n        Func<Task> lambda = async () =>\n        {\n            await Task.Yield();\n        };\n        await lambda();\n        r.Dispose();\n    }");
 
             await VerifyAsync(source);
         }
@@ -104,6 +164,18 @@ namespace AnointedAutomation.Ownership
         }
 
         /// <summary>
+        /// Proves a lease carried around a loop and live across an await is reported.
+        /// </summary>
+        [Fact]
+        public async Task LeaseCarriedAroundLoop_ReportsAtAwait()
+        {
+            string source = Create(
+                "public async Task M(bool cond)\n    {\n        ReadLease<Resource> r = default;\n        while (cond)\n        {\n            r = TestAssets.Take<Resource>();\n            {|AA1009:await Task.Yield()|};\n        }\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
         /// Proves a lease disposed before the await and a new lease taken after the await are clean.
         /// </summary>
         [Fact]
@@ -122,7 +194,19 @@ namespace AnointedAutomation.Ownership
         public async Task LeaseLiveOnOneBranchThenAwait_AA1009()
         {
             string source = Create(
-                "public bool cond;\n        public async Task M()\n        {\n            ReadLease<Resource> read = TestAssets.Take<Resource>();\n            if (cond)\n            {\n                read = TestAssets.Take<Resource>();\n            }\n            {|AA1009:await Task.Yield()|};\n            read.Dispose();\n        }");
+                "public bool cond;\n        public async Task M()\n        {\n            ReadLease<Resource> read = TestAssets.Take<Resource>();\n            if (cond)\n            {\n                read = TestAssets.Take<Resource>();\n            }\n            {|AA1009:await Task.Yield()|};\n            read.Dispose();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves a null-conditional Dispose call ends the lease.
+        /// </summary>
+        [Fact]
+        public async Task NullConditionalDispose_EndsLease_Clean()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        ReadLease<Resource> r = TestAssets.Take<Resource>();\n        r?.Dispose();\n        await Task.Yield();\n    }");
 
             await VerifyAsync(source);
         }
@@ -135,6 +219,42 @@ namespace AnointedAutomation.Ownership
         {
             string source = Create(
                 "public async Task M(Owner<Resource> owner)\n    {\n        Owner<Resource> copy = owner;\n        await Task.Yield();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves a lease reacquired by assignment after dispose is reported at the next await.
+        /// </summary>
+        [Fact]
+        public async Task ReassignmentAfterDispose_ReportsAtAwait()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        ReadLease<Resource> r = TestAssets.Take<Resource>();\n        r.Dispose();\n        r = TestAssets.Take<Resource>();\n        {|AA1009:await Task.Yield()|};\n        r.Dispose();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves a lease ended by a using block scope does not report at a subsequent await.
+        /// </summary>
+        [Fact]
+        public async Task UsingBlockScopeEndsLease_Clean()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        using (ReadLease<Resource> r = TestAssets.Take<Resource>()) { }\n        await Task.Yield();\n    }");
+
+            await VerifyAsync(source);
+        }
+
+        /// <summary>
+        /// Proves a lease ended by a using declaration scope does not report at a subsequent await.
+        /// </summary>
+        [Fact]
+        public async Task UsingDeclarationScopeEndsLease_Clean()
+        {
+            string source = Create(
+                "public async Task M()\n    {\n        using ReadLease<Resource> r = TestAssets.Take<Resource>();\n        await Task.Yield();\n    }");
 
             await VerifyAsync(source);
         }
