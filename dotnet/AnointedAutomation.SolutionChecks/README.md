@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-AA0020 finds repeated C# declarations within and across projects of a solution. The command uses the installed .NET 10 SDK to evaluate the MSBuild project graph and reads its C# Compile items. It only needs to run once per solution. Existing Roslyn rules continue to run inside each project.
+AA0200 finds repeated C# declarations within and across projects of a solution. The command uses the installed .NET 10 SDK to evaluate the MSBuild project graph and reads its C# Compile items. It only needs to run once per solution. Existing Roslyn rules continue to run inside each project.
 
 ## Build and run
 
@@ -25,11 +25,11 @@ The solution imports [Directory.Solution.targets](../Directory.Solution.targets)
 
 ## Enforcement
 
-Every match emits an AA0020 error with both source locations. The scanner reports the number of duplicate declarations, returns 1 for duplicates and 0 for a clean scan. Invalid invocations and evaluation failures also return a nonzero status. There is no exception list. Move intentional shared code to one implementation, using a package named for the feature, such as `AnointedAutomation.WebCrawling` for the crawler catalog.
+Every match emits an AA0200 error with both source locations. The scanner reports the number of duplicate declarations, returns 1 for duplicates and 0 for a clean scan. Invalid invocations and evaluation failures also return a nonzero status. There is no exception list. Move intentional shared code to one implementation, using a package named for the feature, such as `AnointedAutomation.WebCrawling` for the crawler catalog.
 
 ## GitHub enforcement
 
-The Solution duplicates workflow runs on pushes, pull requests and merge groups without path filters. The job named `AA0020 solution duplicates` tests the scanner and checks the solution in Release. To require it before merging into develop or master, import [.github/rulesets/solution-duplicates.json](../../.github/rulesets/solution-duplicates.json) under repository Settings → Rules → Rulesets. The ruleset must be active on GitHub. Committing the JSON alone does not enforce it.
+The Solution duplicates workflow runs on pushes, pull requests and merge groups without path filters. The job named `AA0200 solution duplicates` tests the scanner and checks the solution in Release. To require it before merging into develop or master, import [.github/rulesets/solution-duplicates.json](../../.github/rulesets/solution-duplicates.json) under repository Settings → Rules → Rulesets. The ruleset must be active on GitHub. Committing the JSON alone does not enforce it.
 
 ## Test
 

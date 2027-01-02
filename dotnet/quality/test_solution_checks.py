@@ -57,7 +57,7 @@ class SolutionChecks(unittest.TestCase):
             other.write_text("class Other {\n/* copy */ " + renamed + "}")
             duplicate = self.run_build()
             self.assertNotEqual(duplicate.returncode, 0, duplicate.stdout)
-            for expected in ("error AA0020", "First.cs(1)", "Other.cs(2)"):
+            for expected in ("error AA0200", "First.cs(1)", "Other.cs(2)"):
                 self.assertIn(expected, duplicate.stdout)
             exe = root / TOOL / "AnointedAutomation.SolutionChecks.dll"
             result = subprocess.run(["dotnet", exe, "Test.slnx", "Release"], cwd=root,
@@ -66,7 +66,7 @@ class SolutionChecks(unittest.TestCase):
             other.write_text("class Other {}")
             fixed = self.run_build()
             self.assertEqual(fixed.returncode, 0, fixed.stdout)
-            self.assertIn("AA0020 duplicate declarations: 0", fixed.stdout)
+            self.assertIn("AA0200 duplicate declarations: 0", fixed.stdout)
             other.write_text(other.read_text() + "\nenum Colors { Red, Blue }")
             with (root / "A/First.cs").open("a") as source:
                 source.write("\nenum Colors { Red, Blue }")
@@ -75,9 +75,9 @@ class SolutionChecks(unittest.TestCase):
                     "class " + folder + "Options { public const int MaxRequests = 32; }")
             more = self.run_build()
             self.assertNotEqual(more.returncode, 0)
-            self.assertIn("error AA0020: Colors", more.stdout)
-            self.assertIn("error AA0020: MaxRequests", more.stdout)
-            self.assertNotIn("error AA0020: Calculate", more.stdout)
+            self.assertIn("error AA0200: Colors", more.stdout)
+            self.assertIn("error AA0200: MaxRequests", more.stdout)
+            self.assertNotIn("error AA0200: Calculate", more.stdout)
 
 
 if __name__ == "__main__":

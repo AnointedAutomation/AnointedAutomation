@@ -31,7 +31,7 @@ public sealed class ScannerTests
             int first = RunAndCapture(solution, "Release", out string stdout, out _);
             Assert.Equal(1, first);
 
-            Assert.Contains("AA0020 duplicate declarations: 2", stdout);
+            Assert.Contains("AA0035 duplicate declarations: 2", stdout);
             int second = RunAndCapture(solution, "Release", out _, out _);
             Assert.Equal(1, second);
         }

@@ -240,10 +240,10 @@ internal sealed class Scanner
             ends[site.File] = Math.Max(previousEnd, site.End);
             if (site.Block && site.Offset < previousEnd) continue;
             string prefix = site.Block ? "block in " : string.Empty;
-            _stderr.WriteLine($"{site.File}({site.Line}): error AA0020: {prefix}{site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
+            _stderr.WriteLine($"{site.File}({site.Line}): error AA0035: {prefix}{site.Member} duplicates {other.Member} at {other.File}({other.Line}) [{site.Project}]");
             failures++;
         }
-        _stdout.WriteLine($"AA0020 duplicate declarations: {failures}");
+        _stdout.WriteLine($"AA0035 duplicate declarations: {failures}");
         return failures == 0 ? 0 : 1;
     }
 
