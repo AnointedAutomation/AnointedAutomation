@@ -26,5 +26,8 @@
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.ETL\AnointedAutomation.ETL.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\AnointedAutomation.ETL\ExportColumnMaps\*.json" Link="ExportColumnMaps\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>
