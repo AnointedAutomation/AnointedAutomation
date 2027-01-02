@@ -109,27 +109,21 @@ namespace AnointedAutomation.ETL.Recipes
         /// <summary>Gets the stable recipe id.</summary>
         public string Id { get; }
 
-        /// <summary>Gets the recipe version.</summary>
-        public string Version { get; }
+        /// <summary>Gets the inputs with their column mappings.</summary>
+        public IReadOnlyList<RecipeInput> Inputs { get; }
 
         /// <summary>Gets the display name.</summary>
         public string Name { get; }
 
-        /// <summary>Gets the inputs with their column mappings.</summary>
-        public IReadOnlyList<RecipeInput> Inputs { get; }
+        /// <summary>Gets the named outputs with their columns.</summary>
+        public IReadOnlyList<RecipeOutput> Outputs { get; }
 
         /// <summary>Gets the parameters with defaults and bounds.</summary>
         public IReadOnlyList<RecipeParameter> Parameters { get; }
 
-        /// <summary>Gets the named outputs with their columns.</summary>
-        public IReadOnlyList<RecipeOutput> Outputs { get; }
+        /// <summary>Gets the recipe version.</summary>
+        public string Version { get; }
 
-        /// <summary>
-        /// Parses a recipe from its editable JSON text.
-        /// </summary>
-        /// <param name="json">The recipe JSON.</param>
-        /// <returns>The validated specification.</returns>
-        /// <exception cref="ArgumentException">The JSON is malformed or the specification is invalid.</exception>
         /// <summary>
         /// Returns a stable hash over the identity, inputs, column mappings, parameters and outputs. Paths and
         /// input contents are excluded from this hash; the plan fingerprint covers contents and parameters.
@@ -220,6 +214,39 @@ namespace AnointedAutomation.ETL.Recipes
             return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
         }
 
+        /// <summary>
+        /// Loads a recipe from a JSON file.
+        /// </summary>
+        /// <param name="path">The recipe file path.</param>
+        /// <returns>The validated specification.</returns>
+        /// <exception cref="ArgumentException">The file cannot be read or the specification is invalid.</exception>
+        public static RecipeSpec LoadFromFile(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new ArgumentException("The recipe path must not be empty.", nameof(path));
+            }
+
+            try
+            {
+                return Parse(File.ReadAllText(path));
+            }
+            catch (IOException exception)
+            {
+                throw new ArgumentException("The recipe file '" + path + "' cannot be read: " + exception.Message, nameof(path), exception);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                throw new ArgumentException("The recipe file '" + path + "' cannot be read: " + exception.Message, nameof(path), exception);
+            }
+        }
+
+        /// <summary>
+        /// Parses a recipe from its editable JSON text.
+        /// </summary>
+        /// <param name="json">The recipe JSON.</param>
+        /// <returns>The validated specification.</returns>
+        /// <exception cref="ArgumentException">The JSON is malformed or the specification is invalid.</exception>
         public static RecipeSpec Parse(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -251,33 +278,6 @@ namespace AnointedAutomation.ETL.Recipes
                 ReadInputs(root, nameof(json)),
                 ReadParameters(root, nameof(json)),
                 ReadOutputs(root, nameof(json)));
-        }
-
-        /// <summary>
-        /// Loads a recipe from a JSON file.
-        /// </summary>
-        /// <param name="path">The recipe file path.</param>
-        /// <returns>The validated specification.</returns>
-        /// <exception cref="ArgumentException">The file cannot be read or the specification is invalid.</exception>
-        public static RecipeSpec LoadFromFile(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("The recipe path must not be empty.", nameof(path));
-            }
-
-            try
-            {
-                return Parse(File.ReadAllText(path));
-            }
-            catch (IOException exception)
-            {
-                throw new ArgumentException("The recipe file '" + path + "' cannot be read: " + exception.Message, nameof(path), exception);
-            }
-            catch (UnauthorizedAccessException exception)
-            {
-                throw new ArgumentException("The recipe file '" + path + "' cannot be read: " + exception.Message, nameof(path), exception);
-            }
         }
 
         /// <summary>
@@ -342,94 +342,6 @@ namespace AnointedAutomation.ETL.Recipes
             return copy;
         }
 
-        private static void EnsureUniqueIds(
-            List<RecipeInput> inputs,
-            List<RecipeParameter> parameters,
-            List<RecipeOutput> outputs)
-        {
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-            for (int index = 0; index < inputs.Count; index++)
-            {
-                if (!ids.Add(inputs[index].Id))
-                {
-                    throw new ArgumentException("The id '" + inputs[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(inputs));
-                }
-            }
-
-            for (int index = 0; index < parameters.Count; index++)
-            {
-                if (!ids.Add(parameters[index].Id))
-                {
-                    throw new ArgumentException("The id '" + parameters[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(parameters));
-                }
-            }
-
-            for (int index = 0; index < outputs.Count; index++)
-            {
-                if (!ids.Add(outputs[index].Id))
-                {
-                    throw new ArgumentException("The id '" + outputs[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(outputs));
-                }
-            }
-        }
-
-        private static void WriteInput(Utf8JsonWriter writer, RecipeInput input)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("id", input.Id);
-            writer.WriteString("kind", input.Kind);
-            writer.WriteString("path", input.Path);
-            writer.WritePropertyName("columns");
-            writer.WriteStartObject();
-            foreach (KeyValuePair<string, string> column in input.Columns.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-            {
-                writer.WriteString(column.Key, column.Value);
-            }
-
-            writer.WriteEndObject();
-            writer.WriteEndObject();
-        }
-
-        private static List<RecipeParameter> CopyParameters(IReadOnlyList<RecipeParameter> parameters)
-        {
-            List<RecipeParameter> copy = new List<RecipeParameter>(parameters.Count);
-            for (int index = 0; index < parameters.Count; index++)
-            {
-                RecipeParameter parameter = parameters[index];
-                if (parameter == null)
-                {
-                    throw new ArgumentException("The parameter at index " + index + " is null.", nameof(parameters));
-                }
-
-                copy.Add(parameter);
-            }
-
-            return copy;
-        }
-
-        private static void WriteParameter(Utf8JsonWriter writer, RecipeParameter parameter)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("id", parameter.Id);
-            writer.WriteString("type", parameter.Type);
-            if (parameter.Default != null)
-            {
-                writer.WriteString("default", parameter.Default);
-            }
-
-            if (parameter.Min != null)
-            {
-                writer.WriteString("min", parameter.Min);
-            }
-
-            if (parameter.Max != null)
-            {
-                writer.WriteString("max", parameter.Max);
-            }
-
-            writer.WriteEndObject();
-        }
-
         private static List<RecipeOutput> CopyOutputs(IReadOnlyList<RecipeOutput> outputs)
         {
             List<RecipeOutput> copy = new List<RecipeOutput>(outputs.Count);
@@ -447,39 +359,6 @@ namespace AnointedAutomation.ETL.Recipes
             return copy;
         }
 
-        private static void WriteOutput(Utf8JsonWriter writer, RecipeOutput output)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("id", output.Id);
-            writer.WriteString("kind", output.Kind);
-            writer.WritePropertyName("columns");
-            writer.WriteStartArray();
-            for (int index = 0; index < output.Columns.Count; index++)
-            {
-                writer.WriteStringValue(output.Columns[index]);
-            }
-
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
-        private static List<RecipeInput> CopyInputs(IReadOnlyList<RecipeInput> inputs)
-        {
-            List<RecipeInput> copy = new List<RecipeInput>(inputs.Count);
-            for (int index = 0; index < inputs.Count; index++)
-            {
-                RecipeInput input = inputs[index];
-                if (input == null)
-                {
-                    throw new ArgumentException("The input at index " + index + " is null.", nameof(inputs));
-                }
-
-                copy.Add(input);
-            }
-
-            return copy;
-        }
-
         private static List<RecipeParameter> CopyParameters(IReadOnlyList<RecipeParameter> parameters)
         {
             List<RecipeParameter> copy = new List<RecipeParameter>(parameters.Count);
@@ -492,23 +371,6 @@ namespace AnointedAutomation.ETL.Recipes
                 }
 
                 copy.Add(parameter);
-            }
-
-            return copy;
-        }
-
-        private static List<RecipeOutput> CopyOutputs(IReadOnlyList<RecipeOutput> outputs)
-        {
-            List<RecipeOutput> copy = new List<RecipeOutput>(outputs.Count);
-            for (int index = 0; index < outputs.Count; index++)
-            {
-                RecipeOutput output = outputs[index];
-                if (output == null)
-                {
-                    throw new ArgumentException("The output at index " + index + " is null.", nameof(outputs));
-                }
-
-                copy.Add(output);
             }
 
             return copy;
@@ -543,7 +405,9 @@ namespace AnointedAutomation.ETL.Recipes
                     throw new ArgumentException("The id '" + outputs[index].Id + "' is used more than once by inputs, parameters or outputs.", nameof(outputs));
                 }
             }
+        }
 
+        private static bool IsValidVersion(string version)
         {
             if (string.IsNullOrWhiteSpace(version))
             {
@@ -575,50 +439,6 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return true;
-        }
-
-        private static string RequireString(JsonObject root, string propertyName, string parameterName)
-        {
-            JsonNode? node = root[propertyName];
-            if (node == null)
-            {
-                throw new ArgumentException("The recipe JSON is missing '" + propertyName + "'.", parameterName);
-            }
-
-            string value = node.GetValue<string>();
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new ArgumentException("The recipe JSON '" + propertyName + "' must not be empty.", parameterName);
-            }
-
-            return value;
-        }
-
-        private static List<RecipeInput> ReadInputs(JsonObject root, string parameterName)
-        {
-            List<RecipeInput> inputs = new List<RecipeInput>();
-            JsonNode? node = root["inputs"];
-            if (node == null || node.GetValueKind() != JsonValueKind.Array)
-            {
-                throw new ArgumentException("The recipe JSON needs an 'inputs' array.", parameterName);
-            }
-
-            foreach (JsonNode? item in node.AsArray())
-            {
-                JsonObject input = item!.AsObject();
-                string id = RequireString(input, "id", parameterName);
-                string kind = RequireString(input, "kind", parameterName);
-                if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
-                {
-                    throw new ArgumentException("The input '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
-                }
-
-                string path = RequireString(input, "path", parameterName);
-                Dictionary<string, string> columns = ReadColumns(input, parameterName);
-                inputs.Add(new RecipeInput(id, kind, path, columns));
-            }
-
-            return inputs;
         }
 
         private static Dictionary<string, string> ReadColumns(JsonObject input, string parameterName)
@@ -655,6 +475,81 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return columns;
+        }
+
+        private static List<RecipeInput> ReadInputs(JsonObject root, string parameterName)
+        {
+            List<RecipeInput> inputs = new List<RecipeInput>();
+            JsonNode? node = root["inputs"];
+            if (node == null || node.GetValueKind() != JsonValueKind.Array)
+            {
+                throw new ArgumentException("The recipe JSON needs an 'inputs' array.", parameterName);
+            }
+
+            foreach (JsonNode? item in node.AsArray())
+            {
+                JsonObject input = item!.AsObject();
+                string id = RequireString(input, "id", parameterName);
+                string kind = RequireString(input, "kind", parameterName);
+                if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("The input '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
+                }
+
+                string path = RequireString(input, "path", parameterName);
+                Dictionary<string, string> columns = ReadColumns(input, parameterName);
+                inputs.Add(new RecipeInput(id, kind, path, columns));
+            }
+
+            return inputs;
+        }
+
+        private static List<RecipeOutput> ReadOutputs(JsonObject root, string parameterName)
+        {
+            List<RecipeOutput> outputs = new List<RecipeOutput>();
+            JsonNode? node = root["outputs"];
+            if (node == null || node.GetValueKind() != JsonValueKind.Array)
+            {
+                throw new ArgumentException("The recipe JSON needs an 'outputs' array.", parameterName);
+            }
+
+            foreach (JsonNode? item in node.AsArray())
+            {
+                JsonObject output = item!.AsObject();
+                string id = RequireString(output, "id", parameterName);
+                string kind = RequireString(output, "kind", parameterName);
+                if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("The output '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
+                }
+
+                JsonNode? columnsNode = output["columns"];
+                if (columnsNode == null || columnsNode.GetValueKind() != JsonValueKind.Array)
+                {
+                    throw new ArgumentException("The output '" + id + "' needs a 'columns' array.", parameterName);
+                }
+
+                List<string> columns = new List<string>();
+                foreach (JsonNode? column in columnsNode.AsArray())
+                {
+                    if (column == null)
+                    {
+                        throw new ArgumentException("The output '" + id + "' has a null column.", parameterName);
+                    }
+
+                    string name = column.GetValue<string>() ?? throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
+                    }
+
+                    columns.Add(name);
+                }
+
+                outputs.Add(new RecipeOutput(id, kind, columns));
+            }
+
+            return outputs;
         }
 
         private static List<RecipeParameter> ReadParameters(JsonObject root, string parameterName)
@@ -708,52 +603,77 @@ namespace AnointedAutomation.ETL.Recipes
             return parameters;
         }
 
-        private static List<RecipeOutput> ReadOutputs(JsonObject root, string parameterName)
+        private static string RequireString(JsonObject root, string propertyName, string parameterName)
         {
-            List<RecipeOutput> outputs = new List<RecipeOutput>();
-            JsonNode? node = root["outputs"];
-            if (node == null || node.GetValueKind() != JsonValueKind.Array)
+            JsonNode? node = root[propertyName];
+            if (node == null)
             {
-                throw new ArgumentException("The recipe JSON needs an 'outputs' array.", parameterName);
+                throw new ArgumentException("The recipe JSON is missing '" + propertyName + "'.", parameterName);
             }
 
-            foreach (JsonNode? item in node.AsArray())
+            string value = node.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(value))
             {
-                JsonObject output = item!.AsObject();
-                string id = RequireString(output, "id", parameterName);
-                string kind = RequireString(output, "kind", parameterName);
-                if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
-                {
-                    throw new ArgumentException("The output '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
-                }
-
-                JsonNode? columnsNode = output["columns"];
-                if (columnsNode == null || columnsNode.GetValueKind() != JsonValueKind.Array)
-                {
-                    throw new ArgumentException("The output '" + id + "' needs a 'columns' array.", parameterName);
-                }
-
-                List<string> columns = new List<string>();
-                foreach (JsonNode? column in columnsNode.AsArray())
-                {
-                    if (column == null)
-                    {
-                        throw new ArgumentException("The output '" + id + "' has a null column.", parameterName);
-                    }
-
-                    string name = column.GetValue<string>() ?? throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
-                    if (string.IsNullOrWhiteSpace(name))
-                    {
-                        throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
-                    }
-
-                    columns.Add(name);
-                }
-
-                outputs.Add(new RecipeOutput(id, kind, columns));
+                throw new ArgumentException("The recipe JSON '" + propertyName + "' must not be empty.", parameterName);
             }
 
-            return outputs;
+            return value;
+        }
+
+        private static void WriteInput(Utf8JsonWriter writer, RecipeInput input)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", input.Id);
+            writer.WriteString("kind", input.Kind);
+            writer.WriteString("path", input.Path);
+            writer.WritePropertyName("columns");
+            writer.WriteStartObject();
+            foreach (KeyValuePair<string, string> column in input.Columns.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+            {
+                writer.WriteString(column.Key, column.Value);
+            }
+
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        private static void WriteOutput(Utf8JsonWriter writer, RecipeOutput output)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", output.Id);
+            writer.WriteString("kind", output.Kind);
+            writer.WritePropertyName("columns");
+            writer.WriteStartArray();
+            for (int index = 0; index < output.Columns.Count; index++)
+            {
+                writer.WriteStringValue(output.Columns[index]);
+            }
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        private static void WriteParameter(Utf8JsonWriter writer, RecipeParameter parameter)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", parameter.Id);
+            writer.WriteString("type", parameter.Type);
+            if (parameter.Default != null)
+            {
+                writer.WriteString("default", parameter.Default);
+            }
+
+            if (parameter.Min != null)
+            {
+                writer.WriteString("min", parameter.Min);
+            }
+
+            if (parameter.Max != null)
+            {
+                writer.WriteString("max", parameter.Max);
+            }
+
+            writer.WriteEndObject();
         }
     }
 
@@ -992,6 +912,21 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static decimal MaximumOrDefault(string? max)
+        {
+            return max != null && decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MaxValue;
+        }
+
+        private static bool MaximumOrDefaultBool(string? max)
+        {
+            return max != null && bool.TryParse(max, out bool parsed) && parsed;
+        }
+
+        private static int MaximumOrDefaultInt(string? max)
+        {
+            return max != null && int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MaxValue;
+        }
+
         private static bool MinimumIsGreater(decimal value, decimal minimum, decimal maximum)
         {
             return value < minimum || value > maximum;
@@ -1002,29 +937,14 @@ namespace AnointedAutomation.ETL.Recipes
             return min != null && decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MinValue;
         }
 
-        private static decimal MaximumOrDefault(string? max)
-        {
-            return max != null && decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MaxValue;
-        }
-
-        private static int MinimumOrDefaultInt(string? min)
-        {
-            return min != null && int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MinValue;
-        }
-
-        private static int MaximumOrDefaultInt(string? max)
-        {
-            return max != null && int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MaxValue;
-        }
-
         private static bool MinimumOrDefaultBool(string? min)
         {
             return min != null && bool.TryParse(min, out bool parsed) && parsed;
         }
 
-        private static bool MaximumOrDefaultBool(string? max)
+        private static int MinimumOrDefaultInt(string? min)
         {
-            return max != null && bool.TryParse(max, out bool parsed) && parsed;
+            return min != null && int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MinValue;
         }
     }
 

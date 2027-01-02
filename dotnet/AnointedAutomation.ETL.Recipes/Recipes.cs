@@ -81,12 +81,10 @@ namespace AnointedAutomation.ETL.Recipes
                 throw new RecipeInputException("The recipe id must not be empty.");
             }
 
-            for (int index = 0; index < definitions.Count; index++)
+            RecipeDefinition? match = definitions.FirstOrDefault(definition => string.Equals(definition.Spec.Id, id, StringComparison.Ordinal));
+            if (match != null)
             {
-                if (string.Equals(definitions[index].Spec.Id, id, StringComparison.Ordinal))
-                {
-                    return definitions[index];
-                }
+                return match;
             }
 
             throw new RecipeInputException("The recipe '" + id + "' is not available. Available recipes: " + string.Join(", ", definitions.Select(definition => definition.Spec.Id)) + ".");
