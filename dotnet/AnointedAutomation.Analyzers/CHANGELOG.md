@@ -11,7 +11,7 @@
 
 ## 1.2.1
 
-- Internal refactor: move the symbol-type helper into SymbolTypes and the build_property.IsTestProject key into AnalyzerPropertyKeys; no public rule, diagnostic, option or behavior changed.
+- Internal refactor.
 
 ## 1.2.0
 

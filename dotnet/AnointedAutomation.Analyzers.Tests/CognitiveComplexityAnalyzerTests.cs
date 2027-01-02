@@ -111,7 +111,7 @@ class C
             string source = @"
 class C
 {
-    void M()
+    void {|AA0020:M|}()
     {
         if (true) { } // 1
         if (true) { } // 1
