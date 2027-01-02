@@ -46,7 +46,8 @@ class Test
     void M()
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Parallel.Invoke(() => {|AA1013:owner|}.Value.Touch(), () => {|AA1013:owner|}.Value.Touch());
+        Parallel.Invoke(() => {|AA1013:owner|}.Value.Touch());
+        owner.Value.Touch();
     }
 }
 ";
