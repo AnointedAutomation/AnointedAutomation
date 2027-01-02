@@ -56,112 +56,112 @@ namespace AnointedAutomation.ETL.Recipes
             RecipeOutput cleanOutput = RecipeSupport.RequireOutput(context, "clean");
             RecipeOutput discrepancyOutput = RecipeSupport.RequireOutput(context, "discrepancies");
             RecipeOutput quarantineOutput = RecipeSupport.RequireOutput(context, "quarantine");
-
-            decimal tolerancePercent = context.Parameters.GetDecimal("priceTolerancePercent");
-            HashSet<string> allowedCurrencies = ParseCurrencies(context.Parameters.GetString("allowedCurrencies"));
-            Dictionary<string, CatalogEntry> catalogRows = ReadCatalog(catalog);
-            HashSet<string> seenSkus = new HashSet<string>(StringComparer.Ordinal);
-            List<IReadOnlyDictionary<string, object?>> cleanRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<IReadOnlyDictionary<string, object?>> discrepancyRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<IReadOnlyDictionary<string, object?>> quarantineRows = new List<IReadOnlyDictionary<string, object?>>();
-            long total = 0;
-            long duplicateSku = 0;
-            long invalidPrice = 0;
-            long missingSku = 0;
-            long newSku = 0;
-            long priceChanged = 0;
-            long unknownCurrency = 0;
-            long withinTolerance = 0;
-
+            CleanupState state = new CleanupState(
+                cleanOutput,
+                discrepancyOutput,
+                quarantineOutput,
+                ParseCurrencies(context.Parameters.GetString("allowedCurrencies")),
+                ReadCatalog(catalog),
+                context.Parameters.GetDecimal("priceTolerancePercent"));
             for (int index = 0; index < supplier.Count; index++)
             {
-                IReadOnlyDictionary<string, string?> row = supplier.Rows[index];
-                total++;
-                string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
-                string name = Trim(Table.Get(row, "name"));
-                string unit = Trim(Table.Get(row, "unit")).ToLowerInvariant();
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, "currency"));
-                string priceText = Trim(Table.Get(row, "price"));
-
-                if (sku.Length == 0)
-                {
-                    missingSku++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, sku, currency, priceText, "missing-sku"));
-                    continue;
-                }
-
-                if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal price))
-                {
-                    invalidPrice++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, sku, currency, priceText, "invalid-price"));
-                    continue;
-                }
-
-                if (!allowedCurrencies.Contains(currency))
-                {
-                    unknownCurrency++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, sku, currency, priceText, "unknown-currency"));
-                    continue;
-                }
-
-                if (!seenSkus.Add(sku))
-                {
-                    duplicateSku++;
-                    quarantineRows.Add(QuarantineRow(quarantineOutput, sku, currency, priceText, "duplicate-sku"));
-                    continue;
-                }
-
-                if (!catalogRows.TryGetValue(sku, out CatalogEntry? entry))
-                {
-                    newSku++;
-                    discrepancyRows.Add(PriceRow(discrepancyOutput, sku, name, unit, currency, price, null, string.Empty, "new-sku"));
-                    continue;
-                }
-
-                decimal difference = price - entry.ReferencePrice;
-                decimal percent = entry.ReferencePrice == 0m
-                    ? (difference == 0m ? 0m : 100m)
-                    : (difference / entry.ReferencePrice) * 100m;
-                bool changed = price != entry.ReferencePrice;
-                if (changed)
-                {
-                    priceChanged++;
-                }
-
-                decimal absolutePercent = Math.Abs(percent);
-                string changeText = RecipeSupport.FormatMoney(percent);
-                if (absolutePercent <= tolerancePercent)
-                {
-                    withinTolerance++;
-                    cleanRows.Add(PriceRow(cleanOutput, sku, name, unit, currency, price, entry.ReferencePrice, changeText, string.Empty));
-                }
-                else
-                {
-                    discrepancyRows.Add(PriceRow(discrepancyOutput, sku, name, unit, currency, price, entry.ReferencePrice, changeText, "price-outside-tolerance"));
-                }
+                state.Total++;
+                ProcessRow(supplier.Rows[index], state);
             }
 
             Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
             {
-                ["clean"] = cleanRows.Count,
-                ["discrepancy"] = discrepancyRows.Count,
-                ["duplicateSku"] = duplicateSku,
-                ["invalidPrice"] = invalidPrice,
-                ["missingSku"] = missingSku,
-                ["newSku"] = newSku,
-                ["priceChanged"] = priceChanged,
-                ["quarantine"] = quarantineRows.Count,
-                ["total"] = total,
-                ["unknownCurrency"] = unknownCurrency,
-                ["withinTolerance"] = withinTolerance
+                ["clean"] = state.CleanRows.Count,
+                ["discrepancy"] = state.DiscrepancyRows.Count,
+                ["duplicateSku"] = state.DuplicateSku,
+                ["invalidPrice"] = state.InvalidPrice,
+                ["missingSku"] = state.MissingSku,
+                ["newSku"] = state.NewSku,
+                ["priceChanged"] = state.PriceChanged,
+                ["quarantine"] = state.QuarantineRows.Count,
+                ["total"] = state.Total,
+                ["unknownCurrency"] = state.UnknownCurrency,
+                ["withinTolerance"] = state.WithinTolerance
             };
             Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
             {
-                [cleanOutput.Id] = cleanRows,
-                [discrepancyOutput.Id] = discrepancyRows,
-                [quarantineOutput.Id] = quarantineRows
+                [cleanOutput.Id] = state.CleanRows,
+                [discrepancyOutput.Id] = state.DiscrepancyRows,
+                [quarantineOutput.Id] = state.QuarantineRows
             };
             return Task.FromResult(new RecipeExecutionResult(outputs, counts, null));
+        }
+
+        private static void ApplyCatalog(SupplierRow parsed, CleanupState state)
+        {
+            if (!state.CatalogRows.TryGetValue(parsed.Sku, out CatalogEntry? entry))
+            {
+                state.NewSku++;
+                state.DiscrepancyRows.Add(PriceRow(
+                    state.DiscrepancyOutput,
+                    parsed.Sku,
+                    parsed.Name,
+                    parsed.Unit,
+                    parsed.Currency,
+                    parsed.Price,
+                    null,
+                    string.Empty,
+                    "new-sku"));
+                return;
+            }
+
+            decimal percent = PercentChange(parsed.Price, entry.ReferencePrice);
+            if (parsed.Price != entry.ReferencePrice)
+            {
+                state.PriceChanged++;
+            }
+
+            string changePercent = RecipeSupport.FormatMoney(percent);
+            if (Math.Abs(percent) <= state.TolerancePercent)
+            {
+                state.WithinTolerance++;
+                state.CleanRows.Add(PriceRow(
+                    state.CleanOutput,
+                    parsed.Sku,
+                    parsed.Name,
+                    parsed.Unit,
+                    parsed.Currency,
+                    parsed.Price,
+                    entry.ReferencePrice,
+                    changePercent,
+                    string.Empty));
+                return;
+            }
+
+            state.DiscrepancyRows.Add(PriceRow(
+                state.DiscrepancyOutput,
+                parsed.Sku,
+                parsed.Name,
+                parsed.Unit,
+                parsed.Currency,
+                parsed.Price,
+                entry.ReferencePrice,
+                changePercent,
+                "price-outside-tolerance"));
+        }
+
+        private static void IncrementQuarantine(CleanupState state, string reason)
+        {
+            switch (reason)
+            {
+                case "missing-sku":
+                    state.MissingSku++;
+                    break;
+                case "invalid-price":
+                    state.InvalidPrice++;
+                    break;
+                case "unknown-currency":
+                    state.UnknownCurrency++;
+                    break;
+                case "duplicate-sku":
+                    state.DuplicateSku++;
+                    break;
+            }
         }
 
         private static HashSet<string> ParseCurrencies(string raw)
@@ -183,6 +183,17 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             return currencies;
+        }
+
+        private static decimal PercentChange(decimal price, decimal referencePrice)
+        {
+            decimal difference = price - referencePrice;
+            if (referencePrice == 0m)
+            {
+                return difference == 0m ? 0m : 100m;
+            }
+
+            return (difference / referencePrice) * 100m;
         }
 
         private static IReadOnlyDictionary<string, object?> PriceRow(
@@ -208,6 +219,18 @@ namespace AnointedAutomation.ETL.Recipes
                 ["reason"] = reason
             };
             return RecipeSupport.CreateRow(output.Columns, values);
+        }
+
+        private static void ProcessRow(IReadOnlyDictionary<string, string?> row, CleanupState state)
+        {
+            if (TryParseRow(row, state, out SupplierRow parsed, out string reason))
+            {
+                ApplyCatalog(parsed, state);
+                return;
+            }
+
+            state.QuarantineRows.Add(QuarantineRow(state.QuarantineOutput, parsed.Sku, parsed.Currency, parsed.PriceText, reason));
+            IncrementQuarantine(state, reason);
         }
 
         private static IReadOnlyDictionary<string, object?> QuarantineRow(
@@ -261,6 +284,48 @@ namespace AnointedAutomation.ETL.Recipes
             return value.Trim();
         }
 
+        private static bool TryParseRow(
+            IReadOnlyDictionary<string, string?> row,
+            CleanupState state,
+            out SupplierRow parsed,
+            out string reason)
+        {
+            string sku = RecipeSupport.NormalizeKey(Table.Get(row, "sku"));
+            string name = Trim(Table.Get(row, "name"));
+            string unit = Trim(Table.Get(row, "unit")).ToLowerInvariant();
+            string currency = RecipeSupport.NormalizeKey(Table.Get(row, "currency"));
+            string priceText = Trim(Table.Get(row, "price"));
+            decimal price = 0m;
+            parsed = new SupplierRow(sku, name, unit, currency, priceText, price);
+            if (sku.Length == 0)
+            {
+                reason = "missing-sku";
+                return false;
+            }
+
+            if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out price))
+            {
+                reason = "invalid-price";
+                return false;
+            }
+
+            if (!state.AllowedCurrencies.Contains(currency))
+            {
+                reason = "unknown-currency";
+                return false;
+            }
+
+            if (!state.SeenSkus.Add(sku))
+            {
+                reason = "duplicate-sku";
+                return false;
+            }
+
+            reason = string.Empty;
+            parsed = new SupplierRow(sku, name, unit, currency, priceText, price);
+            return true;
+        }
+
         private sealed class CatalogEntry
         {
             public CatalogEntry(decimal referencePrice)
@@ -269,6 +334,92 @@ namespace AnointedAutomation.ETL.Recipes
             }
 
             public decimal ReferencePrice { get; }
+        }
+
+        private sealed class CleanupState
+        {
+            public CleanupState(
+                RecipeOutput cleanOutput,
+                RecipeOutput discrepancyOutput,
+                RecipeOutput quarantineOutput,
+                HashSet<string> allowedCurrencies,
+                Dictionary<string, CatalogEntry> catalogRows,
+                decimal tolerancePercent)
+            {
+                CleanOutput = cleanOutput;
+                DiscrepancyOutput = discrepancyOutput;
+                QuarantineOutput = quarantineOutput;
+                AllowedCurrencies = allowedCurrencies;
+                CatalogRows = catalogRows;
+                TolerancePercent = tolerancePercent;
+            }
+
+            public HashSet<string> AllowedCurrencies { get; }
+
+            public Dictionary<string, CatalogEntry> CatalogRows { get; }
+
+            public RecipeOutput CleanOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> CleanRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public RecipeOutput DiscrepancyOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> DiscrepancyRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public long DuplicateSku { get; set; }
+
+            public long InvalidPrice { get; set; }
+
+            public long MissingSku { get; set; }
+
+            public long NewSku { get; set; }
+
+            public long PriceChanged { get; set; }
+
+            public RecipeOutput QuarantineOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> QuarantineRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public HashSet<string> SeenSkus { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+            public decimal TolerancePercent { get; }
+
+            public long Total { get; set; }
+
+            public long UnknownCurrency { get; set; }
+
+            public long WithinTolerance { get; set; }
+        }
+
+        private sealed class SupplierRow
+        {
+            public SupplierRow(
+                string sku,
+                string name,
+                string unit,
+                string currency,
+                string priceText,
+                decimal price)
+            {
+                Sku = sku;
+                Name = name;
+                Unit = unit;
+                Currency = currency;
+                PriceText = priceText;
+                Price = price;
+            }
+
+            public string Currency { get; }
+
+            public string Name { get; }
+
+            public decimal Price { get; }
+
+            public string PriceText { get; }
+
+            public string Sku { get; }
+
+            public string Unit { get; }
         }
     }
 }

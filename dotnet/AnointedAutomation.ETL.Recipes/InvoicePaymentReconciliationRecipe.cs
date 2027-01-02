@@ -14,6 +14,10 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class InvoicePaymentReconciliationRecipe : IRecipe
     {
+        private const string AmountColumn = "amount";
+        private const string CurrencyColumn = "currency";
+        private const string InvoiceIdColumn = "invoiceId";
+
         private readonly RecipeSpec spec;
 
         /// <summary>
@@ -51,209 +55,51 @@ namespace AnointedAutomation.ETL.Recipes
             cancellationToken.ThrowIfCancellationRequested();
             Table invoiceTable = RecipeSupport.RequireInput(context, "invoices");
             Table paymentTable = RecipeSupport.RequireInput(context, "payments");
-            RecipeSupport.RequireColumns(invoiceTable, "invoices", "invoiceId", "currency", "amount");
-            RecipeSupport.RequireColumns(paymentTable, "payments", "paymentId", "invoiceId", "currency", "amount");
+            RecipeSupport.RequireColumns(invoiceTable, "invoices", InvoiceIdColumn, CurrencyColumn, AmountColumn);
+            RecipeSupport.RequireColumns(paymentTable, "payments", "paymentId", InvoiceIdColumn, CurrencyColumn, AmountColumn);
             RecipeOutput matchedOutput = RecipeSupport.RequireOutput(context, "matched");
             RecipeOutput unmatchedInvoiceOutput = RecipeSupport.RequireOutput(context, "unmatchedInvoices");
             RecipeOutput unmatchedPaymentOutput = RecipeSupport.RequireOutput(context, "unmatchedPayments");
             RecipeOutput totalsOutput = RecipeSupport.RequireOutput(context, "totals");
-            decimal tolerance = context.Parameters.GetDecimal("tolerance");
-
-            List<IReadOnlyDictionary<string, object?>> unmatchedInvoiceRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<IReadOnlyDictionary<string, object?>> unmatchedPaymentRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<InvoiceRecord> invoices = new List<InvoiceRecord>();
-            List<PaymentRecord> payments = new List<PaymentRecord>();
-            Dictionary<string, CurrencyTotals> totals = new Dictionary<string, CurrencyTotals>(StringComparer.Ordinal);
-            long invalidInvoices = 0;
-            long invalidPayments = 0;
-            long totalInvoices = invoiceTable.Count;
-            long totalPayments = paymentTable.Count;
-            Dictionary<string, InvoiceRecord> firstByKey = new Dictionary<string, InvoiceRecord>(StringComparer.Ordinal);
-
-            for (int index = 0; index < invoiceTable.Count; index++)
-            {
-                IReadOnlyDictionary<string, string?> row = invoiceTable.Rows[index];
-                string invoiceId = RecipeSupport.NormalizeKey(Table.Get(row, "invoiceId"));
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, "currency"));
-                string amountText = Trim(Table.Get(row, "amount"));
-                if (invoiceId.Length == 0)
-                {
-                    invalidInvoices++;
-                    unmatchedInvoiceRows.Add(UnmatchedInvoiceRow(unmatchedInvoiceOutput, invoiceId, currency, amountText, "invalid-invoice-id"));
-                    continue;
-                }
-
-                if (!IsCurrency(currency))
-                {
-                    invalidInvoices++;
-                    unmatchedInvoiceRows.Add(UnmatchedInvoiceRow(unmatchedInvoiceOutput, invoiceId, currency, amountText, "invalid-currency"));
-                    continue;
-                }
-
-                if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal amount))
-                {
-                    invalidInvoices++;
-                    unmatchedInvoiceRows.Add(UnmatchedInvoiceRow(unmatchedInvoiceOutput, invoiceId, currency, amountText, "invalid-amount"));
-                    continue;
-                }
-
-                string key = invoiceId + "\u001F" + currency;
-                if (firstByKey.ContainsKey(key))
-                {
-                    unmatchedInvoiceRows.Add(UnmatchedInvoiceRow(unmatchedInvoiceOutput, invoiceId, currency, amountText, "duplicate-invoice"));
-                    EnsureTotals(totals, currency);
-                    totals[currency].InvoiceTotal += amount;
-                    totals[currency].UnmatchedInvoiceTotal += amount;
-                    continue;
-                }
-
-                InvoiceRecord record = new InvoiceRecord(invoiceId, currency, amount, index + 1);
-                firstByKey[key] = record;
-                invoices.Add(record);
-            }
-
-            Dictionary<string, PaymentRecord> seenPayments = new Dictionary<string, PaymentRecord>(StringComparer.Ordinal);
-            for (int index = 0; index < paymentTable.Count; index++)
-            {
-                IReadOnlyDictionary<string, string?> row = paymentTable.Rows[index];
-                string paymentId = RecipeSupport.NormalizeKey(Table.Get(row, "paymentId"));
-                string invoiceId = RecipeSupport.NormalizeKey(Table.Get(row, "invoiceId"));
-                string currency = RecipeSupport.NormalizeKey(Table.Get(row, "currency"));
-                string amountText = Trim(Table.Get(row, "amount"));
-                if (paymentId.Length == 0)
-                {
-                    invalidPayments++;
-                    unmatchedPaymentRows.Add(UnmatchedPaymentRow(unmatchedPaymentOutput, paymentId, invoiceId, currency, amountText, "invalid-payment-id"));
-                    continue;
-                }
-
-                if (!IsCurrency(currency))
-                {
-                    invalidPayments++;
-                    unmatchedPaymentRows.Add(UnmatchedPaymentRow(unmatchedPaymentOutput, paymentId, invoiceId, currency, amountText, "invalid-currency"));
-                    continue;
-                }
-
-                if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal amount))
-                {
-                    invalidPayments++;
-                    unmatchedPaymentRows.Add(UnmatchedPaymentRow(unmatchedPaymentOutput, paymentId, invoiceId, currency, amountText, "invalid-amount"));
-                    continue;
-                }
-
-                if (seenPayments.ContainsKey(paymentId))
-                {
-                    unmatchedPaymentRows.Add(UnmatchedPaymentRow(unmatchedPaymentOutput, paymentId, invoiceId, currency, amountText, "duplicate-payment"));
-                    EnsureTotals(totals, currency);
-                    totals[currency].PaymentTotal += amount;
-                    totals[currency].UnmatchedPaymentTotal += amount;
-                    continue;
-                }
-
-                PaymentRecord record = new PaymentRecord(paymentId, invoiceId, currency, amount, index + 1);
-                seenPayments[paymentId] = record;
-                payments.Add(record);
-            }
-
-            invoices.Sort(CompareInvoices);
-            payments.Sort(ComparePayments);
-            List<IReadOnlyDictionary<string, object?>> matchedRows = new List<IReadOnlyDictionary<string, object?>>();
-            long ambiguousMatches = 0;
-            for (int invoiceIndex = 0; invoiceIndex < invoices.Count; invoiceIndex++)
-            {
-                InvoiceRecord invoice = invoices[invoiceIndex];
-                EnsureTotals(totals, invoice.Currency);
-                totals[invoice.Currency].InvoiceTotal += invoice.Amount;
-                PaymentRecord? best = null;
-                int candidateCount = 0;
-                decimal bestDifference = 0m;
-                for (int paymentIndex = 0; paymentIndex < payments.Count; paymentIndex++)
-                {
-                    PaymentRecord payment = payments[paymentIndex];
-                    if (payment.Matched || !string.Equals(payment.InvoiceId, invoice.InvoiceId, StringComparison.Ordinal)
-                        || !string.Equals(payment.Currency, invoice.Currency, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    decimal difference = payment.Amount - invoice.Amount;
-                    if (Math.Abs(difference) > tolerance)
-                    {
-                        continue;
-                    }
-
-                    candidateCount++;
-                    if (best == null || Math.Abs(difference) < Math.Abs(bestDifference)
-                        || (Math.Abs(difference) == Math.Abs(bestDifference) && string.CompareOrdinal(payment.PaymentId, best.PaymentId) < 0))
-                    {
-                        best = payment;
-                        bestDifference = difference;
-                    }
-                }
-
-                if (best == null)
-                {
-                    invoice.Reason = "no-matching-payment";
-                    unmatchedInvoiceRows.Add(UnmatchedInvoiceRow(unmatchedInvoiceOutput, invoice.InvoiceId, invoice.Currency, RecipeSupport.FormatMoney(invoice.Amount), invoice.Reason));
-                    totals[invoice.Currency].UnmatchedInvoiceTotal += invoice.Amount;
-                    continue;
-                }
-
-                if (candidateCount > 1)
-                {
-                    ambiguousMatches++;
-                }
-
-                invoice.Matched = true;
-                best.Matched = true;
-                EnsureTotals(totals, invoice.Currency);
-                totals[invoice.Currency].MatchedInvoiceTotal += invoice.Amount;
-                totals[invoice.Currency].MatchedPaymentTotal += best.Amount;
-                matchedRows.Add(MatchedRow(matchedOutput, invoice, best, bestDifference));
-            }
-
-            for (int paymentIndex = 0; paymentIndex < payments.Count; paymentIndex++)
-            {
-                PaymentRecord payment = payments[paymentIndex];
-                EnsureTotals(totals, payment.Currency);
-                totals[payment.Currency].PaymentTotal += payment.Amount;
-                if (payment.Matched)
-                {
-                    continue;
-                }
-
-                string key = payment.InvoiceId + "\u001F" + payment.Currency;
-                payment.Reason = firstByKey.ContainsKey(key) ? "no-matching-invoice" : "invoice-not-found";
-                unmatchedPaymentRows.Add(UnmatchedPaymentRow(unmatchedPaymentOutput, payment.PaymentId, payment.InvoiceId, payment.Currency, RecipeSupport.FormatMoney(payment.Amount), payment.Reason));
-                totals[payment.Currency].UnmatchedPaymentTotal += payment.Amount;
-            }
-
-            List<IReadOnlyDictionary<string, object?>> totalsRows = new List<IReadOnlyDictionary<string, object?>>();
-            List<string> currencies = new List<string>(totals.Keys);
+            ReconciliationState state = new ReconciliationState(
+                matchedOutput,
+                unmatchedInvoiceOutput,
+                unmatchedPaymentOutput,
+                totalsOutput);
+            state.TotalInvoices = invoiceTable.Count;
+            state.TotalPayments = paymentTable.Count;
+            ReadInvoices(invoiceTable, state);
+            ReadPayments(paymentTable, state);
+            state.Invoices.Sort(CompareInvoices);
+            state.Payments.Sort(ComparePayments);
+            MatchInvoices(state, context.Parameters.GetDecimal("tolerance"));
+            ProcessUnmatchedPayments(state);
+            List<string> currencies = new List<string>(state.Totals.Keys);
             currencies.Sort(StringComparer.Ordinal);
+            List<IReadOnlyDictionary<string, object?>> totalsRows = new List<IReadOnlyDictionary<string, object?>>();
             for (int index = 0; index < currencies.Count; index++)
             {
                 string currency = currencies[index];
-                totalsRows.Add(TotalsRow(totalsOutput, currency, totals[currency]));
+                totalsRows.Add(TotalsRow(totalsOutput, currency, state.Totals[currency]));
             }
 
             Dictionary<string, long> counts = new Dictionary<string, long>(StringComparer.Ordinal)
             {
-                ["ambiguousMatches"] = ambiguousMatches,
+                ["ambiguousMatches"] = state.AmbiguousMatches,
                 ["currencyCount"] = currencies.Count,
-                ["invalidInvoices"] = invalidInvoices,
-                ["invalidPayments"] = invalidPayments,
-                ["matched"] = matchedRows.Count,
-                ["totalInvoices"] = totalInvoices,
-                ["totalPayments"] = totalPayments,
-                ["unmatchedInvoices"] = unmatchedInvoiceRows.Count,
-                ["unmatchedPayments"] = unmatchedPaymentRows.Count
+                ["invalidInvoices"] = state.InvalidInvoices,
+                ["invalidPayments"] = state.InvalidPayments,
+                ["matched"] = state.MatchedRows.Count,
+                ["totalInvoices"] = state.TotalInvoices,
+                ["totalPayments"] = state.TotalPayments,
+                ["unmatchedInvoices"] = state.UnmatchedInvoiceRows.Count,
+                ["unmatchedPayments"] = state.UnmatchedPaymentRows.Count
             };
             Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> outputs = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(StringComparer.Ordinal)
             {
-                [matchedOutput.Id] = matchedRows,
-                [unmatchedInvoiceOutput.Id] = unmatchedInvoiceRows,
-                [unmatchedPaymentOutput.Id] = unmatchedPaymentRows,
+                [matchedOutput.Id] = state.MatchedRows,
+                [unmatchedInvoiceOutput.Id] = state.UnmatchedInvoiceRows,
+                [unmatchedPaymentOutput.Id] = state.UnmatchedPaymentRows,
                 [totalsOutput.Id] = totalsRows
             };
             return Task.FromResult(new RecipeExecutionResult(outputs, counts, null));
@@ -295,6 +141,72 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static PaymentRecord? FindBestPayment(
+            List<PaymentRecord> payments,
+            InvoiceRecord invoice,
+            decimal tolerance,
+            out int candidateCount,
+            out decimal bestDifference)
+        {
+            PaymentRecord? best = null;
+            candidateCount = 0;
+            bestDifference = 0m;
+            for (int paymentIndex = 0; paymentIndex < payments.Count; paymentIndex++)
+            {
+                PaymentRecord payment = payments[paymentIndex];
+                if (!IsCandidate(payment, invoice, tolerance, out decimal difference))
+                {
+                    continue;
+                }
+
+                candidateCount++;
+                if (IsBetterCandidate(payment, difference, best, bestDifference))
+                {
+                    best = payment;
+                    bestDifference = difference;
+                }
+            }
+
+            return best;
+        }
+
+        private static bool IsBetterCandidate(
+            PaymentRecord payment,
+            decimal difference,
+            PaymentRecord? best,
+            decimal bestDifference)
+        {
+            if (best == null)
+            {
+                return true;
+            }
+
+            decimal absoluteDifference = Math.Abs(difference);
+            decimal absoluteBest = Math.Abs(bestDifference);
+            if (absoluteDifference < absoluteBest)
+            {
+                return true;
+            }
+
+            return absoluteDifference == absoluteBest && string.CompareOrdinal(payment.PaymentId, best.PaymentId) < 0;
+        }
+
+        private static bool IsCandidate(
+            PaymentRecord payment,
+            InvoiceRecord invoice,
+            decimal tolerance,
+            out decimal difference)
+        {
+            difference = payment.Amount - invoice.Amount;
+            if (payment.Matched || !string.Equals(payment.InvoiceId, invoice.InvoiceId, StringComparison.Ordinal)
+                || !string.Equals(payment.Currency, invoice.Currency, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return Math.Abs(difference) <= tolerance;
+        }
+
         private static bool IsCurrency(string currency)
         {
             if (currency.Length != 3)
@@ -322,14 +234,157 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["invoiceId"] = invoice.InvoiceId,
+                [InvoiceIdColumn] = invoice.InvoiceId,
                 ["paymentId"] = payment.PaymentId,
-                ["currency"] = invoice.Currency,
+                [CurrencyColumn] = invoice.Currency,
                 ["invoiceAmount"] = RecipeSupport.FormatMoney(invoice.Amount),
                 ["paymentAmount"] = RecipeSupport.FormatMoney(payment.Amount),
                 ["difference"] = RecipeSupport.FormatMoney(difference)
             };
             return RecipeSupport.CreateRow(output.Columns, values);
+        }
+
+        private static void MatchInvoices(ReconciliationState state, decimal tolerance)
+        {
+            for (int invoiceIndex = 0; invoiceIndex < state.Invoices.Count; invoiceIndex++)
+            {
+                InvoiceRecord invoice = state.Invoices[invoiceIndex];
+                EnsureTotals(state.Totals, invoice.Currency);
+                state.Totals[invoice.Currency].InvoiceTotal += invoice.Amount;
+                PaymentRecord? best = FindBestPayment(state.Payments, invoice, tolerance, out int candidateCount, out decimal bestDifference);
+                if (best == null)
+                {
+                    invoice.Reason = "no-matching-payment";
+                    state.UnmatchedInvoiceRows.Add(UnmatchedInvoiceRow(
+                        state.UnmatchedInvoiceOutput,
+                        invoice.InvoiceId,
+                        invoice.Currency,
+                        RecipeSupport.FormatMoney(invoice.Amount),
+                        invoice.Reason));
+                    state.Totals[invoice.Currency].UnmatchedInvoiceTotal += invoice.Amount;
+                    continue;
+                }
+
+                if (candidateCount > 1)
+                {
+                    state.AmbiguousMatches++;
+                }
+
+                invoice.Matched = true;
+                best.Matched = true;
+                state.Totals[invoice.Currency].MatchedInvoiceTotal += invoice.Amount;
+                state.Totals[invoice.Currency].MatchedPaymentTotal += best.Amount;
+                state.MatchedRows.Add(MatchedRow(state.MatchedOutput, invoice, best, bestDifference));
+            }
+        }
+
+        private static void ProcessUnmatchedPayments(ReconciliationState state)
+        {
+            for (int paymentIndex = 0; paymentIndex < state.Payments.Count; paymentIndex++)
+            {
+                PaymentRecord payment = state.Payments[paymentIndex];
+                EnsureTotals(state.Totals, payment.Currency);
+                state.Totals[payment.Currency].PaymentTotal += payment.Amount;
+                if (payment.Matched)
+                {
+                    continue;
+                }
+
+                string key = payment.InvoiceId + "\u001F" + payment.Currency;
+                payment.Reason = state.FirstByKey.ContainsKey(key) ? "no-matching-invoice" : "invoice-not-found";
+                state.UnmatchedPaymentRows.Add(UnmatchedPaymentRow(
+                    state.UnmatchedPaymentOutput,
+                    payment.PaymentId,
+                    payment.InvoiceId,
+                    payment.Currency,
+                    RecipeSupport.FormatMoney(payment.Amount),
+                    payment.Reason));
+                state.Totals[payment.Currency].UnmatchedPaymentTotal += payment.Amount;
+            }
+        }
+
+        private static void ReadInvoices(Table invoiceTable, ReconciliationState state)
+        {
+            for (int index = 0; index < invoiceTable.Count; index++)
+            {
+                IReadOnlyDictionary<string, string?> row = invoiceTable.Rows[index];
+                string invoiceId = RecipeSupport.NormalizeKey(Table.Get(row, InvoiceIdColumn));
+                string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+                string amountText = Trim(Table.Get(row, AmountColumn));
+                decimal amount = 0m;
+                string? reason;
+                if (invoiceId.Length == 0)
+                {
+                    reason = "invalid-invoice-id";
+                }
+                else
+                {
+                    reason = ValidateRow(currency, amountText, out amount);
+                }
+
+                if (reason != null)
+                {
+                    state.InvalidInvoices++;
+                    state.UnmatchedInvoiceRows.Add(UnmatchedInvoiceRow(state.UnmatchedInvoiceOutput, invoiceId, currency, amountText, reason));
+                    continue;
+                }
+
+                string key = invoiceId + "\u001F" + currency;
+                if (state.FirstByKey.ContainsKey(key))
+                {
+                    state.UnmatchedInvoiceRows.Add(UnmatchedInvoiceRow(state.UnmatchedInvoiceOutput, invoiceId, currency, amountText, "duplicate-invoice"));
+                    EnsureTotals(state.Totals, currency);
+                    state.Totals[currency].InvoiceTotal += amount;
+                    state.Totals[currency].UnmatchedInvoiceTotal += amount;
+                    continue;
+                }
+
+                InvoiceRecord record = new InvoiceRecord(invoiceId, currency, amount, index + 1);
+                state.FirstByKey[key] = record;
+                state.Invoices.Add(record);
+            }
+        }
+
+        private static void ReadPayments(Table paymentTable, ReconciliationState state)
+        {
+            for (int index = 0; index < paymentTable.Count; index++)
+            {
+                IReadOnlyDictionary<string, string?> row = paymentTable.Rows[index];
+                string paymentId = RecipeSupport.NormalizeKey(Table.Get(row, "paymentId"));
+                string invoiceId = RecipeSupport.NormalizeKey(Table.Get(row, InvoiceIdColumn));
+                string currency = RecipeSupport.NormalizeKey(Table.Get(row, CurrencyColumn));
+                string amountText = Trim(Table.Get(row, AmountColumn));
+                decimal amount = 0m;
+                string? reason;
+                if (paymentId.Length == 0)
+                {
+                    reason = "invalid-payment-id";
+                }
+                else
+                {
+                    reason = ValidateRow(currency, amountText, out amount);
+                }
+
+                if (reason != null)
+                {
+                    state.InvalidPayments++;
+                    state.UnmatchedPaymentRows.Add(UnmatchedPaymentRow(state.UnmatchedPaymentOutput, paymentId, invoiceId, currency, amountText, reason));
+                    continue;
+                }
+
+                if (state.SeenPayments.ContainsKey(paymentId))
+                {
+                    state.UnmatchedPaymentRows.Add(UnmatchedPaymentRow(state.UnmatchedPaymentOutput, paymentId, invoiceId, currency, amountText, "duplicate-payment"));
+                    EnsureTotals(state.Totals, currency);
+                    state.Totals[currency].PaymentTotal += amount;
+                    state.Totals[currency].UnmatchedPaymentTotal += amount;
+                    continue;
+                }
+
+                PaymentRecord record = new PaymentRecord(paymentId, invoiceId, currency, amount, index + 1);
+                state.SeenPayments[paymentId] = record;
+                state.Payments.Add(record);
+            }
         }
 
         private static IReadOnlyDictionary<string, object?> TotalsRow(
@@ -339,7 +394,7 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["currency"] = currency,
+                [CurrencyColumn] = currency,
                 ["invoiceTotal"] = RecipeSupport.FormatMoney(totals.InvoiceTotal),
                 ["paymentTotal"] = RecipeSupport.FormatMoney(totals.PaymentTotal),
                 ["matchedInvoiceTotal"] = RecipeSupport.FormatMoney(totals.MatchedInvoiceTotal),
@@ -369,9 +424,9 @@ namespace AnointedAutomation.ETL.Recipes
         {
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["invoiceId"] = invoiceId,
-                ["currency"] = currency,
-                ["amount"] = amount,
+                [InvoiceIdColumn] = invoiceId,
+                [CurrencyColumn] = currency,
+                [AmountColumn] = amount,
                 ["reason"] = reason
             };
             return RecipeSupport.CreateRow(output.Columns, values);
@@ -388,12 +443,28 @@ namespace AnointedAutomation.ETL.Recipes
             Dictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["paymentId"] = paymentId,
-                ["invoiceId"] = invoiceId,
-                ["currency"] = currency,
-                ["amount"] = amount,
+                [InvoiceIdColumn] = invoiceId,
+                [CurrencyColumn] = currency,
+                [AmountColumn] = amount,
                 ["reason"] = reason
             };
             return RecipeSupport.CreateRow(output.Columns, values);
+        }
+
+        private static string? ValidateRow(string currency, string amountText, out decimal amount)
+        {
+            amount = 0m;
+            if (!IsCurrency(currency))
+            {
+                return "invalid-currency";
+            }
+
+            if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out amount))
+            {
+                return "invalid-amount";
+            }
+
+            return null;
         }
 
         private sealed class CurrencyTotals
@@ -458,6 +529,55 @@ namespace AnointedAutomation.ETL.Recipes
             public string? Reason { get; set; }
 
             public int RowNumber { get; }
+        }
+
+        private sealed class ReconciliationState
+        {
+            public ReconciliationState(
+                RecipeOutput matchedOutput,
+                RecipeOutput unmatchedInvoiceOutput,
+                RecipeOutput unmatchedPaymentOutput,
+                RecipeOutput totalsOutput)
+            {
+                MatchedOutput = matchedOutput;
+                UnmatchedInvoiceOutput = unmatchedInvoiceOutput;
+                UnmatchedPaymentOutput = unmatchedPaymentOutput;
+                TotalsOutput = totalsOutput;
+            }
+
+            public long AmbiguousMatches { get; set; }
+
+            public Dictionary<string, InvoiceRecord> FirstByKey { get; } = new Dictionary<string, InvoiceRecord>(StringComparer.Ordinal);
+
+            public long InvalidInvoices { get; set; }
+
+            public long InvalidPayments { get; set; }
+
+            public List<InvoiceRecord> Invoices { get; } = new List<InvoiceRecord>();
+
+            public RecipeOutput MatchedOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> MatchedRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public List<PaymentRecord> Payments { get; } = new List<PaymentRecord>();
+
+            public Dictionary<string, PaymentRecord> SeenPayments { get; } = new Dictionary<string, PaymentRecord>(StringComparer.Ordinal);
+
+            public long TotalInvoices { get; set; }
+
+            public long TotalPayments { get; set; }
+
+            public Dictionary<string, CurrencyTotals> Totals { get; } = new Dictionary<string, CurrencyTotals>(StringComparer.Ordinal);
+
+            public RecipeOutput TotalsOutput { get; }
+
+            public RecipeOutput UnmatchedInvoiceOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> UnmatchedInvoiceRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
+
+            public RecipeOutput UnmatchedPaymentOutput { get; }
+
+            public List<IReadOnlyDictionary<string, object?>> UnmatchedPaymentRows { get; } = new List<IReadOnlyDictionary<string, object?>>();
         }
     }
 }

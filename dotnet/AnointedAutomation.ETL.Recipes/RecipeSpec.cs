@@ -21,7 +21,9 @@ namespace AnointedAutomation.ETL.Recipes
     /// </summary>
     public sealed class RecipeSpec
     {
+        private const string ColumnsPropertyName = "columns";
         private const string MinimumVersion = "1.0.0";
+        private const string OutputLabel = "The output '";
 
         /// <summary>
         /// Creates a recipe specification and validates it.
@@ -148,7 +150,7 @@ namespace AnointedAutomation.ETL.Recipes
                     writer.WriteStartObject();
                     writer.WriteString("id", input.Id);
                     writer.WriteString("kind", input.Kind);
-                    writer.WritePropertyName("columns");
+                    writer.WritePropertyName(ColumnsPropertyName);
                     writer.WriteStartObject();
                     string[] columns = input.Columns.Keys.ToArray();
                     Array.Sort(columns, StringComparer.Ordinal);
@@ -197,7 +199,7 @@ namespace AnointedAutomation.ETL.Recipes
                     writer.WriteStartObject();
                     writer.WriteString("id", output.Id);
                     writer.WriteString("kind", output.Kind);
-                    writer.WritePropertyName("columns");
+                    writer.WritePropertyName(ColumnsPropertyName);
                     writer.WriteStartArray();
                     for (int columnIndex = 0; columnIndex < output.Columns.Count; columnIndex++)
                     {
@@ -411,6 +413,14 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static bool IsParameterType(string type)
+        {
+            return string.Equals(type, "decimal", StringComparison.Ordinal)
+                || string.Equals(type, "int", StringComparison.Ordinal)
+                || string.Equals(type, "bool", StringComparison.Ordinal)
+                || string.Equals(type, "string", StringComparison.Ordinal);
+        }
+
         private static bool IsValidVersion(string version)
         {
             if (string.IsNullOrWhiteSpace(version))
@@ -448,7 +458,7 @@ namespace AnointedAutomation.ETL.Recipes
         private static Dictionary<string, string> ReadColumns(JsonObject input, string parameterName)
         {
             Dictionary<string, string> columns = new Dictionary<string, string>(StringComparer.Ordinal);
-            JsonNode? node = input["columns"];
+            JsonNode? node = input[ColumnsPropertyName];
             if (node == null)
             {
                 return columns;
@@ -508,12 +518,23 @@ namespace AnointedAutomation.ETL.Recipes
             return inputs;
         }
 
+        private static string? ReadOptionalString(JsonObject obj, string propertyName)
+        {
+            JsonNode? node = obj[propertyName];
+            if (node == null)
+            {
+                return null;
+            }
+
+            return node.GetValue<string>();
+        }
+
         private static List<string> ReadOutputColumns(JsonObject output, string id, string parameterName)
         {
-            JsonNode? columnsNode = output["columns"];
+            JsonNode? columnsNode = output[ColumnsPropertyName];
             if (columnsNode == null || columnsNode.GetValueKind() != JsonValueKind.Array)
             {
-                throw new ArgumentException("The output '" + id + "' needs a 'columns' array.", parameterName);
+                throw new ArgumentException(OutputLabel + id + "' needs a '" + ColumnsPropertyName + "' array.", parameterName);
             }
 
             List<string> columns = new List<string>();
@@ -521,13 +542,13 @@ namespace AnointedAutomation.ETL.Recipes
             {
                 if (column == null)
                 {
-                    throw new ArgumentException("The output '" + id + "' has a null column.", parameterName);
+                    throw new ArgumentException(OutputLabel + id + "' has a null column.", parameterName);
                 }
 
-                string name = column.GetValue<string>() ?? throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
+                string name = column.GetValue<string>() ?? throw new ArgumentException(OutputLabel + id + "' has a blank column.", parameterName);
                 if (string.IsNullOrWhiteSpace(name))
                 {
-                    throw new ArgumentException("The output '" + id + "' has a blank column.", parameterName);
+                    throw new ArgumentException(OutputLabel + id + "' has a blank column.", parameterName);
                 }
 
                 columns.Add(name);
@@ -552,7 +573,7 @@ namespace AnointedAutomation.ETL.Recipes
                 string kind = RequireString(output, "kind", parameterName);
                 if (!string.Equals(kind, "csv", StringComparison.Ordinal) && !string.Equals(kind, "json", StringComparison.Ordinal))
                 {
-                    throw new ArgumentException("The output '" + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
+                    throw new ArgumentException(OutputLabel + id + "' kind must be 'csv' or 'json', but it is '" + kind + "'.", parameterName);
                 }
 
                 List<string> columns = ReadOutputColumns(output, id, parameterName);
@@ -581,37 +602,23 @@ namespace AnointedAutomation.ETL.Recipes
                 JsonObject parameter = item!.AsObject();
                 string id = RequireString(parameter, "id", parameterName);
                 string type = RequireString(parameter, "type", parameterName);
-                if (!string.Equals(type, "decimal", StringComparison.Ordinal) && !string.Equals(type, "int", StringComparison.Ordinal) && !string.Equals(type, "bool", StringComparison.Ordinal) && !string.Equals(type, "string", StringComparison.Ordinal))
+                if (!IsParameterType(type))
                 {
                     throw new ArgumentException("The parameter '" + id + "' type must be decimal, int, bool or string, but it is '" + type + "'.", parameterName);
                 }
 
-                string? defaultValue = null;
-                JsonNode? defaultValueNode = parameter["default"];
-                if (defaultValueNode != null)
-                {
-                    defaultValue = defaultValueNode.GetValue<string>();
-                }
-
-                string? min = null;
-                JsonNode? minNode = parameter["min"];
-                if (minNode != null)
-                {
-                    min = minNode.GetValue<string>();
-                }
-
-                string? max = null;
-                JsonNode? maxNode = parameter["max"];
-                if (maxNode != null)
-                {
-                    max = maxNode.GetValue<string>();
-                }
-
-                parameters.Add(new RecipeParameter(id, type, defaultValue, min, max));
+                parameters.Add(new RecipeParameter(
+                    id,
+                    type,
+                    ReadOptionalString(parameter, "default"),
+                    ReadOptionalString(parameter, "min"),
+                    ReadOptionalString(parameter, "max")));
             }
 
             return parameters;
         }
+
+
 
         private static string RequireString(JsonObject root, string propertyName, string parameterName)
         {
@@ -636,7 +643,7 @@ namespace AnointedAutomation.ETL.Recipes
             writer.WriteString("id", input.Id);
             writer.WriteString("kind", input.Kind);
             writer.WriteString("path", input.Path);
-            writer.WritePropertyName("columns");
+            writer.WritePropertyName(ColumnsPropertyName);
             writer.WriteStartObject();
             foreach (KeyValuePair<string, string> column in input.Columns.OrderBy(entry => entry.Key, StringComparer.Ordinal))
             {
@@ -652,7 +659,7 @@ namespace AnointedAutomation.ETL.Recipes
             writer.WriteStartObject();
             writer.WriteString("id", output.Id);
             writer.WriteString("kind", output.Kind);
-            writer.WritePropertyName("columns");
+            writer.WritePropertyName(ColumnsPropertyName);
             writer.WriteStartArray();
             for (int index = 0; index < output.Columns.Count; index++)
             {
@@ -837,28 +844,13 @@ namespace AnointedAutomation.ETL.Recipes
             switch (type)
             {
                 case "decimal":
-                    if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
-                    {
-                        throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a decimal.", id);
-                    }
-
-                    CheckBound(id, parsed, min, max);
+                    CheckBound(id, ParseDecimalValue(id, value), min, max);
                     return;
                 case "int":
-                    if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedInt))
-                    {
-                        throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not an int.", id);
-                    }
-
-                    CheckBound(id, parsedInt, min, max);
+                    CheckBound(id, ParseIntValue(id, value), min, max);
                     return;
                 case "bool":
-                    if (!bool.TryParse(value, out bool parsedBool))
-                    {
-                        throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a bool.", id);
-                    }
-
-                    CheckBound(id, parsedBool, min, max);
+                    CheckBound(id, ParseBoolValue(id, value), min, max);
                     return;
                 default:
                     if (min != null || max != null)
@@ -870,21 +862,20 @@ namespace AnointedAutomation.ETL.Recipes
             }
         }
 
+        private static string BoundsMessage(string id, string value, string? min, string? max)
+        {
+            string minimum = min == null ? "no minimum" : min;
+            string maximum = max == null ? "no maximum" : max;
+            return ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + minimum + ", " + maximum + "].";
+        }
+
         private static void CheckBound(string id, decimal value, string? min, string? max)
         {
-            if (min != null && !decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal _))
+            decimal minimum = ParseLowerBound(id, min);
+            decimal maximum = ParseUpperBound(id, max);
+            if (value < minimum || value > maximum)
             {
-                throw new ArgumentException("The minimum for parameter '" + id + "' is not a decimal: '" + min + "'.", id);
-            }
-
-            if (max != null && !decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal _))
-            {
-                throw new ArgumentException("The maximum for parameter '" + id + "' is not a decimal: '" + max + "'.", id);
-            }
-
-            if (MinimumIsGreater(value, MinimumOrDefault(min), MaximumOrDefault(max)))
-            {
-                throw new ArgumentException(ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
+                throw new ArgumentException(BoundsMessage(id, value.ToString(CultureInfo.InvariantCulture), min, max), id);
             }
         }
 
@@ -902,7 +893,7 @@ namespace AnointedAutomation.ETL.Recipes
 
             if (value < MinimumOrDefaultInt(min) || value > MaximumOrDefaultInt(max))
             {
-                throw new ArgumentException(ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
+                throw new ArgumentException(BoundsMessage(id, value.ToString(CultureInfo.InvariantCulture), min, max), id);
             }
         }
 
@@ -920,13 +911,8 @@ namespace AnointedAutomation.ETL.Recipes
 
             if ((MinimumOrDefaultBool(min) && !value) || (!MaximumOrDefaultBool(max) && value))
             {
-                throw new ArgumentException(ParameterLabel + id + "' value " + value + " is outside the inclusive bounds [" + (min == null ? "no minimum" : min) + ", " + (max == null ? "no maximum" : max) + "].", id);
+                throw new ArgumentException(BoundsMessage(id, value.ToString(CultureInfo.InvariantCulture), min, max), id);
             }
-        }
-
-        private static decimal MaximumOrDefault(string? max)
-        {
-            return max != null && decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MaxValue;
         }
 
         private static bool MaximumOrDefaultBool(string? max)
@@ -939,16 +925,6 @@ namespace AnointedAutomation.ETL.Recipes
             return max != null && int.TryParse(max, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MaxValue;
         }
 
-        private static bool MinimumIsGreater(decimal value, decimal minimum, decimal maximum)
-        {
-            return value < minimum || value > maximum;
-        }
-
-        private static decimal MinimumOrDefault(string? min)
-        {
-            return min != null && decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed) ? parsed : decimal.MinValue;
-        }
-
         private static bool MinimumOrDefaultBool(string? min)
         {
             return min != null && bool.TryParse(min, out bool parsed) && parsed;
@@ -957,6 +933,66 @@ namespace AnointedAutomation.ETL.Recipes
         private static int MinimumOrDefaultInt(string? min)
         {
             return min != null && int.TryParse(min, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : int.MinValue;
+        }
+
+        private static bool ParseBoolValue(string id, string value)
+        {
+            if (!bool.TryParse(value, out bool parsed))
+            {
+                throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a bool.", id);
+            }
+
+            return parsed;
+        }
+
+        private static decimal ParseDecimalValue(string id, string value)
+        {
+            if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
+            {
+                throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not a decimal.", id);
+            }
+
+            return parsed;
+        }
+
+        private static int ParseIntValue(string id, string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            {
+                throw new ArgumentException(ParameterLabel + id + "' value '" + value + "' is not an int.", id);
+            }
+
+            return parsed;
+        }
+
+        private static decimal ParseLowerBound(string id, string? min)
+        {
+            if (min == null)
+            {
+                return decimal.MinValue;
+            }
+
+            if (!decimal.TryParse(min, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
+            {
+                throw new ArgumentException("The minimum for parameter '" + id + "' is not a decimal: '" + min + "'.", id);
+            }
+
+            return parsed;
+        }
+
+        private static decimal ParseUpperBound(string id, string? max)
+        {
+            if (max == null)
+            {
+                return decimal.MaxValue;
+            }
+
+            if (!decimal.TryParse(max, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed))
+            {
+                throw new ArgumentException("The maximum for parameter '" + id + "' is not a decimal: '" + max + "'.", id);
+            }
+
+            return parsed;
         }
     }
 
