@@ -1668,12 +1668,12 @@ dotnet add package AnointedAutomation.Ownership
 
 ### AnointedAutomation.Ownership.Analyzers 1.0.0
 
-Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration) and AA1001 (use after move).
+Roslyn analyzers for ownership contracts: shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move), AA1011 (untracked alias) and AA1015 (implicit copy).
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Ownership.Analyzers`
-- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `ResourceFacts`, `OwnerStates`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`
-- Notes: Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies.
+- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `ResourceFacts`, `OwnerStates`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`, `UntrackedAliasRule`, `LinearCopyRule`
+- Notes: Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies. Rules: AA1000 (invalid ownership configuration), AA1001 (use after move), AA1011 (untracked alias) and AA1015 (implicit copy).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers
 - Target: netstandard2.0.
 

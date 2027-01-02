@@ -173,8 +173,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     found.Add(nested);
                 }
-
-                CollectNestedRegions(nested, kind, found);
             }
         }
         private static void CollectUses(ControlFlowGraph cfg, OwnershipState?[] entries, AnalysisContext analysisContext)
@@ -296,12 +294,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 if (nested.Kind == kind)
                 {
                     return nested;
-                }
-
-                ControlFlowRegion? deeper = FindNestedRegion(nested, kind);
-                if (deeper != null)
-                {
-                    return deeper;
                 }
             }
             return null;
