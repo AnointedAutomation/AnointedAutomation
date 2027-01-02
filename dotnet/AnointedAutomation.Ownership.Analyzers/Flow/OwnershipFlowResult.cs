@@ -16,11 +16,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         public ImmutableDictionary<ISymbol, int> Bindings { get; set; } = ImmutableDictionary<ISymbol, int>.Empty.WithComparers(SymbolEqualityComparer.Default);
 
         /// <summary>
-        /// The escape sites found in the method body.
-        /// </summary>
-        public ImmutableArray<EscapeSite> Escapes { get; set; } = ImmutableArray<EscapeSite>.Empty;
-
-        /// <summary>
         /// The resource facts.
         /// </summary>
         public ImmutableDictionary<int, ResourceFacts> Resources { get; set; } = ImmutableDictionary<int, ResourceFacts>.Empty;
@@ -34,6 +29,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// True when strict mode was enabled.
         /// </summary>
         public bool Strict { get; set; }
+
+        /// <summary>
+        /// The escape sites found in the method body.
+        /// </summary>
+        internal ImmutableArray<EscapeSite> Escapes { get; set; } = ImmutableArray<EscapeSite>.Empty;
 
         internal ImmutableArray<OwnershipUse> Uses { get; set; } = ImmutableArray<OwnershipUse>.Empty;
     }

@@ -6,6 +6,21 @@ using Microsoft.CodeAnalysis;
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
+    /// The provenance of a value: no ownership, a lease-derived borrow, or an owned resource.
+    /// </summary>
+    internal enum Provenance
+    {
+        /// <summary>The value has no ownership provenance.</summary>
+        None = 0,
+
+        /// <summary>The value is derived from a lease.</summary>
+        Lease = 1,
+
+        /// <summary>The value is an owner.</summary>
+        Owner = 2,
+    }
+
+    /// <summary>
     /// The facts about a resource in the ownership flow analysis.
     /// </summary>
     public class ResourceFacts
@@ -24,5 +39,15 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// True when this resource is owned by the method; false for a borrowed parameter.
         /// </summary>
         public bool Owned { get; set; }
+
+        /// <summary>
+        /// True when the value is a copy (an unmanaged value or string) and does not escape the lease.
+        /// </summary>
+        internal bool IsCopy { get; set; }
+
+        /// <summary>
+        /// The provenance of the value bound to this resource.
+        /// </summary>
+        internal Provenance Provenance { get; set; }
     }
 }

@@ -80,9 +80,24 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
-            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
-            result.Escapes = EscapeAnalysis.Scan(cfg);
+            if (context.OwningSymbol is not IMethodSymbol method)
+            {
+                return;
+            }
+
+            IOperation? bodyBlock = OwnershipFlowAnalysis.FindBodyBlock(context, method);
+            if (bodyBlock == null)
+            {
+                return;
+            }
+
+            ControlFlowGraph cfg = context.GetControlFlowGraph(bodyBlock);
+            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(
+                cfg,
+                method,
+                symbols,
+                strict,
+                context.CancellationToken);
 
             foreach (IOwnershipRule rule in Rules)
             {
