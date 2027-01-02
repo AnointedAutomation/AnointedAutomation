@@ -30,8 +30,8 @@
 		<ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
 		<ProjectReference Include="..\AnointedAutomation.Serialization\AnointedAutomation.Serialization.csproj" />
 		<ProjectReference Include="..\AnointedAutomation.Optimization\AnointedAutomation.Optimization.csproj" />
-		<PackageReference Include="MongoDB.Bson" Version="3.14.1" />
-	  <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
+		<PackageReference Include="MongoDB.Bson" Version="3.14.2" />
+	  <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
 	  <PackageReference Include="MongoDB.Libmongocrypt" Version="1.12.0" />
 	  <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 	</ItemGroup>
