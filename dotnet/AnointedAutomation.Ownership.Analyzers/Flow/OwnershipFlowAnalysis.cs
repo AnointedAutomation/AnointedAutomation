@@ -3,11 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
@@ -15,13 +12,12 @@ using Microsoft.CodeAnalysis.Operations;
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
-    /// Forward may-analysis over a control-flow graph for ownership tracking:
-    /// live, moved, released and uncertain states through branches, loops and finally blocks,
-    /// with provenance for lease-derived and owner-bound values.
+    /// Shared ownership flow engine: forward may-analysis over a control-flow graph for live, moved,
+    /// released and uncertain states, with provenance for lease-derived and owner-bound values.
+    /// Escapes and uses are recorded during the final pass over the graph, inside the engine.
     /// </summary>
     internal static class OwnershipFlowAnalysis
     {
-
         /// <summary>
         /// Runs the flow analysis for one method body.
         /// </summary>
@@ -31,7 +27,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <param name="strict">True when strict mode is enabled.</param>
         /// <param name="cancellationToken">The cancellation token for the analysis.</param>
         /// <returns>The flow result, including the escape sites recorded while flowing.</returns>
-        public static OwnershipFlowResult Run(
+        internal static OwnershipFlowResult Run(
             ControlFlowGraph cfg,
             IMethodSymbol method,
             OwnershipSymbols symbols,
@@ -51,7 +47,9 @@ namespace AnointedAutomation.Ownership.Analyzers
                 throw new ArgumentNullException(nameof(symbols));
             }
 
-            AnalysisContext analysisContext = new AnalysisContext(symbols, strict);            AnalyzeGraph(cfg, method, analysisContext, cancellationToken);
+            AnalysisContext analysisContext = new AnalysisContext(symbols, strict, cancellationToken);
+            OwnershipState initial = CreateInitialState(method, analysisContext, null);
+            AnalyzeGraph(cfg, method, analysisContext, initial);
             return analysisContext.CreateResult();
         }
 
@@ -59,26 +57,43 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// Finds the operation block that contains the method body, skipping parameter initializers
         /// and other operation blocks that belong to the same symbol.
         /// </summary>
+        /// <param name="context">The operation block analysis context.</param>
+        /// <param name="method">The method whose body is searched for.</param>
+        /// <returns>The body operation block, or null when the method has no body.</returns>
         internal static IOperation? FindBodyBlock(OperationBlockAnalysisContext context, IMethodSymbol method)
         {
+            if (context.OperationBlocks.Length == 0)
+            {
+                return null;
+            }
+
             SyntaxNode? body = GetBodySyntax(method);
             if (body == null)
             {
-                if (context.OperationBlocks.Length == 0)
-                {
-                    return null;
-                }
                 return context.OperationBlocks[0];
             }
 
-            return context.OperationBlocks.FirstOrDefault(
-                operation => operation.Syntax is { } syntax
-                    && (syntax.Span.Contains(body.Span) || body.Span.Contains(syntax.Span)));
+            foreach (IOperation operation in context.OperationBlocks)
+            {
+                SyntaxNode? syntax = operation.Syntax;
+                if (syntax == null)
+                {
+                    continue;
+                }
+                if (syntax.Span.Contains(body.Span) || body.Span.Contains(syntax.Span))
+                {
+                    return operation;
+                }
+            }
+
+            return context.OperationBlocks[0];
         }
 
         /// <summary>
         /// Gets the syntax node that defines a method or local function body.
         /// </summary>
+        /// <param name="method">The method whose body syntax is returned.</param>
+        /// <returns>The body syntax node, or null when the method has no syntax body.</returns>
         internal static SyntaxNode? GetBodySyntax(IMethodSymbol method)
         {
             foreach (SyntaxReference reference in method.DeclaringSyntaxReferences)
@@ -93,46 +108,338 @@ namespace AnointedAutomation.Ownership.Analyzers
             return null;
         }
 
-        private static void AddBranchEdges(
+        private static SyntaxNode? GetBody(SyntaxNode node)
+        {
+            switch (node)
+            {
+                case Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax methodDeclaration:
+                    if (methodDeclaration.Body != null)
+                    {
+                        return methodDeclaration.Body;
+                    }
+                    return methodDeclaration.ExpressionBody;
+                case Microsoft.CodeAnalysis.CSharp.Syntax.LocalFunctionStatementSyntax localFunction:
+                    if (localFunction.Body != null)
+                    {
+                        return localFunction.Body;
+                    }
+                    return localFunction.ExpressionBody;
+                case Microsoft.CodeAnalysis.CSharp.Syntax.ConstructorDeclarationSyntax constructor:
+                    if (constructor.Body != null)
+                    {
+                        return constructor.Body;
+                    }
+                    return constructor.ExpressionBody;
+                case Microsoft.CodeAnalysis.CSharp.Syntax.OperatorDeclarationSyntax operatorDeclaration:
+                    if (operatorDeclaration.Body != null)
+                    {
+                        return operatorDeclaration.Body;
+                    }
+                    return operatorDeclaration.ExpressionBody;
+                default:
+                    return null;
+            }
+        }
+
+        private static void AnalyzeGraph(
             ControlFlowGraph cfg,
-            BasicBlock source,
-            ControlFlowBranch? branch,
-            HashSet<int>[] successors)
+            IMethodSymbol method,
+            AnalysisContext context,
+            OwnershipState initial)
+        {
+            context.ThrowIfCancellationRequested();
+            IMethodSymbol? previousMethod = context.CurrentMethod;
+            ControlFlowGraph? previousCfg = context.CurrentCfg;
+            context.CurrentMethod = method;
+            context.CurrentCfg = cfg;
+            try
+            {
+                List<int>[] successors = BuildSuccessors(cfg);
+                OwnershipState?[] entries = ComputeFixedPoint(cfg, method, context, successors, initial);
+                OwnershipState?[] exits = CollectUsesAndEscapes(cfg, context, entries);
+                AnalyzeLocalFunctions(cfg, context, entries, exits);
+            }
+            finally
+            {
+                context.CurrentMethod = previousMethod;
+                context.CurrentCfg = previousCfg;
+            }
+        }
+
+        private static void AnalyzeLocalFunctions(
+            ControlFlowGraph cfg,
+            AnalysisContext context,
+            OwnershipState?[] entries,
+            OwnershipState?[] exits)
+        {
+            foreach (IMethodSymbol localFunction in cfg.LocalFunctions)
+            {
+                context.ThrowIfCancellationRequested();
+                OwnershipState? seed = null;
+                if (!localFunction.IsStatic)
+                {
+                    seed = FindSeedState(cfg, entries, exits, localFunction);
+                }
+                ControlFlowGraph? localCfg = cfg.GetLocalFunctionControlFlowGraphInScope(localFunction, context.Token);
+                AnalyzeNestedFunction(localFunction, seed, localCfg, null, localFunction.IsStatic, context);
+            }
+        }
+
+        private static OwnershipState FindSeedState(
+            ControlFlowGraph cfg,
+            OwnershipState?[] entries,
+            OwnershipState?[] exits,
+            IMethodSymbol localFunction)
+        {
+            int position = GetDeclarationPosition(localFunction);
+            if (position < 0)
+            {
+                return FindFirstState(entries);
+            }
+
+            int bestOrdinal = -1;
+            int bestEnd = -1;
+            for (int ordinal = 0; ordinal < cfg.Blocks.Length; ordinal++)
+            {
+                if (exits[ordinal] == null)
+                {
+                    continue;
+                }
+                int blockEnd = GetOperationEndBefore(cfg.Blocks[ordinal], position);
+                if (blockEnd > bestEnd)
+                {
+                    bestEnd = blockEnd;
+                    bestOrdinal = ordinal;
+                }
+            }
+
+            if (bestOrdinal >= 0 && exits[bestOrdinal] != null)
+            {
+                return exits[bestOrdinal]!;
+            }
+            return FindFirstState(entries);
+        }
+
+        private static OwnershipState FindFirstState(OwnershipState?[] entries)
+        {
+            foreach (OwnershipState? state in entries)
+            {
+                if (state != null)
+                {
+                    return state;
+                }
+            }
+            return OwnershipState.Empty;
+        }
+
+        private static int GetDeclarationPosition(IMethodSymbol localFunction)
+        {
+            foreach (SyntaxReference reference in localFunction.DeclaringSyntaxReferences)
+            {
+                return reference.Syntax.SpanStart;
+            }
+            return -1;
+        }
+
+        private static int GetOperationEndBefore(BasicBlock block, int position)
+        {
+            int best = -1;
+            foreach (IOperation operation in block.Operations)
+            {
+                SyntaxNode? syntax = operation.Syntax;
+                if (syntax == null)
+                {
+                    continue;
+                }
+                if (syntax.Span.End <= position && syntax.Span.End > best)
+                {
+                    best = syntax.Span.End;
+                }
+            }
+            return best;
+        }
+
+        private static void AnalyzeNestedFunction(
+            IMethodSymbol nestedMethod,
+            OwnershipState? seedState,
+            ControlFlowGraph? nestedCfg,
+            IOperation? nestedBody,
+            bool isStatic,
+            AnalysisContext context)
+        {
+            OwnershipState effectiveSeed = seedState ?? OwnershipState.Empty;
+            bool previousNested = context.IsNested;
+            bool previousStatic = context.NestedIsStatic;
+            HashSet<ISymbol>? previousOuter = context.OuterSymbols;
+            context.IsNested = true;
+            context.NestedIsStatic = isStatic;
+            context.OuterSymbols = isStatic
+                ? new HashSet<ISymbol>(SymbolEqualityComparer.Default)
+                : new HashSet<ISymbol>(effectiveSeed.Bindings.Keys, SymbolEqualityComparer.Default);
+            try
+            {
+                OwnershipState initial = CreateInitialState(nestedMethod, context, isStatic ? null : effectiveSeed);
+                if (nestedCfg != null)
+                {
+                    AnalyzeGraph(nestedCfg, nestedMethod, context, initial);
+                }
+                else if (nestedBody != null)
+                {
+                    ProcessOperationBasedBody(nestedBody, nestedMethod, context, initial);
+                }
+            }
+            finally
+            {
+                context.IsNested = previousNested;
+                context.NestedIsStatic = previousStatic;
+                context.OuterSymbols = previousOuter;
+            }
+        }
+
+        private static void ProcessOperationBasedBody(
+            IOperation body,
+            IMethodSymbol method,
+            AnalysisContext context,
+            OwnershipState initial)
+        {
+            IMethodSymbol? previousMethod = context.CurrentMethod;
+            context.CurrentMethod = method;
+            try
+            {
+                StateBuilder state = new StateBuilder(initial);
+                Step step = new Step(state, recordEscapes: true, collectUses: true);
+                ProcessOperation(body, step, context);
+            }
+            finally
+            {
+                context.CurrentMethod = previousMethod;
+            }
+        }
+
+        private static List<int>[] BuildSuccessors(ControlFlowGraph cfg)
+        {
+            int blockCount = cfg.Blocks.Length;
+            HashSet<int>[] successorSets = new HashSet<int>[blockCount];
+            for (int i = 0; i < blockCount; i++)
+            {
+                successorSets[i] = new HashSet<int>();
+            }
+
+            foreach (BasicBlock block in cfg.Blocks)
+            {
+                AddBranchEdges(block, block.FallThroughSuccessor, successorSets);
+                if (block.ConditionalSuccessor != null)
+                {
+                    AddBranchEdges(block, block.ConditionalSuccessor, successorSets);
+                }
+            }
+
+            AddTryRegionEdges(cfg.Root, successorSets);
+            AddCatchRegionEdges(cfg.Root, successorSets);
+
+            List<int>[] successors = new List<int>[blockCount];
+            for (int i = 0; i < blockCount; i++)
+            {
+                successors[i] = new List<int>(successorSets[i]);
+            }
+            return successors;
+        }
+
+        private static void AddBranchEdges(BasicBlock source, ControlFlowBranch? branch, HashSet<int>[] successors)
         {
             if (branch == null)
             {
                 return;
             }
 
-            if (branch.FinallyRegions.Length > 0)
+            if (branch.FinallyRegions.Length == 0)
             {
-                AddEdge(successors, source.Ordinal, branch.FinallyRegions[0].FirstBlockOrdinal);
-                for (int i = 0; i < branch.FinallyRegions.Length - 1; i++)
-                {
-                    List<int> exits = GetFinallyExitBlocks(cfg, branch.FinallyRegions[i]);
-                    foreach (int exit in exits)
-                    {
-                        AddEdge(successors, exit, branch.FinallyRegions[i + 1].FirstBlockOrdinal);
-                    }
-                }
-
                 if (branch.Destination != null)
                 {
-                    int destination = branch.Destination.Ordinal;
-                    List<int> lastExits = GetFinallyExitBlocks(cfg, branch.FinallyRegions[branch.FinallyRegions.Length - 1]);
-                    foreach (int exit in lastExits)
-                    {
-                        AddEdge(successors, exit, destination);
-                    }
+                    AddEdge(successors, source.Ordinal, branch.Destination.Ordinal);
+                }
+                return;
+            }
+
+            AddEdge(successors, source.Ordinal, branch.FinallyRegions[0].FirstBlockOrdinal);
+            for (int i = 0; i < branch.FinallyRegions.Length - 1; i++)
+            {
+                List<int> exits = GetFinallyExitBlocks(branch.FinallyRegions[i]);
+                foreach (int exit in exits)
+                {
+                    AddEdge(successors, exit, branch.FinallyRegions[i + 1].FirstBlockOrdinal);
                 }
             }
-            else if (branch.Destination != null)
+
+            if (branch.Destination != null)
             {
-                AddEdge(successors, source.Ordinal, branch.Destination.Ordinal);
+                int destination = branch.Destination.Ordinal;
+                List<int> lastExits = GetFinallyExitBlocks(branch.FinallyRegions[branch.FinallyRegions.Length - 1]);
+                foreach (int exit in lastExits)
+                {
+                    AddEdge(successors, exit, destination);
+                }
             }
         }
 
-        private static void AddCatchRegionEdges(ControlFlowRegion region, ControlFlowGraph cfg, HashSet<int>[] successors)
+        private static List<int> GetFinallyExitBlocks(ControlFlowRegion region)
+        {
+            List<int> exits = new List<int>();
+            for (int ordinal = region.FirstBlockOrdinal; ordinal <= region.LastBlockOrdinal; ordinal++)
+            {
+                BasicBlock block = region.GetBlock(ordinal);
+                if (!ReferenceEquals(block.EnclosingRegion, region))
+                {
+                    continue;
+                }
+                if (IsStructuredExit(block.FallThroughSuccessor) || IsStructuredExit(block.ConditionalSuccessor))
+                {
+                    exits.Add(ordinal);
+                }
+            }
+            return exits;
+        }
+
+        private static bool IsStructuredExit(ControlFlowBranch? branch)
+        {
+            if (branch == null)
+            {
+                return false;
+            }
+            return branch.Semantics == ControlFlowBranchSemantics.StructuredExceptionHandling;
+        }
+
+        private static void AddEdge(HashSet<int>[] successors, int from, int to)
+        {
+            if (from < 0 || to < 0 || from >= successors.Length || to >= successors.Length)
+            {
+                return;
+            }
+            successors[from].Add(to);
+        }
+
+        private static void AddTryRegionEdges(ControlFlowRegion region, HashSet<int>[] successors)
+        {
+            if (region.Kind == ControlFlowRegionKind.TryAndFinally)
+            {
+                ControlFlowRegion? tryRegion = FindNestedRegion(region, ControlFlowRegionKind.Try);
+                ControlFlowRegion? finallyRegion = FindNestedRegion(region, ControlFlowRegionKind.Finally);
+                if (tryRegion != null && finallyRegion != null)
+                {
+                    for (int ordinal = tryRegion.FirstBlockOrdinal; ordinal <= tryRegion.LastBlockOrdinal; ordinal++)
+                    {
+                        AddEdge(successors, ordinal, finallyRegion.FirstBlockOrdinal);
+                    }
+                }
+            }
+
+            foreach (ControlFlowRegion nested in region.NestedRegions)
+            {
+                AddTryRegionEdges(nested, successors);
+            }
+        }
+
+        private static void AddCatchRegionEdges(ControlFlowRegion region, HashSet<int>[] successors)
         {
             if (region.Kind == ControlFlowRegionKind.TryAndCatch)
             {
@@ -153,191 +460,8 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             foreach (ControlFlowRegion nested in region.NestedRegions)
             {
-                AddCatchRegionEdges(nested, cfg, successors);
+                AddCatchRegionEdges(nested, successors);
             }
-        }
-
-        private static void AddEdge(HashSet<int>[] successors, int from, int to)
-        {
-            if (from < 0 || to < 0 || from >= successors.Length || to >= successors.Length)
-            {
-                return;
-            }
-
-            successors[from].Add(to);
-        }
-
-        private static void AddTryRegionEdges(ControlFlowRegion region, ControlFlowGraph cfg, HashSet<int>[] successors)
-        {
-            if (region.Kind == ControlFlowRegionKind.TryAndFinally)
-            {
-                ControlFlowRegion? tryRegion = FindNestedRegion(region, ControlFlowRegionKind.Try);
-                ControlFlowRegion? finallyRegion = FindNestedRegion(region, ControlFlowRegionKind.Finally);
-                if (tryRegion != null && finallyRegion != null)
-                {
-                    for (int ordinal = tryRegion.FirstBlockOrdinal; ordinal <= tryRegion.LastBlockOrdinal; ordinal++)
-                    {
-                        AddEdge(successors, ordinal, finallyRegion.FirstBlockOrdinal);
-                    }
-                }
-            }
-
-            foreach (ControlFlowRegion nested in region.NestedRegions)
-            {
-                AddTryRegionEdges(nested, cfg, successors);
-            }
-        }
-
-        private static void AnalyzeGraph(
-            ControlFlowGraph cfg,
-            IMethodSymbol? method,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            OwnershipState? seedState = null,
-            bool addAggregate = true)
-        {
-            List<int>[] successors = BuildSuccessors(cfg);
-            if (method == null)
-            {
-                throw new ArgumentNullException(nameof(method));
-            }
-
-            int startOrdinal = FindBodyBlockOrdinal(cfg, method);
-            OwnershipState initialState;
-            if (seedState != null)
-            {
-                initialState = seedState;
-            }
-            else
-            {
-                initialState = CreateInitialState(method, analysisContext);
-            }
-            OwnershipState?[] entries = ComputeFixedPoint(
-                cfg,
-                method,
-                analysisContext,
-                successors,
-                startOrdinal,
-                initialState,
-                cancellationToken,
-                recordEscapes: true);
-            CollectUses(
-                cfg,
-                entries,
-                analysisContext,
-                cancellationToken,
-                method,
-                recordEscapes: false,
-                addAggregate: addAggregate);
-
-            foreach (IMethodSymbol localFunction in cfg.LocalFunctions)
-            {
-                OwnershipState localSeed;
-                if (localFunction.IsStatic)
-                {
-                    localSeed = OwnershipState.Empty;
-                }
-                else if (entries.Length > 0 && entries[0] != null)
-                {
-                    localSeed = entries[0]!;
-                }
-                else
-                {
-                    localSeed = CreateInitialState(method, analysisContext);
-                }
-                ControlFlowGraph? localCfg = cfg.GetLocalFunctionControlFlowGraphInScope(localFunction, cancellationToken);
-                AnalyzeNestedFunction(
-                    localFunction,
-                    localSeed,
-                    localCfg,
-                    null,
-                    localFunction.IsStatic,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes: true,
-                    collectUses: false);
-            }
-        }
-
-        private static void AnalyzeNestedFunction(
-            IMethodSymbol nestedMethod,
-            OwnershipState seedState,
-            ControlFlowGraph? nestedCfg,
-            IOperation? nestedBody,
-            bool isStatic,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses)
-        {
-            OwnershipState initialState = CreateInitialState(nestedMethod, analysisContext, seedState);
-            bool wasNested = analysisContext.IsNested;
-            HashSet<ISymbol>? previousOuterSymbols = analysisContext.OuterSymbols;
-            bool previousStatic = analysisContext.NestedIsStatic;
-            analysisContext.IsNested = true;
-            analysisContext.OuterSymbols = new HashSet<ISymbol>(seedState.Bindings.Keys, SymbolEqualityComparer.Default);
-            analysisContext.NestedIsStatic = isStatic;
-            try
-            {
-                if (nestedCfg != null)
-                {
-                    AnalyzeGraph(
-                        nestedCfg,
-                        nestedMethod,
-                        analysisContext,
-                        cancellationToken,
-                        seedState: initialState,
-                        addAggregate: false);
-                }
-                else if (nestedBody != null)
-                {
-                    StateBuilder state = new StateBuilder(initialState);
-                    ProcessOperation(
-                        nestedBody,
-                        state,
-                        analysisContext,
-                        cancellationToken,
-                        recordEscapes,
-                        collectUses,
-                        cfg: null,
-                        currentMethod: nestedMethod);
-                }
-            }
-            finally
-            {
-                analysisContext.IsNested = wasNested;
-                analysisContext.OuterSymbols = previousOuterSymbols;
-                analysisContext.NestedIsStatic = previousStatic;
-            }
-        }
-
-        private static List<int>[] BuildSuccessors(ControlFlowGraph cfg)
-        {
-            int blockCount = cfg.Blocks.Length;
-            HashSet<int>[] successorSets = new HashSet<int>[blockCount];
-            for (int i = 0; i < blockCount; i++)
-            {
-                successorSets[i] = new HashSet<int>();
-            }
-
-            foreach (BasicBlock block in cfg.Blocks)
-            {
-                AddBranchEdges(cfg, block, block.FallThroughSuccessor, successorSets);
-                if (block.ConditionalSuccessor != null)
-                {
-                    AddBranchEdges(cfg, block, block.ConditionalSuccessor, successorSets);
-                }
-            }
-
-            AddTryRegionEdges(cfg.Root, cfg, successorSets);
-            AddCatchRegionEdges(cfg.Root, cfg, successorSets);
-
-            List<int>[] successors = new List<int>[blockCount];
-            for (int i = 0; i < blockCount; i++)
-            {
-                successors[i] = new List<int>(successorSets[i]);
-            }
-            return successors;
         }
 
         private static void CollectNestedRegions(ControlFlowRegion region, ControlFlowRegionKind kind, List<ControlFlowRegion> found)
@@ -348,232 +472,8 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     found.Add(nested);
                 }
-
                 CollectNestedRegions(nested, kind, found);
             }
-        }
-
-        private static void CollectUses(
-            ControlFlowGraph cfg,
-            OwnershipState?[] entries,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            IMethodSymbol? method,
-            bool recordEscapes,
-            bool addAggregate)
-        {
-                        OwnershipState aggregate = OwnershipState.Empty;
-            for (int ordinal = 0; ordinal < cfg.Blocks.Length; ordinal++)
-            {
-                OwnershipState? entry = entries[ordinal];
-                if (entry == null)
-                {
-                    continue;
-                }
-
-                OwnershipState blockExit = ProcessBlock(
-                    cfg.Blocks[ordinal],
-                    entry,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses: true,
-                    cfg,
-                    method);
-                aggregate = Join(aggregate, blockExit, analysisContext);
-            }
-
-            if (addAggregate)
-            {
-                analysisContext.AddAggregate(aggregate);
-            }
-        }
-
-        private static OwnershipState?[] ComputeFixedPoint(
-            ControlFlowGraph cfg,
-            IMethodSymbol? method,
-            AnalysisContext analysisContext,
-            List<int>[] successors,
-            int startOrdinal,
-            OwnershipState initialState,
-            CancellationToken cancellationToken,
-            bool recordEscapes)
-        {
-            OwnershipState?[] entries = new OwnershipState?[cfg.Blocks.Length];
-            bool[] inQueue = new bool[cfg.Blocks.Length];
-            Queue<int> queue = new Queue<int>();
-            entries[startOrdinal] = initialState;
-            queue.Enqueue(startOrdinal);
-            inQueue[startOrdinal] = true;
-            while (queue.Count > 0)
-            {
-                int ordinal = queue.Dequeue();
-                inQueue[ordinal] = false;
-                OwnershipState blockExit = ProcessBlock(
-                    cfg.Blocks[ordinal],
-                    entries[ordinal]!,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses: false,
-                    cfg,
-                    method);
-                EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue, analysisContext);
-            }
-
-            return entries;
-        }
-
-        private static bool ContainsBodySyntax(IEnumerable<IOperation> operations, SyntaxNode body)
-        {
-            return operations.Any(
-                operation => operation.Syntax is { } syntax
-                    && (syntax.Span.Contains(body.Span) || body.Span.Contains(syntax.Span)));
-        }
-
-        private static OwnershipState CreateInitialState(
-            IMethodSymbol? method,
-            AnalysisContext analysisContext,
-            OwnershipState? seed = null)
-        {
-            Dictionary<ISymbol, int> bindings = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
-            Dictionary<int, ResourceFacts> resources = new Dictionary<int, ResourceFacts>();
-            if (seed != null)
-            {
-                foreach (KeyValuePair<ISymbol, int> pair in seed.Bindings)
-                {
-                    bindings.Add(pair.Key, pair.Value);
-                }
-
-                foreach (KeyValuePair<int, ResourceFacts> pair in seed.Resources)
-                {
-                    resources.Add(pair.Key, pair.Value);
-                }
-            }
-
-            if (!resources.ContainsKey(analysisContext.NoneResourceId))
-            {
-                resources.Add(analysisContext.NoneResourceId, analysisContext.NoneFacts);
-            }
-            if (method == null)
-            {
-                return new OwnershipState
-                {
-                    Bindings = ToImmutableBindings(bindings),
-                    Resources = ToImmutableResources(resources)
-                };
-            }
-
-            foreach (IParameterSymbol parameter in method.Parameters)
-            {
-                int resourceId;
-                if (OwnershipSymbols.IsOwnerType(parameter.Type))
-                {
-                    resourceId = analysisContext.AllocateResourceId();
-                    resources.Add(resourceId, new ResourceFacts
-                    {
-                        Flags = OwnerStates.Live,
-                        Provenance = Provenance.Owner,
-                        Owned = OwnershipSymbols.HasTransfersOwnership(parameter),
-                        IsCopy = false,
-                        LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-                    });
-                }
-                else if (OwnershipSymbols.IsLeaseType(parameter.Type))
-                {
-                    resourceId = analysisContext.AllocateResourceId();
-                    resources.Add(resourceId, new ResourceFacts
-                    {
-                        Flags = OwnerStates.Live,
-                        Provenance = Provenance.Lease,
-                        Owned = false,
-                        IsCopy = false,
-                        LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-                    });
-                }
-                else
-                {
-                    resourceId = analysisContext.NoneResourceId;
-                }
-
-                bindings[parameter] = resourceId;
-            }
-
-            return new OwnershipState
-            {
-                Bindings = ToImmutableBindings(bindings),
-                Resources = ToImmutableResources(resources)
-            };
-        }
-
-        private static int CreateResource(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            Provenance provenance,
-            bool owned)
-        {
-            int resourceId = analysisContext.GetOrCreateOperationResource(operation);
-            state.SetResource(resourceId, new ResourceFacts
-            {
-                Flags = OwnerStates.Live,
-                Provenance = provenance,
-                Owned = owned,
-                IsCopy = false,
-                LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-            });
-            return resourceId;
-        }
-
-        private static void EnqueueSuccessors(
-            List<int> successors,
-            OwnershipState blockExit,
-            OwnershipState?[] entries,
-            bool[] inQueue,
-            Queue<int> queue,
-            AnalysisContext analysisContext)
-        {
-            foreach (int successor in successors)
-            {
-                OwnershipState? existing = entries[successor];
-                OwnershipState joined = existing == null ? blockExit : Join(existing, blockExit, analysisContext);
-                if (existing != null && StateEquals(existing, joined))
-                {
-                    continue;
-                }
-
-                entries[successor] = joined;
-                if (!inQueue[successor])
-                {
-                    queue.Enqueue(successor);
-                    inQueue[successor] = true;
-                }
-            }
-        }
-
-        private static bool FactsEqual(ResourceFacts first, ResourceFacts second)
-        {
-            return first.Flags == second.Flags
-                && first.Owned == second.Owned
-                && first.IsCopy == second.IsCopy
-                && first.Provenance == second.Provenance
-                && first.LiveLeases.SetEquals(second.LiveLeases);
-        }
-
-        /// <summary>
-        /// Finds the block that contains the method body, skipping parameter initializers and other
-        /// operation blocks that belong to the same symbol.
-        /// </summary>
-        private static int FindBodyBlockOrdinal(ControlFlowGraph cfg, IMethodSymbol method)
-        {
-            SyntaxNode? body = GetBodySyntax(method);
-            if (body == null)
-            {
-                return 0;
-            }
-
-            BasicBlock? found = cfg.Blocks.FirstOrDefault(block => ContainsBodySyntax(block.Operations, body));
-            return found == null ? 0 : found.Ordinal;
         }
 
         private static ControlFlowRegion? FindNestedRegion(ControlFlowRegion region, ControlFlowRegionKind kind)
@@ -584,7 +484,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     return nested;
                 }
-
                 ControlFlowRegion? deeper = FindNestedRegion(nested, kind);
                 if (deeper != null)
                 {
@@ -594,14 +493,996 @@ namespace AnointedAutomation.Ownership.Analyzers
             return null;
         }
 
-        private static int GetArrayCreationResource(
-            IArrayCreationOperation arrayCreation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
+        private static OwnershipState?[] ComputeFixedPoint(
+            ControlFlowGraph cfg,
+            IMethodSymbol method,
+            AnalysisContext context,
+            List<int>[] successors,
+            OwnershipState initial)
+        {
+            OwnershipState?[] entries = new OwnershipState?[cfg.Blocks.Length];
+            bool[] inQueue = new bool[cfg.Blocks.Length];
+            Queue<int> queue = new Queue<int>();
+            entries[0] = initial;
+            queue.Enqueue(0);
+            inQueue[0] = true;
+            while (queue.Count > 0)
+            {
+                context.ThrowIfCancellationRequested();
+                int ordinal = queue.Dequeue();
+                inQueue[ordinal] = false;
+                OwnershipState blockExit = ProcessBlock(
+                    cfg.Blocks[ordinal],
+                    entries[ordinal]!,
+                    context,
+                    recordEscapes: false,
+                    collectUses: false);
+                EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue, context);
+            }
+            return entries;
+        }
+
+        private static void EnqueueSuccessors(
+            List<int> successors,
+            OwnershipState blockExit,
+            OwnershipState?[] entries,
+            bool[] inQueue,
+            Queue<int> queue,
+            AnalysisContext context)
+        {
+            foreach (int successor in successors)
+            {
+                OwnershipState? existing = entries[successor];
+                OwnershipState joined = existing == null
+                    ? blockExit
+                    : Join(existing, blockExit, context, successor);
+                if (existing != null && StateEquals(existing, joined))
+                {
+                    continue;
+                }
+                entries[successor] = joined;
+                if (!inQueue[successor])
+                {
+                    queue.Enqueue(successor);
+                    inQueue[successor] = true;
+                }
+            }
+        }
+
+        private static OwnershipState?[] CollectUsesAndEscapes(
+            ControlFlowGraph cfg,
+            AnalysisContext context,
+            OwnershipState?[] entries)
+        {
+            OwnershipState?[] exits = new OwnershipState?[cfg.Blocks.Length];
+            OwnershipState aggregate = OwnershipState.Empty;
+            for (int ordinal = 0; ordinal < cfg.Blocks.Length; ordinal++)
+            {
+                context.ThrowIfCancellationRequested();
+                OwnershipState? entry = entries[ordinal];
+                if (entry == null)
+                {
+                    continue;
+                }
+                OwnershipState blockExit = ProcessBlock(
+                    cfg.Blocks[ordinal],
+                    entry,
+                    context,
+                    recordEscapes: true,
+                    collectUses: true);
+                exits[ordinal] = blockExit;
+                aggregate = Join(aggregate, blockExit, context, -1);
+            }
+            context.AddAggregate(aggregate);
+            return exits;
+        }
+
+        private static OwnershipState CreateInitialState(
+            IMethodSymbol method,
+            AnalysisContext context,
+            OwnershipState? seed)
+        {
+            Dictionary<ISymbol, int> bindings = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
+            Dictionary<int, ResourceFacts> resources = new Dictionary<int, ResourceFacts>();
+            if (seed != null)
+            {
+                foreach (KeyValuePair<ISymbol, int> pair in seed.Bindings)
+                {
+                    bindings.Add(pair.Key, pair.Value);
+                }
+                foreach (KeyValuePair<int, ResourceFacts> pair in seed.Resources)
+                {
+                    resources.Add(pair.Key, pair.Value);
+                }
+            }
+
+            resources[context.NoneResourceId] = context.NoneFacts;
+            foreach (IParameterSymbol parameter in method.Parameters)
+            {
+                int resourceId;
+                if (OwnershipSymbols.IsOwnerType(parameter.Type))
+                {
+                    resourceId = context.AllocateResourceId();
+                    resources[resourceId] = CreateFacts(Provenance.Owner, OwnershipSymbols.HasTransfersOwnership(parameter));
+                }
+                else if (OwnershipSymbols.IsLeaseType(parameter.Type))
+                {
+                    resourceId = context.AllocateResourceId();
+                    resources[resourceId] = CreateFacts(Provenance.Lease, false);
+                }
+                else
+                {
+                    resourceId = context.NoneResourceId;
+                }
+                bindings[parameter] = resourceId;
+            }
+
+            return new OwnershipState
+            {
+                Bindings = ToImmutableBindings(bindings),
+                Resources = ToImmutableResources(resources)
+            };
+        }
+
+        private static ResourceFacts CreateFacts(Provenance provenance, bool owned)
+        {
+            return new ResourceFacts
+            {
+                Flags = OwnerStates.Live,
+                Provenance = provenance,
+                Owned = owned,
+                IsCopy = false,
+                LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
+            };
+        }
+
+        private static OwnershipState ProcessBlock(
+            BasicBlock block,
+            OwnershipState entry,
+            AnalysisContext context,
             bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
+            bool collectUses)
+        {
+            StateBuilder state = new StateBuilder(entry);
+            Step step = new Step(state, recordEscapes, collectUses);
+            foreach (IOperation operation in block.Operations)
+            {
+                ProcessOperation(operation, step, context);
+            }
+
+            int branchResource = -1;
+            if (block.BranchValue != null)
+            {
+                branchResource = GetOrCreateResource(block.BranchValue, step, context);
+            }
+
+            if (recordEscapes
+                && block.BranchValue != null
+                && block.FallThroughSuccessor != null
+                && block.FallThroughSuccessor.Semantics == ControlFlowBranchSemantics.Return)
+            {
+                ProcessReturnValue(block.BranchValue, branchResource, step, context);
+            }
+            return state.ToState();
+        }
+
+        private static void ProcessOperation(IOperation operation, Step step, AnalysisContext context)
+        {
+            IFlowAnonymousFunctionOperation? flowAnonymous = operation as IFlowAnonymousFunctionOperation;
+            if (flowAnonymous != null)
+            {
+                AnalyzeFlowAnonymousFunction(flowAnonymous, step, context);
+                return;
+            }
+
+            switch (operation.Kind)
+            {
+                case OperationKind.VariableDeclarator:
+                case OperationKind.VariableDeclaration:
+                case OperationKind.VariableDeclarationGroup:
+                    ProcessVariableDeclaration(operation, step, context);
+                    return;
+                case OperationKind.SimpleAssignment:
+                case OperationKind.CompoundAssignment:
+                case OperationKind.CoalesceAssignment:
+                case OperationKind.DeconstructionAssignment:
+                    ProcessAssignmentOperation(operation, step, context);
+                    return;
+                case OperationKind.Return:
+                    ProcessReturnOperation((IReturnOperation)operation, step, context);
+                    return;
+                case OperationKind.LocalFunction:
+                    return;
+                case OperationKind.AnonymousFunction:
+                    AnalyzeAnonymousFunction((IAnonymousFunctionOperation)operation, step, context);
+                    return;
+                case OperationKind.ExpressionStatement:
+                    IExpressionStatementOperation statement = (IExpressionStatementOperation)operation;
+                    ProcessOperation(statement.Expression, step, context);
+                    return;
+                case OperationKind.Invocation:
+                case OperationKind.ObjectCreation:
+                case OperationKind.PropertyReference:
+                case OperationKind.FieldReference:
+                case OperationKind.ArrayElementReference:
+                case OperationKind.LocalReference:
+                case OperationKind.ParameterReference:
+                case OperationKind.Conversion:
+                case OperationKind.Parenthesized:
+                case OperationKind.Conditional:
+                case OperationKind.ConditionalAccess:
+                case OperationKind.Coalesce:
+                case OperationKind.Tuple:
+                case OperationKind.ArrayCreation:
+                case OperationKind.DelegateCreation:
+                    GetOrCreateResource(operation, step, context);
+                    return;
+                default:
+                    foreach (IOperation child in operation.ChildOperations)
+                    {
+                        ProcessOperation(child, step, context);
+                    }
+                    return;
+            }
+        }
+
+        private static void AnalyzeFlowAnonymousFunction(
+            IFlowAnonymousFunctionOperation flowAnonymous,
+            Step step,
+            AnalysisContext context)
+        {
+            if (!step.RecordEscapes && !step.CollectUses)
+            {
+                return;
+            }
+            ControlFlowGraph? cfg = context.CurrentCfg;
+            if (cfg == null)
+            {
+                return;
+            }
+            ControlFlowGraph? anonymousCfg = cfg.GetAnonymousFunctionControlFlowGraph(flowAnonymous, context.Token);
+            AnalyzeNestedFunction(
+                flowAnonymous.Symbol,
+                step.State.ToState(),
+                anonymousCfg,
+                null,
+                flowAnonymous.Symbol.IsStatic,
+                context);
+        }
+
+        private static void AnalyzeAnonymousFunction(
+            IAnonymousFunctionOperation anonymousFunction,
+            Step step,
+            AnalysisContext context)
+        {
+            if (!step.RecordEscapes && !step.CollectUses)
+            {
+                return;
+            }
+            AnalyzeNestedFunction(
+                anonymousFunction.Symbol,
+                step.State.ToState(),
+                null,
+                anonymousFunction.Body,
+                anonymousFunction.Symbol.IsStatic,
+                context);
+        }
+
+        private static void ProcessVariableDeclaration(IOperation operation, Step step, AnalysisContext context)
+        {
+            IVariableDeclarationGroupOperation? group = operation as IVariableDeclarationGroupOperation;
+            if (group != null)
+            {
+                foreach (IVariableDeclarationOperation declaration in group.Declarations)
+                {
+                    ProcessVariableDeclaration(declaration, step, context);
+                }
+                return;
+            }
+            IVariableDeclarationOperation? single = operation as IVariableDeclarationOperation;
+            if (single != null)
+            {
+                foreach (IVariableDeclaratorOperation declarator in single.Declarators)
+                {
+                    ProcessVariableDeclarator(declarator, single.Initializer, step, context);
+                }
+                return;
+            }
+            IVariableDeclaratorOperation? declaratorOperation = operation as IVariableDeclaratorOperation;
+            if (declaratorOperation != null)
+            {
+                ProcessVariableDeclarator(declaratorOperation, null, step, context);
+            }
+        }
+
+        private static void ProcessVariableDeclarator(
+            IVariableDeclaratorOperation declarator,
+            IVariableInitializerOperation? declarationInitializer,
+            Step step,
+            AnalysisContext context)
+        {
+            IVariableInitializerOperation? initializer = declarator.Initializer ?? declarationInitializer;
+            if (initializer == null)
+            {
+                step.State.SetBinding(declarator.Symbol, context.NoneResourceId);
+                return;
+            }
+            int resource = GetOrCreateResource(initializer.Value, step, context);
+            step.State.SetBinding(declarator.Symbol, resource >= 0 ? resource : context.NoneResourceId);
+        }
+
+        private static void ProcessAssignmentOperation(IOperation operation, Step step, AnalysisContext context)
+        {
+            IDeconstructionAssignmentOperation? deconstruction = operation as IDeconstructionAssignmentOperation;
+            if (deconstruction != null)
+            {
+                ProcessDeconstructionAssignment(deconstruction, step, context);
+                return;
+            }
+            ISimpleAssignmentOperation? simple = operation as ISimpleAssignmentOperation;
+            if (simple != null)
+            {
+                ProcessTargetValuePair(simple.Target, simple.Value, step, context);
+                return;
+            }
+            ICoalesceAssignmentOperation? coalesce = operation as ICoalesceAssignmentOperation;
+            if (coalesce != null)
+            {
+                ProcessTargetValuePair(coalesce.Target, coalesce.Value, step, context);
+                return;
+            }
+            ICompoundAssignmentOperation? compound = operation as ICompoundAssignmentOperation;
+            if (compound != null)
+            {
+                ProcessTargetValuePair(compound.Target, compound.Value, step, context);
+            }
+        }
+
+        private static void ProcessDeconstructionAssignment(
+            IDeconstructionAssignmentOperation deconstruction,
+            Step step,
+            AnalysisContext context)
+        {
+            IOperation value = Unwrap(deconstruction.Value);
+            ITupleOperation? tupleTarget = deconstruction.Target as ITupleOperation;
+            ITupleOperation? tupleValue = value as ITupleOperation;
+            if (tupleTarget != null
+                && tupleValue != null
+                && tupleTarget.Elements.Length == tupleValue.Elements.Length)
+            {
+                for (int index = 0; index < tupleTarget.Elements.Length; index++)
+                {
+                    ProcessTargetValuePair(tupleTarget.Elements[index], tupleValue.Elements[index], step, context);
+                }
+                return;
+            }
+            GetOrCreateResource(deconstruction.Value, step, context);
+            ProcessTargetChildren(deconstruction.Target, step, context);
+        }
+
+        private static IOperation Unwrap(IOperation operation)
+        {
+            IOperation current = operation;
+            while (true)
+            {
+                IConversionOperation? conversion = current as IConversionOperation;
+                if (conversion != null)
+                {
+                    current = conversion.Operand;
+                    continue;
+                }
+                IParenthesizedOperation? parenthesized = current as IParenthesizedOperation;
+                if (parenthesized != null)
+                {
+                    current = parenthesized.Operand;
+                    continue;
+                }
+                return current;
+            }
+        }
+
+        private static void ProcessTargetValuePair(
+            IOperation target,
+            IOperation value,
+            Step step,
+            AnalysisContext context)
+        {
+            ISymbol? targetSymbol = TryGetVariableSymbol(target);
+            if (targetSymbol != null)
+            {
+                ProcessVariableTarget(target, targetSymbol, value, step, context);
+                return;
+            }
+
+            ProcessTargetChildren(target, step, context);
+            int valueResource = GetOrCreateResource(value, step, context);
+            RecordStoreEscape(target, value, valueResource, step, context);
+        }
+
+        private static void ProcessVariableTarget(
+            IOperation target,
+            ISymbol targetSymbol,
+            IOperation value,
+            Step step,
+            AnalysisContext context)
+        {
+            IParameterSymbol? parameter = targetSymbol as IParameterSymbol;
+            if (parameter != null && (parameter.RefKind == RefKind.Out || parameter.RefKind == RefKind.Ref))
+            {
+                ProcessParameterAssignment(parameter, value, step, context);
+                return;
+            }
+
+            int resource = GetOrCreateResource(value, step, context);
+            step.State.SetBinding(targetSymbol, resource >= 0 ? resource : context.NoneResourceId);
+        }
+
+        private static void ProcessParameterAssignment(
+            IParameterSymbol parameter,
+            IOperation value,
+            Step step,
+            AnalysisContext context)
+        {
+            int valueResource = GetOrCreateResource(value, step, context);
+            ResourceFacts? facts = step.State.GetFacts(valueResource);
+            bool transfers = OwnershipSymbols.HasTransfersOwnership(parameter);
+            bool ownerValue = facts != null && facts.Provenance == Provenance.Owner;
+            bool accepted = transfers && ownerValue;
+            if (accepted && valueResource >= 0)
+            {
+                step.State.Transition(valueResource, OwnerStates.Moved);
+            }
+            RecordEscape(EscapeSiteKind.OutParameter, value, valueResource, step, context, accepted);
+            step.State.SetBinding(parameter, valueResource >= 0 ? valueResource : context.NoneResourceId);
+        }
+
+        private static void ProcessTargetChildren(IOperation target, Step step, AnalysisContext context)
+        {
+            IMemberReferenceOperation? member = target as IMemberReferenceOperation;
+            if (member != null && member.Instance != null)
+            {
+                GetOrCreateResource(member.Instance, step, context);
+            }
+            IArrayElementReferenceOperation? element = target as IArrayElementReferenceOperation;
+            if (element != null)
+            {
+                GetOrCreateResource(element.ArrayReference, step, context);
+                foreach (IOperation index in element.Indices)
+                {
+                    GetOrCreateResource(index, step, context);
+                }
+            }
+        }
+
+        private static void ProcessReturnOperation(IReturnOperation returnOperation, Step step, AnalysisContext context)
+        {
+            IOperation? value = returnOperation.ReturnedValue;
+            if (value == null)
+            {
+                return;
+            }
+            int resource = GetOrCreateResource(value, step, context);
+            ProcessReturnValue(value, resource, step, context);
+        }
+
+        private static void ProcessReturnValue(
+            IOperation value,
+            int valueResource,
+            Step step,
+            AnalysisContext context)
+        {
+            if (!step.RecordEscapes)
+            {
+                return;
+            }
+            if (OwnershipSymbols.IsLeaseType(value.Type))
+            {
+                return;
+            }
+            if (context.IsNested && ReferencesOuterSymbol(value, context))
+            {
+                return;
+            }
+            ResourceFacts? facts = step.State.GetFacts(valueResource);
+            IMethodSymbol? method = context.CurrentMethod;
+            bool accepted = method != null
+                && OwnershipSymbols.HasReturnsOwnership(method)
+                && facts != null
+                && facts.Provenance == Provenance.Owner;
+            RecordEscape(EscapeSiteKind.Return, value, valueResource, step, context, accepted);
+        }
+
+        private static int GetOrCreateResource(IOperation? operation, Step step, AnalysisContext context)
+        {
+            if (operation == null)
+            {
+                return -1;
+            }
+
+            IConversionOperation? conversion = operation as IConversionOperation;
+            if (conversion != null)
+            {
+                return GetOrCreateResource(conversion.Operand, step, context);
+            }
+            IParenthesizedOperation? parenthesized = operation as IParenthesizedOperation;
+            if (parenthesized != null)
+            {
+                return GetOrCreateResource(parenthesized.Operand, step, context);
+            }
+            ILocalReferenceOperation? localReference = operation as ILocalReferenceOperation;
+            if (localReference != null)
+            {
+                return ProcessSymbolReference(operation, localReference.Local, step, context);
+            }
+            IParameterReferenceOperation? parameterReference = operation as IParameterReferenceOperation;
+            if (parameterReference != null)
+            {
+                return ProcessSymbolReference(operation, parameterReference.Parameter, step, context);
+            }
+            IPropertyReferenceOperation? propertyReference = operation as IPropertyReferenceOperation;
+            if (propertyReference != null)
+            {
+                return ProcessPropertyReference(propertyReference, step, context);
+            }
+            IFieldReferenceOperation? fieldReference = operation as IFieldReferenceOperation;
+            if (fieldReference != null)
+            {
+                return ProcessFieldReference(fieldReference, step, context);
+            }
+            IInvocationOperation? invocation = operation as IInvocationOperation;
+            if (invocation != null)
+            {
+                return ProcessInvocation(invocation, step, context);
+            }
+            IObjectCreationOperation? objectCreation = operation as IObjectCreationOperation;
+            if (objectCreation != null)
+            {
+                return ProcessObjectCreation(objectCreation, step, context);
+            }
+            IConditionalOperation? conditional = operation as IConditionalOperation;
+            if (conditional != null)
+            {
+                return ProcessConditional(conditional, step, context);
+            }
+            IConditionalAccessOperation? conditionalAccess = operation as IConditionalAccessOperation;
+            if (conditionalAccess != null)
+            {
+                return ProcessConditionalAccess(conditionalAccess, step, context);
+            }
+            ICoalesceOperation? coalesce = operation as ICoalesceOperation;
+            if (coalesce != null)
+            {
+                return ProcessCoalesce(coalesce, step, context);
+            }
+            ITupleOperation? tuple = operation as ITupleOperation;
+            if (tuple != null)
+            {
+                return ProcessTuple(tuple, step, context);
+            }
+            IArrayCreationOperation? arrayCreation = operation as IArrayCreationOperation;
+            if (arrayCreation != null)
+            {
+                return ProcessArrayCreation(arrayCreation, step, context);
+            }
+            IArgumentOperation? argument = operation as IArgumentOperation;
+            if (argument != null)
+            {
+                return GetOrCreateResource(argument.Value, step, context);
+            }
+            IDelegateCreationOperation? delegateCreation = operation as IDelegateCreationOperation;
+            if (delegateCreation != null)
+            {
+                ProcessOperation(delegateCreation.Target, step, context);
+                return -1;
+            }
+            IArrayElementReferenceOperation? arrayElement = operation as IArrayElementReferenceOperation;
+            if (arrayElement != null)
+            {
+                return ProcessArrayElementReference(arrayElement, step, context);
+            }
+            foreach (IOperation child in operation.ChildOperations)
+            {
+                ProcessOperation(child, step, context);
+            }
+            return -1;
+        }
+
+        private static int ProcessSymbolReference(
+            IOperation operation,
+            ISymbol symbol,
+            Step step,
+            AnalysisContext context)
+        {
+            RecordNestedCaptureIfNeeded(operation, symbol, step, context);
+            int resourceId = step.State.GetBinding(symbol);
+            if (resourceId < 0)
+            {
+                return -1;
+            }
+            if (step.CollectUses)
+            {
+                RecordUseIfMoved(operation, resourceId, step.State, context);
+            }
+            return resourceId;
+        }
+
+        private static int GetResourceIdOfExpression(IOperation? expression, Step step, AnalysisContext context)
+        {
+            if (expression == null)
+            {
+                return -1;
+            }
+            ISymbol? symbol = TryGetVariableSymbol(expression);
+            if (symbol != null)
+            {
+                RecordNestedCaptureIfNeeded(expression, symbol, step, context);
+                return step.State.GetBinding(symbol);
+            }
+            return GetOrCreateResource(expression, step, context);
+        }
+
+        private static int ProcessPropertyReference(
+            IPropertyReferenceOperation propertyReference,
+            Step step,
+            AnalysisContext context)
+        {
+            int instanceResource = -1;
+            if (propertyReference.Instance != null)
+            {
+                instanceResource = GetOrCreateResource(propertyReference.Instance, step, context);
+            }
+            foreach (IArgumentOperation argument in propertyReference.Arguments)
+            {
+                GetOrCreateResource(argument, step, context);
+            }
+            if (instanceResource < 0 || GetResourceProvenance(instanceResource, step.State) != Provenance.Lease)
+            {
+                return -1;
+            }
+            return GetOrCreateLeaseMemberResource(
+                propertyReference,
+                instanceResource,
+                propertyReference.Property.Type,
+                step.State,
+                context);
+        }
+
+        private static int ProcessFieldReference(IFieldReferenceOperation fieldReference, Step step, AnalysisContext context)
+        {
+            int instanceResource = -1;
+            if (fieldReference.Instance != null)
+            {
+                instanceResource = GetOrCreateResource(fieldReference.Instance, step, context);
+            }
+            if (instanceResource < 0 || GetResourceProvenance(instanceResource, step.State) != Provenance.Lease)
+            {
+                return -1;
+            }
+            return GetOrCreateLeaseMemberResource(
+                fieldReference,
+                instanceResource,
+                fieldReference.Field.Type,
+                step.State,
+                context);
+        }
+
+        private static int GetOrCreateLeaseMemberResource(
+            IOperation member,
+            int instanceResource,
+            ITypeSymbol? memberType,
+            StateBuilder state,
+            AnalysisContext context)
+        {
+            (IOperation, int) key = (member, instanceResource);
+            int existing;
+            if (context.TryGetLeaseValueResource(key, out existing))
+            {
+                return existing;
+            }
+            int resourceId = context.AllocateResourceId();
+            ResourceFacts facts = CreateFacts(Provenance.Lease, false);
+            facts.IsCopy = OwnershipSymbols.IsCopyType(memberType);
+            state.SetResource(resourceId, facts);
+            context.AddLeaseValueResource(key, resourceId);
+            return resourceId;
+        }
+
+        private static int ProcessInvocation(IInvocationOperation invocation, Step step, AnalysisContext context)
+        {
+            IMethodSymbol method = invocation.TargetMethod;
+            if (OwnershipSymbols.IsOwnerType(method.ContainingType))
+            {
+                int ownerResult = ProcessOwnerInvocation(invocation, method, step, context);
+                if (ownerResult != int.MinValue)
+                {
+                    return ownerResult;
+                }
+            }
+
+            ProcessInstanceAndArguments(invocation, method, step, context);
+            if (OwnershipSymbols.HasReturnsOwnership(method) || OwnershipSymbols.IsOwnerType(method.ReturnType))
+            {
+                return CreateOwnedResource(invocation, step.State, context);
+            }
+            if (OwnershipSymbols.IsLeaseType(method.ReturnType))
+            {
+                return CreateLeaseResource(invocation, step.State, context);
+            }
+            return -1;
+        }
+
+        private static void ProcessInstanceAndArguments(
+            IInvocationOperation invocation,
+            IMethodSymbol method,
+            Step step,
+            AnalysisContext context)
+        {
+            if (invocation.Instance != null)
+            {
+                GetOrCreateResource(invocation.Instance, step, context);
+            }
+            ProcessArguments(invocation.Arguments, method, step, context);
+        }
+
+        private static int ProcessOwnerInvocation(
+            IInvocationOperation invocation,
+            IMethodSymbol method,
+            Step step,
+            AnalysisContext context)
+        {
+            if (!method.IsStatic && method.Parameters.Length == 0)
+            {
+                if (string.Equals(method.Name, "Move", StringComparison.Ordinal))
+                {
+                    return ProcessMoveInvocation(invocation, step, context);
+                }
+                if (string.Equals(method.Name, "Dispose", StringComparison.Ordinal))
+                {
+                    ProcessDisposeInvocation(invocation, step, context);
+                    return -1;
+                }
+            }
+
+            if (method.IsStatic
+                && (string.Equals(method.Name, "Create", StringComparison.Ordinal)
+                    || string.Equals(method.Name, "Adopt", StringComparison.Ordinal)))
+            {
+                ProcessInstanceAndArguments(invocation, method, step, context);
+                return CreateOwnedResource(invocation, step.State, context);
+            }
+            return int.MinValue;
+        }
+
+        private static int ProcessMoveInvocation(IInvocationOperation invocation, Step step, AnalysisContext context)
+        {
+            int targetResource = GetResourceIdOfExpression(invocation.Instance, step, context);
+            if (targetResource < 0)
+            {
+                return -1;
+            }
+            if (step.CollectUses && invocation.Instance != null)
+            {
+                RecordUseIfMoved(invocation.Instance, targetResource, step.State, context);
+            }
+            ResourceFacts? original = step.State.GetFacts(targetResource);
+            bool owned = original != null && original.Owned;
+            step.State.Transition(targetResource, OwnerStates.Moved);
+            int successor = context.GetOrCreateOperationResource(invocation);
+            step.State.SetResource(successor, CreateFacts(Provenance.Owner, owned));
+            return successor;
+        }
+
+        private static void ProcessDisposeInvocation(IInvocationOperation invocation, Step step, AnalysisContext context)
+        {
+            int targetResource = GetResourceIdOfExpression(invocation.Instance, step, context);
+            if (targetResource >= 0)
+            {
+                step.State.Transition(targetResource, OwnerStates.Released);
+            }
+        }
+
+        private static int ProcessObjectCreation(
+            IObjectCreationOperation creation,
+            Step step,
+            AnalysisContext context)
+        {
+            ProcessArguments(creation.Arguments, creation.Constructor, step, context);
+            if (creation.Initializer != null)
+            {
+                ProcessOperation(creation.Initializer, step, context);
+            }
+            if (OwnershipSymbols.IsOwnerType(creation.Type))
+            {
+                return CreateOwnedResource(creation, step.State, context);
+            }
+            if (OwnershipSymbols.IsLeaseType(creation.Type))
+            {
+                return CreateLeaseResource(creation, step.State, context);
+            }
+            return -1;
+        }
+
+        private static void ProcessArguments(
+            ImmutableArray<IArgumentOperation> arguments,
+            IMethodSymbol? method,
+            Step step,
+            AnalysisContext context)
+        {
+            foreach (IArgumentOperation argument in arguments)
+            {
+                ProcessArgument(argument, method, step, context);
+            }
+        }
+
+        private static void ProcessArgument(
+            IArgumentOperation argument,
+            IMethodSymbol? method,
+            Step step,
+            AnalysisContext context)
+        {
+            IParameterSymbol? parameter = argument.Parameter;
+            if (parameter == null)
+            {
+                GetOrCreateResource(argument.Value, step, context);
+                return;
+            }
+
+            if (parameter.RefKind == RefKind.Out)
+            {
+                BindOutArgument(argument, parameter, step, context);
+                return;
+            }
+
+            if (parameter.RefKind == RefKind.In || parameter.RefKind == RefKind.RefReadOnlyParameter)
+            {
+                GetOrCreateResource(argument.Value, step, context);
+                return;
+            }
+
+            int valueResource = GetOrCreateResource(argument.Value, step, context);
+            ResourceFacts? facts = step.State.GetFacts(valueResource);
+            bool ownerValue = facts != null && facts.Provenance == Provenance.Owner;
+            bool transfers = OwnershipSymbols.HasTransfersOwnership(parameter);
+
+            if (transfers)
+            {
+                if (ownerValue && valueResource >= 0)
+                {
+                    step.State.Transition(valueResource, OwnerStates.Moved);
+                }
+                return;
+            }
+
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                RecordEscape(EscapeSiteKind.OutParameter, argument.Value, valueResource, step, context, false);
+                return;
+            }
+
+            if (step.RecordEscapes && context.Strict && IsMetadataMethod(method))
+            {
+                if (facts != null
+                    && facts.Provenance == Provenance.Lease
+                    && parameter.ScopedKind != ScopedKind.None)
+                {
+                    return;
+                }
+                RecordEscape(EscapeSiteKind.MetadataCall, argument.Value, valueResource, step, context, false);
+            }
+        }
+
+        private static void BindOutArgument(
+            IArgumentOperation argument,
+            IParameterSymbol parameter,
+            Step step,
+            AnalysisContext context)
+        {
+            ISymbol? symbol = TryGetVariableSymbol(argument.Value);
+            if (symbol == null)
+            {
+                return;
+            }
+            int resourceId;
+            if (OwnershipSymbols.IsOwnerType(parameter.Type))
+            {
+                resourceId = context.GetOrCreateOperationResource(argument);
+                step.State.SetResource(resourceId, CreateFacts(Provenance.Owner, true));
+            }
+            else if (OwnershipSymbols.IsLeaseType(parameter.Type))
+            {
+                resourceId = context.GetOrCreateOperationResource(argument);
+                step.State.SetResource(resourceId, CreateFacts(Provenance.Lease, false));
+            }
+            else
+            {
+                resourceId = context.NoneResourceId;
+            }
+            step.State.SetBinding(symbol, resourceId);
+        }
+
+        private static bool IsMetadataMethod(IMethodSymbol? method)
+        {
+            if (method == null)
+            {
+                return false;
+            }
+            return method.DeclaringSyntaxReferences.IsEmpty;
+        }
+
+        private static int ProcessConditional(IConditionalOperation conditional, Step step, AnalysisContext context)
+        {
+            GetOrCreateResource(conditional.Condition, step, context);
+            int trueResource = GetOrCreateResource(conditional.WhenTrue, step, context);
+            int falseResource = GetOrCreateResource(conditional.WhenFalse, step, context);
+            return CreateJoinedSynthetic(
+                conditional,
+                trueResource,
+                falseResource,
+                conditional.Type,
+                step.State,
+                context);
+        }
+
+        private static int ProcessConditionalAccess(
+            IConditionalAccessOperation conditionalAccess,
+            Step step,
+            AnalysisContext context)
+        {
+            int operationResource = GetOrCreateResource(conditionalAccess.Operation, step, context);
+            int whenNotNullResource = GetOrCreateResource(conditionalAccess.WhenNotNull, step, context);
+            return CreateJoinedSynthetic(
+                conditionalAccess,
+                operationResource,
+                whenNotNullResource,
+                conditionalAccess.Type,
+                step.State,
+                context);
+        }
+
+        private static int ProcessCoalesce(ICoalesceOperation coalesce, Step step, AnalysisContext context)
+        {
+            int valueResource = GetOrCreateResource(coalesce.Value, step, context);
+            int whenNullResource = GetOrCreateResource(coalesce.WhenNull, step, context);
+            return CreateJoinedSynthetic(
+                coalesce,
+                valueResource,
+                whenNullResource,
+                coalesce.Type,
+                step.State,
+                context);
+        }
+
+        private static int CreateJoinedSynthetic(
+            IOperation operation,
+            int firstResource,
+            int secondResource,
+            ITypeSymbol? resultType,
+            StateBuilder state,
+            AnalysisContext context)
+        {
+            Provenance provenance = JoinProvenance(
+                GetResourceProvenance(firstResource, state),
+                GetResourceProvenance(secondResource, state));
+            bool isCopy = provenance == Provenance.None || OwnershipSymbols.IsCopyType(resultType);
+            return GetOrCreateSyntheticResource(operation, provenance, isCopy, state, context);
+        }
+
+        private static int ProcessTuple(ITupleOperation tuple, Step step, AnalysisContext context)
+        {
+            Provenance provenance = Provenance.None;
+            foreach (IOperation element in tuple.Elements)
+            {
+                int elementResource = GetOrCreateResource(element, step, context);
+                provenance = JoinProvenance(provenance, GetResourceProvenance(elementResource, step.State));
+            }
+            bool isCopy = provenance == Provenance.None || OwnershipSymbols.IsCopyType(tuple.Type);
+            return GetOrCreateSyntheticResource(tuple, provenance, isCopy, step.State, context);
+        }
+
+        private static int ProcessArrayCreation(
+            IArrayCreationOperation arrayCreation,
+            Step step,
+            AnalysisContext context)
         {
             Provenance provenance = Provenance.None;
             bool allCopies = true;
@@ -610,15 +1491,8 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 foreach (IOperation element in initializer.ElementValues)
                 {
-                    int elementResource = GetOrCreateResource(
-                        element,
-                        state,
-                        analysisContext,
-                        cancellationToken,
-                        recordEscapes,
-                        collectUses,
-                        cfg);
-                    provenance = JoinProvenance(provenance, GetResourceProvenance(elementResource, state));
+                    int elementResource = GetOrCreateResource(element, step, context);
+                    provenance = JoinProvenance(provenance, GetResourceProvenance(elementResource, step.State));
                     if (!OwnershipSymbols.IsCopyType(element.Type))
                     {
                         allCopies = false;
@@ -629,320 +1503,70 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 provenance = Provenance.None;
             }
-            return GetOrCreateSyntheticResource(arrayCreation, provenance, state, analysisContext);
+            bool isCopy = provenance == Provenance.None;
+            return GetOrCreateSyntheticResource(arrayCreation, provenance, isCopy, step.State, context);
         }
 
-        private static SyntaxNode? GetBody(SyntaxNode node)
+        private static int ProcessArrayElementReference(
+            IArrayElementReferenceOperation element,
+            Step step,
+            AnalysisContext context)
         {
-            switch (node)
+            int arrayResource = GetOrCreateResource(element.ArrayReference, step, context);
+            foreach (IOperation index in element.Indices)
             {
-                case MethodDeclarationSyntax methodDeclaration:
-                    if (methodDeclaration.Body != null)
-                    {
-                        return methodDeclaration.Body;
-                    }
-                    return methodDeclaration.ExpressionBody;
-                case LocalFunctionStatementSyntax localFunction:
-                    if (localFunction.Body != null)
-                    {
-                        return localFunction.Body;
-                    }
-                    return localFunction.ExpressionBody;
-                case ConstructorDeclarationSyntax constructor:
-                    if (constructor.Body != null)
-                    {
-                        return constructor.Body;
-                    }
-                    return constructor.ExpressionBody;
-                case OperatorDeclarationSyntax operatorDeclaration:
-                    if (operatorDeclaration.Body != null)
-                    {
-                        return operatorDeclaration.Body;
-                    }
-                    return operatorDeclaration.ExpressionBody;
-                default:
-                    return null;
+                GetOrCreateResource(index, step, context);
             }
-        }
-
-        private static int GetConditionalAccessResource(
-            IConditionalAccessOperation conditionalAccess,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            Provenance provenance = JoinProvenance(
-                GetResourceProvenance(GetOrCreateResource(
-                    conditionalAccess.Operation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg), state),
-                GetResourceProvenance(GetOrCreateResource(
-                    conditionalAccess.WhenNotNull,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg), state));
-            if (OwnershipSymbols.IsCopyType(conditionalAccess.Type))
-            {
-                provenance = Provenance.None;
-            }
-            return GetOrCreateSyntheticResource(conditionalAccess, provenance, state, analysisContext);
-        }
-
-        private static int GetConditionalResource(
-            IConditionalOperation conditional,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            int trueResource = GetOrCreateResource(
-                conditional.WhenTrue,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            int falseResource = GetOrCreateResource(
-                conditional.WhenFalse,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            Provenance provenance = JoinProvenance(
-                GetResourceProvenance(trueResource, state),
-                GetResourceProvenance(falseResource, state));
-            if (OwnershipSymbols.IsCopyType(conditional.Type))
-            {
-                provenance = Provenance.None;
-            }
-            return GetOrCreateSyntheticResource(conditional, provenance, state, analysisContext);
-        }
-
-        private static List<int> GetFinallyExitBlocks(ControlFlowGraph cfg, ControlFlowRegion region)
-        {
-            List<int> exits = new List<int>();
-            for (int ordinal = region.FirstBlockOrdinal; ordinal <= region.LastBlockOrdinal; ordinal++)
-            {
-                BasicBlock block = cfg.Blocks[ordinal];
-                if (!ReferenceEquals(block.EnclosingRegion, region))
-                {
-                    continue;
-                }
-
-                if (IsStructuredExit(block.FallThroughSuccessor) || IsStructuredExit(block.ConditionalSuccessor))
-                {
-                    exits.Add(ordinal);
-                }
-            }
-            return exits;
-        }
-
-        private static int GetOrCreateLeaseValueResource(
-            IPropertyReferenceOperation propertyReference,
-            int instanceResource,
-            StateBuilder state,
-            AnalysisContext analysisContext)
-        {
-            (IOperation, int) key = ((IOperation)propertyReference, instanceResource);
-            if (analysisContext.TryGetLeaseValueResource(key, out int existing))
-            {
-                return existing;
-            }
-
-            int resourceId = analysisContext.AllocateResourceId();
-            state.SetResource(resourceId, new ResourceFacts
-            {
-                Flags = OwnerStates.Live,
-                Provenance = Provenance.Lease,
-                Owned = false,
-                IsCopy = OwnershipSymbols.IsCopyType(propertyReference.Property.Type),
-                LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-            });
-            analysisContext.AddLeaseValueResource(key, resourceId);
-            return resourceId;
-        }
-
-        private static int GetOrCreateResource(
-            IOperation? operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (operation == null)
+            if (arrayResource < 0 || GetResourceProvenance(arrayResource, step.State) != Provenance.Lease)
             {
                 return -1;
             }
-            if (TryGetPrimaryResource(
-                    operation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    out int primaryResource))
-            {
-                return primaryResource;
-            }
-            if (operation is IArrayCreationOperation arrayCreation)
-            {
-                return GetArrayCreationResource(
-                    arrayCreation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-            if (operation is IObjectCreationOperation creation)
-            {
-                ProcessObjectCreation(
-                    creation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return -1;
-            }
-
-            ProcessOperation(
-                operation,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg,
-                null);
-            return -1;
+            return GetOrCreateLeaseMemberResource(element, arrayResource, element.Type, step.State, context);
         }
 
         private static int GetOrCreateSyntheticResource(
             IOperation operation,
             Provenance provenance,
+            bool isCopy,
             StateBuilder state,
-            AnalysisContext analysisContext)
+            AnalysisContext context)
         {
-            if (analysisContext.TryGetSyntheticResource(operation, out int existing))
+            int existing;
+            if (context.TryGetSyntheticResource(operation, out existing))
             {
+                state.SetResource(existing, CreateSyntheticFacts(provenance, isCopy));
                 return existing;
             }
+            int resourceId = context.AllocateResourceId();
+            state.SetResource(resourceId, CreateSyntheticFacts(provenance, isCopy));
+            context.AddSyntheticResource(operation, resourceId);
+            return resourceId;
+        }
 
-            int resourceId = analysisContext.AllocateResourceId();
-            state.SetResource(resourceId, new ResourceFacts
+        private static ResourceFacts CreateSyntheticFacts(Provenance provenance, bool isCopy)
+        {
+            return new ResourceFacts
             {
                 Flags = OwnerStates.Live,
                 Provenance = provenance,
                 Owned = provenance == Provenance.Owner,
-                IsCopy = provenance == Provenance.None || OwnershipSymbols.IsCopyType(operation.Type),
+                IsCopy = isCopy,
                 LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-            });
-            analysisContext.AddSyntheticResource(operation, resourceId);
+            };
+        }
+
+        private static int CreateOwnedResource(IOperation operation, StateBuilder state, AnalysisContext context)
+        {
+            int resourceId = context.GetOrCreateOperationResource(operation);
+            state.SetResource(resourceId, CreateFacts(Provenance.Owner, true));
             return resourceId;
         }
 
-        private static int GetPrimitiveResource(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
+        private static int CreateLeaseResource(IOperation operation, StateBuilder state, AnalysisContext context)
         {
-            if (operation is IConversionOperation conversion)
-            {
-                return GetOrCreateResource(
-                    conversion.Operand,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-            if (operation is IParenthesizedOperation parenthesized)
-            {
-                return GetOrCreateResource(
-                    parenthesized.Operand,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-            if (operation is ILocalReferenceOperation localReference)
-            {
-                int localResource = state.GetBinding(localReference.Local);
-                RecordNestedCaptureIfNeeded(operation, localReference.Local, state, analysisContext, recordEscapes);
-                if (collectUses)
-                {
-                    RecordUseIfMoved(operation, localResource, state, analysisContext);
-                }
-                return localResource;
-            }
-            if (operation is IParameterReferenceOperation parameterReference)
-            {
-                int parameterResource = state.GetBinding(parameterReference.Parameter);
-                RecordNestedCaptureIfNeeded(operation, parameterReference.Parameter, state, analysisContext, recordEscapes);
-                if (collectUses)
-                {
-                    RecordUseIfMoved(operation, parameterResource, state, analysisContext);
-                }
-                return parameterResource;
-            }
-            return -1;
-        }
-
-        private static int GetResourceIdOfExpression(
-            IOperation? expression,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (expression == null)
-            {
-                return -1;
-            }
-
-            if (TryGetReferencedSymbol(expression, out ISymbol? symbol))
-            {
-                return state.GetBinding(symbol);
-            }
-
-            return GetOrCreateResource(
-                expression,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
+            int resourceId = context.GetOrCreateOperationResource(operation);
+            state.SetResource(resourceId, CreateFacts(Provenance.Lease, false));
+            return resourceId;
         }
 
         private static Provenance GetResourceProvenance(int resourceId, StateBuilder state)
@@ -955,109 +1579,231 @@ namespace AnointedAutomation.Ownership.Analyzers
             return facts.Provenance;
         }
 
-        private static int GetTupleResource(
-            ITupleOperation tuple,
+        private static void RecordStoreEscape(
+            IOperation target,
+            IOperation value,
+            int valueResource,
+            Step step,
+            AnalysisContext context)
+        {
+            if (valueResource < 0)
+            {
+                return;
+            }
+            ResourceFacts? facts = step.State.GetFacts(valueResource);
+            bool accepted = IsOwnedFieldTarget(target)
+                && facts != null
+                && facts.Provenance == Provenance.Owner;
+            RecordEscape(EscapeSiteKind.FieldStore, value, valueResource, step, context, accepted);
+        }
+
+        private static bool IsOwnedFieldTarget(IOperation target)
+        {
+            IFieldReferenceOperation? fieldReference = target as IFieldReferenceOperation;
+            if (fieldReference != null)
+            {
+                return OwnershipSymbols.HasOwnershipAttribute(fieldReference.Field, "OwnedField");
+            }
+            IPropertyReferenceOperation? propertyReference = target as IPropertyReferenceOperation;
+            if (propertyReference != null)
+            {
+                IFieldSymbol? backing = ResolveBackingField(propertyReference.Property);
+                return backing != null && OwnershipSymbols.HasOwnershipAttribute(backing, "OwnedField");
+            }
+            return false;
+        }
+
+        private static IFieldSymbol? ResolveBackingField(IPropertySymbol property)
+        {
+            if (property.ContainingType == null)
+            {
+                return null;
+            }
+            string expectedName = "<" + property.Name + ">k__BackingField";
+            foreach (ISymbol member in property.ContainingType.GetMembers())
+            {
+                IFieldSymbol? field = member as IFieldSymbol;
+                if (field == null)
+                {
+                    continue;
+                }
+                if (ReferenceEquals(field.AssociatedSymbol, property)
+                    || string.Equals(field.Name, expectedName, StringComparison.Ordinal))
+                {
+                    return field;
+                }
+            }
+            return null;
+        }
+
+        private static void RecordEscape(
+            EscapeSiteKind kind,
+            IOperation value,
+            int resourceId,
+            Step step,
+            AnalysisContext context,
+            bool accepted)
+        {
+            if (resourceId < 0)
+            {
+                return;
+            }
+            ResourceFacts? facts = step.State.GetFacts(resourceId);
+            if (facts == null || facts.Provenance == Provenance.None || facts.IsCopy || accepted)
+            {
+                return;
+            }
+            EscapeValueKind valueKind = ToEscapeValueKind(facts.Provenance);
+            if (!context.TryRecordEscape((value, kind, valueKind)))
+            {
+                return;
+            }
+            context.AddEscape(new EscapeSite(kind, value.Syntax.GetLocation(), valueKind)
+            {
+                Operation = value
+            });
+        }
+
+        private static void RecordNestedCaptureIfNeeded(
+            IOperation operation,
+            ISymbol symbol,
+            Step step,
+            AnalysisContext context)
+        {
+            if (!step.RecordEscapes || !IsCapturedOuterSymbol(symbol, context))
+            {
+                return;
+            }
+            int resourceId = step.State.GetBinding(symbol);
+            ResourceFacts? facts = step.State.GetFacts(resourceId);
+            if (facts == null || facts.Provenance == Provenance.None || facts.IsCopy)
+            {
+                return;
+            }
+            EscapeValueKind valueKind = ToEscapeValueKind(facts.Provenance);
+            if (!context.TryRecordEscape((operation, EscapeSiteKind.Capture, valueKind)))
+            {
+                return;
+            }
+            context.AddEscape(new EscapeSite(
+                EscapeSiteKind.Capture,
+                operation.Syntax.GetLocation(),
+                valueKind)
+            {
+                Operation = operation
+            });
+        }
+
+        private static bool IsCapturedOuterSymbol(ISymbol symbol, AnalysisContext context)
+        {
+            if (!context.IsNested || context.NestedIsStatic)
+            {
+                return false;
+            }
+            HashSet<ISymbol>? outer = context.OuterSymbols;
+            if (outer == null)
+            {
+                return false;
+            }
+            return outer.Contains(symbol);
+        }
+
+        private static bool ReferencesOuterSymbol(IOperation operation, AnalysisContext context)
+        {
+            HashSet<ISymbol>? outer = context.OuterSymbols;
+            if (outer == null)
+            {
+                return false;
+            }
+            Stack<IOperation> pending = new Stack<IOperation>();
+            pending.Push(operation);
+            while (pending.Count > 0)
+            {
+                IOperation current = pending.Pop();
+                ILocalReferenceOperation? local = current as ILocalReferenceOperation;
+                if (local != null && outer.Contains(local.Local))
+                {
+                    return true;
+                }
+                IParameterReferenceOperation? parameter = current as IParameterReferenceOperation;
+                if (parameter != null && outer.Contains(parameter.Parameter))
+                {
+                    return true;
+                }
+                foreach (IOperation child in current.ChildOperations)
+                {
+                    pending.Push(child);
+                }
+            }
+            return false;
+        }
+
+        private static void RecordUseIfMoved(
+            IOperation operation,
+            int resourceId,
             StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
+            AnalysisContext context)
         {
-            Provenance provenance = Provenance.None;
-            foreach (IOperation element in tuple.Elements)
+            ResourceFacts? facts = state.GetFacts(resourceId);
+            if (facts == null || !facts.Flags.HasFlag(OwnerStates.Moved))
             {
-                int elementResource = GetOrCreateResource(
-                    element,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                provenance = JoinProvenance(provenance, GetResourceProvenance(elementResource, state));
+                return;
             }
-            if (OwnershipSymbols.IsCopyType(tuple.Type))
+            bool uncertain = facts.Flags != OwnerStates.Moved;
+            context.RecordUse(operation, operation.Syntax.GetLocation(), uncertain);
+        }
+
+        private static EscapeValueKind ToEscapeValueKind(Provenance provenance)
+        {
+            return provenance == Provenance.Owner ? EscapeValueKind.Owner : EscapeValueKind.Lease;
+        }
+
+        private static ISymbol? TryGetVariableSymbol(IOperation operation)
+        {
+            IOperation current = Unwrap(operation);
+            ILocalReferenceOperation? localReference = current as ILocalReferenceOperation;
+            if (localReference != null)
             {
-                provenance = Provenance.None;
+                return localReference.Local;
             }
-            return GetOrCreateSyntheticResource(tuple, provenance, state, analysisContext);
-        }
-
-        private static bool IsMetadataMethod(IMethodSymbol? method)
-        {
-            return method != null && method.DeclaringSyntaxReferences.IsEmpty;
-        }
-
-        private static bool IsOwnedField(IFieldSymbol? field)
-        {
-            return field != null && OwnershipSymbols.HasOwnershipAttribute(field, "OwnedField");
-        }
-
-        private static bool IsStructuredExit(ControlFlowBranch? branch)
-        {
-            return branch != null && branch.Semantics == ControlFlowBranchSemantics.StructuredExceptionHandling;
+            IParameterReferenceOperation? parameterReference = current as IParameterReferenceOperation;
+            if (parameterReference != null)
+            {
+                return parameterReference.Parameter;
+            }
+            IDeclarationExpressionOperation? declaration = current as IDeclarationExpressionOperation;
+            if (declaration != null)
+            {
+                return TryGetVariableSymbol(declaration.Expression);
+            }
+            return null;
         }
 
         /// <summary>
         /// Joins two states. A local that refers to different resources on the two paths gets a phi
-        /// resource built from the facts of the resources it actually refers to, so a move of the old
-        /// resource does not poison the new one.
+        /// resource for this join block built only from the facts of the resources it refers to on each side.
         /// </summary>
-        private static OwnershipState Join(OwnershipState existing, OwnershipState incoming, AnalysisContext analysisContext)
+        private static OwnershipState Join(
+            OwnershipState existing,
+            OwnershipState incoming,
+            AnalysisContext context,
+            int joinBlockOrdinal)
         {
             Dictionary<ISymbol, int> bindings = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
-            foreach (KeyValuePair<ISymbol, int> pair in existing.Bindings)
-            {
-                bindings.Add(pair.Key, pair.Value);
-            }
-
             Dictionary<int, ResourceFacts> resources = new Dictionary<int, ResourceFacts>();
-            foreach (KeyValuePair<int, ResourceFacts> pair in existing.Resources)
+            HashSet<ISymbol> symbols = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            foreach (ISymbol symbol in existing.Bindings.Keys)
             {
-                resources.Add(pair.Key, pair.Value);
+                symbols.Add(symbol);
+            }
+            foreach (ISymbol symbol in incoming.Bindings.Keys)
+            {
+                symbols.Add(symbol);
             }
 
-            foreach (KeyValuePair<int, ResourceFacts> pair in incoming.Resources)
+            foreach (ISymbol symbol in symbols)
             {
-                if (resources.TryGetValue(pair.Key, out ResourceFacts? current))
-                {
-                    resources[pair.Key] = JoinFacts(current, pair.Value);
-                }
-                else
-                {
-                    resources.Add(pair.Key, pair.Value);
-                }
-            }
-
-            foreach (KeyValuePair<ISymbol, int> pair in incoming.Bindings)
-            {
-                if (!bindings.TryGetValue(pair.Key, out int existingResource))
-                {
-                    bindings.Add(pair.Key, pair.Value);
-                    continue;
-                }
-
-                if (existingResource == pair.Value)
-                {
-                    continue;
-                }
-
-                if (!existing.Resources.TryGetValue(existingResource, out ResourceFacts? firstFacts))
-                {
-                    continue;
-                }
-
-                if (!incoming.Resources.TryGetValue(pair.Value, out ResourceFacts? secondFacts))
-                {
-                    continue;
-                }
-
-                int phi = analysisContext.GetOrCreatePhiResource(
-                    pair.Key,
-                    JoinFacts(firstFacts, secondFacts),
-                    resources);
-                bindings[pair.Key] = phi;
+                JoinBinding(symbol, existing, incoming, context, joinBlockOrdinal, bindings, resources);
             }
 
             return new OwnershipState
@@ -1067,17 +1813,98 @@ namespace AnointedAutomation.Ownership.Analyzers
             };
         }
 
+        private static void JoinBinding(
+            ISymbol symbol,
+            OwnershipState existing,
+            OwnershipState incoming,
+            AnalysisContext context,
+            int joinBlockOrdinal,
+            Dictionary<ISymbol, int> bindings,
+            Dictionary<int, ResourceFacts> resources)
+        {
+            int firstId;
+            int secondId;
+            bool hasFirst = existing.Bindings.TryGetValue(symbol, out firstId);
+            bool hasSecond = incoming.Bindings.TryGetValue(symbol, out secondId);
+
+            if (hasFirst && hasSecond)
+            {
+                if (firstId == secondId)
+                {
+                    ResourceFacts joined = JoinFacts(GetFacts(existing, firstId), GetFacts(incoming, secondId));
+                    bindings[symbol] = firstId;
+                    AddResource(resources, firstId, joined);
+                    return;
+                }
+                ResourceFacts combined = JoinFacts(GetFacts(existing, firstId), GetFacts(incoming, secondId));
+                int phi = context.GetOrCreatePhiResource(symbol, joinBlockOrdinal, combined);
+                bindings[symbol] = phi;
+                AddResource(resources, phi, context.GetPhiFacts(symbol, joinBlockOrdinal));
+                return;
+            }
+
+            if (hasFirst)
+            {
+                bindings[symbol] = firstId;
+                AddResource(resources, firstId, GetFacts(existing, firstId));
+                return;
+            }
+
+            if (hasSecond)
+            {
+                bindings[symbol] = secondId;
+                AddResource(resources, secondId, GetFacts(incoming, secondId));
+            }
+        }
+
+        private static void AddResource(Dictionary<int, ResourceFacts> resources, int resourceId, ResourceFacts facts)
+        {
+            ResourceFacts current;
+            if (resources.TryGetValue(resourceId, out current))
+            {
+                resources[resourceId] = JoinFacts(current, facts);
+            }
+            else
+            {
+                resources[resourceId] = facts;
+            }
+        }
+
+        private static ResourceFacts GetFacts(OwnershipState state, int resourceId)
+        {
+            ResourceFacts? facts;
+            if (state.Resources.TryGetValue(resourceId, out facts))
+            {
+                return facts;
+            }
+            return CreateFacts(Provenance.None, false);
+        }
+
         private static ResourceFacts JoinFacts(ResourceFacts first, ResourceFacts second)
         {
             Provenance provenance = JoinProvenance(first.Provenance, second.Provenance);
+            bool isCopy = JoinIsCopy(first, second);
             return new ResourceFacts
             {
                 Flags = first.Flags | second.Flags,
                 Owned = first.Owned || second.Owned,
                 Provenance = provenance,
-                IsCopy = first.IsCopy && second.IsCopy,
+                IsCopy = isCopy,
                 LiveLeases = first.LiveLeases.Union(second.LiveLeases)
             };
+        }
+
+        private static bool JoinIsCopy(ResourceFacts first, ResourceFacts second)
+        {
+            if (first.Provenance == Provenance.None)
+            {
+                return second.IsCopy;
+            }
+            if (second.Provenance == Provenance.None)
+            {
+                return first.IsCopy;
+            }
+            return first.IsCopy && second.IsCopy;
         }
 
         private static Provenance JoinProvenance(Provenance first, Provenance second)
@@ -1093,933 +1920,13 @@ namespace AnointedAutomation.Ownership.Analyzers
             return Provenance.None;
         }
 
-        private static void ProcessArgument(
-            IArgumentOperation argument,
-            IMethodSymbol? method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
+        private static bool FactsEqual(ResourceFacts first, ResourceFacts second)
         {
-            IParameterSymbol? parameter = argument.Parameter;
-            int valueResource = GetOrCreateResource(
-                argument.Value,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            if (parameter == null)
-            {
-                return;
-            }
-
-            if (parameter.RefKind == RefKind.Out)
-            {
-                // The caller receives the value; an out argument is not an escape and does not move it.
-                return;
-            }
-
-            if (OwnershipSymbols.HasTransfersOwnership(parameter))
-            {
-                if (valueResource >= 0)
-                {
-                    state.Transition(valueResource, OwnerStates.Moved);
-                }
-                return;
-            }
-
-            if (parameter.RefKind == RefKind.Ref)
-            {
-                RecordEscape(
-                    EscapeSiteKind.OutParameter,
-                    argument.Value,
-                    valueResource,
-                    state,
-                    analysisContext,
-                    false);
-                return;
-            }
-
-            if (recordEscapes && analysisContext.Strict && IsMetadataMethod(method))
-            {
-                RecordEscape(
-                    EscapeSiteKind.MetadataCall,
-                    argument.Value,
-                    valueResource,
-                    state,
-                    analysisContext,
-                    false);
-            }
-        }
-
-        private static void ProcessArguments(
-            ImmutableArray<IArgumentOperation> arguments,
-            IMethodSymbol? method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            foreach (IArgumentOperation argument in arguments)
-            {
-                ProcessArgument(
-                    argument,
-                    method,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-        }
-
-        private static OwnershipState ProcessBlock(
-            BasicBlock block,
-            OwnershipState entry,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph cfg,
-            IMethodSymbol? method)
-        {
-            StateBuilder state = new StateBuilder(entry);
-            foreach (IOperation operation in block.Operations)
-            {
-                ProcessBlockOperation(
-                    operation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    method);
-            }
-
-            int branchResource = -1;
-            if (block.BranchValue != null)
-            {
-                branchResource = ProcessOperation(
-                    block.BranchValue,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    method);
-            }
-
-            if (recordEscapes
-                && block.BranchValue != null
-                && block.FallThroughSuccessor != null
-                && block.FallThroughSuccessor.Semantics == ControlFlowBranchSemantics.Return)
-            {
-                bool accepted = method != null && OwnershipSymbols.HasReturnsOwnership(method);
-                RecordEscape(
-                    EscapeSiteKind.Return,
-                    block.BranchValue,
-                    branchResource,
-                    state,
-                    analysisContext,
-                    accepted);
-            }
-            return state.ToState();
-        }
-
-        private static void ProcessBlockOperation(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph cfg,
-            IMethodSymbol? method)
-        {
-            if (operation is IFlowAnonymousFunctionOperation flowAnonymousFunction)
-            {
-                if (recordEscapes && !collectUses)
-                {
-                    ControlFlowGraph? anonymousCfg = cfg.GetAnonymousFunctionControlFlowGraph(flowAnonymousFunction, cancellationToken);
-                    AnalyzeNestedFunction(
-                        flowAnonymousFunction.Symbol,
-                        state.ToState(),
-                        anonymousCfg,
-                        null,
-                        flowAnonymousFunction.Symbol.IsStatic,
-                        analysisContext,
-                        cancellationToken,
-                        recordEscapes,
-                        collectUses);
-                }
-                return;
-            }
-
-            ProcessOperation(
-                operation,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg,
-                method);
-        }
-
-        private static int ProcessInvocation(
-            IInvocationOperation invocation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            IMethodSymbol method = invocation.TargetMethod;
-            if (OwnershipSymbols.IsOwnerType(method.ContainingType))
-            {
-                int ownerResult = ProcessOwnerInvocation(
-                    invocation,
-                    method,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                if (ownerResult != int.MinValue)
-                {
-                    return ownerResult;
-                }
-            }
-
-            if (OwnershipSymbols.HasReturnsOwnership(method))
-            {
-                if (invocation.Instance != null)
-                {
-                    ProcessOperation(
-                        invocation.Instance,
-                        state,
-                        analysisContext,
-                        cancellationToken,
-                        recordEscapes,
-                        collectUses,
-                        cfg,
-                        method);
-                }
-                ProcessArguments(
-                    invocation.Arguments,
-                    method,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return CreateResource(invocation, state, analysisContext, Provenance.Owner, owned: true);
-            }
-
-            if (invocation.Instance != null)
-            {
-                ProcessOperation(
-                    invocation.Instance,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    method);
-            }
-            ProcessArguments(
-                invocation.Arguments,
-                method,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            if (OwnershipSymbols.IsLeaseType(method.ReturnType))
-            {
-                return CreateResource(invocation, state, analysisContext, Provenance.Lease, owned: false);
-            }
-            return -1;
-        }
-
-        private static void ProcessInvocationOperands(
-            IInvocationOperation invocation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (invocation.Instance != null)
-            {
-                ProcessOperation(
-                    invocation.Instance,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    null);
-            }
-            ProcessArguments(
-                invocation.Arguments,
-                invocation.TargetMethod,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-        }
-
-        private static int ProcessMoveInvocation(
-            IInvocationOperation invocation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            int targetResource = GetResourceIdOfExpression(
-                invocation.Instance,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            if (targetResource < 0)
-            {
-                return -1;
-            }
-
-            ResourceFacts? original = state.GetFacts(targetResource);
-            bool owned = original != null && original.Owned;
-            state.Transition(targetResource, OwnerStates.Moved);
-            int successor = analysisContext.GetOrCreateOperationResource(invocation);
-            state.SetResource(successor, new ResourceFacts
-            {
-                Flags = OwnerStates.Live,
-                Provenance = Provenance.Owner,
-                Owned = owned,
-                IsCopy = false,
-                LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-            });
-            return successor;
-        }
-
-        private static int ProcessObjectCreation(
-            IObjectCreationOperation creation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            ProcessArguments(
-                creation.Arguments,
-                creation.Constructor,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            if (creation.Initializer != null)
-            {
-                ProcessOperation(
-                    creation.Initializer,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    creation.Constructor);
-            }
-            return -1;
-        }
-
-        private static int ProcessOperation(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            IMethodSymbol? currentMethod)
-        {
-            if (TryProcessStatementOperation(
-                operation,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg,
-                out int statementResult))
-            {
-                return statementResult;
-            }
-            if (operation is IInvocationOperation invocation)
-            {
-                return ProcessInvocation(
-                    invocation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-            if (operation is IObjectCreationOperation creation)
-            {
-                return ProcessObjectCreation(
-                    creation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-            if (operation is IPropertyReferenceOperation propertyReference)
-            {
-                return ProcessPropertyReference(
-                    propertyReference,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-            if (operation is IReturnOperation returnOperation)
-            {
-                ProcessReturn(
-                    returnOperation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    currentMethod);
-                return -1;
-            }
-            if (operation is IFlowAnonymousFunctionOperation flowAnonymousFunction)
-            {
-                if (recordEscapes && !collectUses && cfg != null)
-                {
-                    ControlFlowGraph? anonymousCfg = cfg.GetAnonymousFunctionControlFlowGraph(flowAnonymousFunction, cancellationToken);
-                    AnalyzeNestedFunction(
-                        flowAnonymousFunction.Symbol,
-                        state.ToState(),
-                        anonymousCfg,
-                        null,
-                        flowAnonymousFunction.Symbol.IsStatic,
-                        analysisContext,
-                        cancellationToken,
-                        recordEscapes,
-                        collectUses);
-                }
-                return -1;
-            }
-            if (TryProcessNestedFunction(
-                    operation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg))
-            {
-                return -1;
-            }
-            if (TryGetVariableReference(operation, out ISymbol? referencedSymbol))
-            {
-                return ProcessSymbolReference(
-                    operation,
-                    referencedSymbol!,
-                    state,
-                    analysisContext,
-                    collectUses);
-            }
-            if (TryGetWrappedOperand(operation, out IOperation? wrapped))
-            {
-                return ProcessOperation(
-                    wrapped!,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    currentMethod);
-            }
-
-            foreach (IOperation child in operation.ChildOperations)
-            {
-                ProcessOperation(
-                    child,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    currentMethod);
-            }
-            return -1;
-        }
-
-        private static int ProcessOwnerInvocation(
-            IInvocationOperation invocation,
-            IMethodSymbol method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (TryProcessMoveInvocation(invocation, method, state, analysisContext, cancellationToken, recordEscapes, collectUses, cfg, out int moved))
-            {
-                return moved;
-            }
-            if (TryProcessDisposeInvocation(invocation, method, state, analysisContext, cancellationToken, recordEscapes, collectUses, cfg))
-            {
-                return -1;
-            }
-            if (TryProcessCreateOrAdoptInvocation(invocation, method, state, analysisContext, cancellationToken, recordEscapes, collectUses, cfg, out int created))
-            {
-                return created;
-            }
-
-            return int.MinValue;
-        }
-
-        private static int ProcessPropertyReference(
-            IPropertyReferenceOperation propertyReference,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (propertyReference.Instance != null)
-            {
-                ProcessOperation(
-                    propertyReference.Instance,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    null);
-            }
-            foreach (IArgumentOperation argument in propertyReference.Arguments)
-            {
-                ProcessOperation(
-                    argument,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    null);
-            }
-
-            if (string.Equals(propertyReference.Property.Name, "Value", StringComparison.Ordinal) && propertyReference.Instance != null)
-            {
-                int instanceResource = GetOrCreateResource(
-                    propertyReference.Instance,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                if (instanceResource >= 0 && GetResourceProvenance(instanceResource, state) == Provenance.Lease)
-                {
-                    return GetOrCreateLeaseValueResource(
-                        propertyReference,
-                        instanceResource,
-                        state,
-                        analysisContext);
-                }
-            }
-            return -1;
-        }
-
-        private static void ProcessReturn(
-            IReturnOperation returnOperation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            IMethodSymbol? currentMethod)
-        {
-            if (returnOperation.ReturnedValue is not { } value)
-            {
-                return;
-            }
-
-            if (recordEscapes)
-            {
-                int valueResource = GetOrCreateResource(
-                    value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                ResourceFacts? valueFacts = state.GetFacts(valueResource);
-                bool accepted = currentMethod != null
-                    && OwnershipSymbols.HasReturnsOwnership(currentMethod)
-                    && valueResource >= 0
-                    && valueFacts != null
-                    && valueFacts.Provenance == Provenance.Owner;
-                RecordEscape(EscapeSiteKind.Return, value, valueResource, state, analysisContext, accepted);
-            }
-
-            if (collectUses)
-            {
-                ProcessOperation(
-                    value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes: false,
-                    collectUses: true,
-                    cfg,
-                    currentMethod);
-            }
-        }
-
-        private static int ProcessSymbolReference(
-            IOperation operation,
-            ISymbol symbol,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool collectUses)
-        {
-            int resourceId = state.GetBinding(symbol);
-            if (resourceId < 0)
-            {
-                return -1;
-            }
-
-            if (collectUses)
-            {
-                RecordUseIfMoved(operation, resourceId, state, analysisContext);
-            }
-            return resourceId;
-        }
-
-        private static int ProcessTargetValuePair(
-            IOperation target,
-            IOperation value,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (TryGetVariableReference(target, out ISymbol? targetSymbol))
-            {
-                if (target is IParameterReferenceOperation parameterReference
-                    && (parameterReference.Parameter.RefKind == RefKind.Out || parameterReference.Parameter.RefKind == RefKind.Ref))
-                {
-                    int valueResource = GetOrCreateResource(
-                        value,
-                        state,
-                        analysisContext,
-                        cancellationToken,
-                        recordEscapes,
-                        collectUses,
-                        cfg);
-                    bool transfers = OwnershipSymbols.HasTransfersOwnership(parameterReference.Parameter);
-                    bool accepted = parameterReference.Parameter.RefKind == RefKind.Ref && transfers;
-                    if (transfers && parameterReference.Parameter.RefKind == RefKind.Ref && valueResource >= 0)
-                    {
-                        state.Transition(valueResource, OwnerStates.Moved);
-                    }
-
-                    RecordEscape(
-                        EscapeSiteKind.OutParameter,
-                        value,
-                        valueResource,
-                        state,
-                        analysisContext,
-                        accepted);
-                    return -1;
-                }
-
-                int resource = GetOrCreateResource(
-                    value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                state.SetBinding(targetSymbol!, resource >= 0 ? resource : analysisContext.NoneResourceId);
-                return -1;
-            }
-
-            int targetResource = GetOrCreateResource(
-                value,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            RecordStoreEscape(target, value, targetResource, state, analysisContext);
-            return -1;
-        }
-
-        private static int ProcessVariableDeclaration(
-            IVariableDeclarationOperation declaration,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            int valueResource = -1;
-            if (declaration.Initializer != null)
-            {
-                valueResource = GetOrCreateResource(
-                    declaration.Initializer.Value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-            }
-
-            foreach (IVariableDeclaratorOperation declarator in declaration.Declarators)
-            {
-                state.SetBinding(
-                    declarator.Symbol,
-                    valueResource >= 0 ? valueResource : analysisContext.NoneResourceId);
-            }
-            return -1;
-        }
-
-        private static int ProcessVariableDeclarationGroup(
-            IVariableDeclarationGroupOperation group,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            foreach (IVariableDeclarationOperation declaration in group.Declarations)
-            {
-                ProcessOperation(
-                    declaration,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    null);
-            }
-            return -1;
-        }
-
-        private static int ProcessVariableDeclarator(
-            IVariableDeclaratorOperation declarator,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (declarator.Initializer != null)
-            {
-                int valueResource = GetOrCreateResource(
-                    declarator.Initializer.Value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                state.SetBinding(declarator.Symbol, valueResource >= 0 ? valueResource : analysisContext.NoneResourceId);
-            }
-            else
-            {
-                state.SetBinding(declarator.Symbol, analysisContext.NoneResourceId);
-            }
-            return -1;
-        }
-
-        private static void RecordEscape(
-            EscapeSiteKind kind,
-            IOperation value,
-            int resourceId,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool accepted)
-        {
-            if (resourceId < 0)
-            {
-                return;
-            }
-
-            ResourceFacts? facts = state.GetFacts(resourceId);
-            if (facts == null || facts.Provenance == Provenance.None || facts.IsCopy || accepted)
-            {
-                return;
-            }
-
-            if (analysisContext.IsNested && kind == EscapeSiteKind.Return)
-            {
-                return;
-            }
-
-            EscapeValueKind escapeValueKind = ToEscapeValueKind(facts.Provenance);
-            if (!analysisContext.TryRecordEscape((value, kind, escapeValueKind)))
-            {
-                return;
-            }
-
-            analysisContext.AddEscape(new EscapeSite(kind, value.Syntax.GetLocation(), escapeValueKind)
-            {
-                Operation = value
-            });
-        }
-
-        private static void RecordNestedCaptureIfNeeded(
-            IOperation operation,
-            ISymbol symbol,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            bool recordEscapes)
-        {
-            if (!recordEscapes
-                || !analysisContext.IsNested
-                || analysisContext.OuterSymbols == null
-                || !analysisContext.OuterSymbols.Contains(symbol)
-                || analysisContext.NestedIsStatic)
-            {
-                return;
-            }
-
-            int resourceId = state.GetBinding(symbol);
-            if (resourceId < 0)
-            {
-                return;
-            }
-
-            ResourceFacts? facts = state.GetFacts(resourceId);
-            if (facts == null || facts.Provenance == Provenance.None || facts.IsCopy)
-            {
-                return;
-            }
-
-            EscapeValueKind escapeValueKind = ToEscapeValueKind(facts.Provenance);
-            if (!analysisContext.TryRecordEscape((operation, EscapeSiteKind.Capture, escapeValueKind)))
-            {
-                return;
-            }
-
-            analysisContext.AddEscape(new EscapeSite(
-                EscapeSiteKind.Capture,
-                operation.Syntax.GetLocation(),
-                escapeValueKind)
-            { Operation = operation });
-        }
-
-        private static void RecordStoreEscape(
-            IOperation target,
-            IOperation value,
-            int valueResource,
-            StateBuilder state,
-            AnalysisContext analysisContext)
-        {
-            if (valueResource < 0)
-            {
-                return;
-            }
-
-            bool accepted = target switch
-            {
-                IFieldReferenceOperation fieldReference => IsOwnedField(fieldReference.Field),
-                IPropertyReferenceOperation propertyReference => IsOwnedField(ResolveBackingField(propertyReference.Property)),
-                _ => false
-            };
-            RecordEscape(EscapeSiteKind.FieldStore, value, valueResource, state, analysisContext, accepted);
-        }
-
-        private static void RecordUseIfMoved(
-            IOperation operation,
-            int resourceId,
-            StateBuilder state,
-            AnalysisContext analysisContext)
-        {
-            ResourceFacts? facts = state.GetFacts(resourceId);
-            if (facts == null || !facts.Flags.HasFlag(OwnerStates.Moved))
-            {
-                return;
-            }
-
-            bool uncertain = facts.Flags != OwnerStates.Moved;
-            analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), uncertain);
-        }
-
-        private static IFieldSymbol? ResolveBackingField(IPropertySymbol property)
-        {
-            if (property.ContainingType == null)
-            {
-                return null;
-            }
-
-            foreach (ISymbol member in property.ContainingType.GetMembers())
-            {
-                if (member is IFieldSymbol field
-                    && field.Name.Contains(property.Name + "k__BackingField", StringComparison.Ordinal))
-                {
-                    return field;
-                }
-            }
-
-            return null;
+            return first.Flags == second.Flags
+                && first.Owned == second.Owned
+                && first.IsCopy == second.IsCopy
+                && first.Provenance == second.Provenance
+                && first.LiveLeases.SetEquals(second.LiveLeases);
         }
 
         private static bool StateEquals(OwnershipState first, OwnershipState second)
@@ -2028,34 +1935,29 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 return false;
             }
-
             foreach (KeyValuePair<ISymbol, int> pair in first.Bindings)
             {
-                if (!second.Bindings.TryGetValue(pair.Key, out int value) || value != pair.Value)
+                int value;
+                if (!second.Bindings.TryGetValue(pair.Key, out value) || value != pair.Value)
                 {
                     return false;
                 }
             }
-
             foreach (KeyValuePair<int, ResourceFacts> pair in first.Resources)
             {
-                if (!second.Resources.TryGetValue(pair.Key, out ResourceFacts? value) || !FactsEqual(pair.Value, value))
+                ResourceFacts? value;
+                if (!second.Resources.TryGetValue(pair.Key, out value) || !FactsEqual(pair.Value, value))
                 {
                     return false;
                 }
             }
-
             return true;
-        }
-
-        private static EscapeValueKind ToEscapeValueKind(Provenance provenance)
-        {
-            return provenance == Provenance.Owner ? EscapeValueKind.Owner : EscapeValueKind.Lease;
         }
 
         private static ImmutableDictionary<ISymbol, int> ToImmutableBindings(Dictionary<ISymbol, int> bindings)
         {
-            ImmutableDictionary<ISymbol, int>.Builder builder = ImmutableDictionary.CreateBuilder<ISymbol, int>(SymbolEqualityComparer.Default);
+            ImmutableDictionary<ISymbol, int>.Builder builder =
+                ImmutableDictionary.CreateBuilder<ISymbol, int>(SymbolEqualityComparer.Default);
             foreach (KeyValuePair<ISymbol, int> pair in bindings)
             {
                 builder.Add(pair.Key, pair.Value);
@@ -2065,7 +1967,8 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static ImmutableDictionary<int, ResourceFacts> ToImmutableResources(Dictionary<int, ResourceFacts> resources)
         {
-            ImmutableDictionary<int, ResourceFacts>.Builder builder = ImmutableDictionary.CreateBuilder<int, ResourceFacts>();
+            ImmutableDictionary<int, ResourceFacts>.Builder builder =
+                ImmutableDictionary.CreateBuilder<int, ResourceFacts>();
             foreach (KeyValuePair<int, ResourceFacts> pair in resources)
             {
                 builder.Add(pair.Key, pair.Value);
@@ -2073,492 +1976,33 @@ namespace AnointedAutomation.Ownership.Analyzers
             return builder.ToImmutable();
         }
 
-        private static bool TryGetPrimaryResource(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            out int resource)
+        private readonly struct Step
         {
-            resource = -1;
-            if (operation is IConversionOperation or IParenthesizedOperation or ILocalReferenceOperation or IParameterReferenceOperation)
+            internal Step(StateBuilder state, bool recordEscapes, bool collectUses)
             {
-                resource = GetPrimitiveResource(
-                    operation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
+                State = state;
+                RecordEscapes = recordEscapes;
+                CollectUses = collectUses;
             }
-            if (operation is IPropertyReferenceOperation propertyReference
-                && TryGetPropertyReferenceResource(
-                    propertyReference,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    out int propertyResource))
-            {
-                resource = propertyResource;
-                return true;
-            }
-            if (operation is IInvocationOperation invocation)
-            {
-                resource = ProcessInvocation(
-                    invocation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-            if (operation is IConditionalOperation conditional)
-            {
-                resource = GetConditionalResource(
-                    conditional,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-            if (operation is IConditionalAccessOperation conditionalAccess)
-            {
-                resource = GetConditionalAccessResource(
-                    conditionalAccess,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-            if (operation is ITupleOperation tuple)
-            {
-                resource = GetTupleResource(
-                    tuple,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-            return false;
+
+            internal bool CollectUses { get; }
+
+            internal bool RecordEscapes { get; }
+
+            internal StateBuilder State { get; }
         }
 
-        private static bool TryGetPropertyReferenceResource(
-            IPropertyReferenceOperation propertyReference,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            out int resource)
+        private sealed class PhiInfo
         {
-            resource = -1;
-            if (!string.Equals(propertyReference.Property.Name, "Value", StringComparison.Ordinal) || propertyReference.Instance == null)
+            internal PhiInfo(int resourceId, ResourceFacts facts)
             {
-                return false;
-            }
-            int instanceResource = GetOrCreateResource(
-                propertyReference.Instance,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            if (instanceResource < 0 || GetResourceProvenance(instanceResource, state) != Provenance.Lease)
-            {
-                return true;
-            }
-            resource = GetOrCreateLeaseValueResource(propertyReference, instanceResource, state, analysisContext);
-            return true;
-        }
-
-        private static bool TryGetReferencedSymbol(IOperation operation, out ISymbol symbol)
-        {
-            IOperation current = operation;
-            while (true)
-            {
-                if (current is IConversionOperation conversion)
-                {
-                    current = conversion.Operand;
-                    continue;
-                }
-                if (current is IParenthesizedOperation parenthesized)
-                {
-                    current = parenthesized.Operand;
-                    continue;
-                }
-                break;
+                ResourceId = resourceId;
+                Facts = facts;
             }
 
-            if (current is ILocalReferenceOperation localReference)
-            {
-                symbol = localReference.Local;
-                return true;
-            }
-            if (current is IParameterReferenceOperation parameterReference)
-            {
-                symbol = parameterReference.Parameter;
-                return true;
-            }
+            internal ResourceFacts Facts { get; set; }
 
-            symbol = null!;
-            return false;
-        }
-
-        private static bool TryGetVariableReference(IOperation operation, out ISymbol? symbol)
-        {
-            if (operation is ILocalReferenceOperation localReference)
-            {
-                symbol = localReference.Local;
-                return true;
-            }
-            if (operation is IParameterReferenceOperation parameterReference)
-            {
-                symbol = parameterReference.Parameter;
-                return true;
-            }
-
-            symbol = null;
-            return false;
-        }
-
-        private static bool TryGetWrappedOperand(IOperation operation, out IOperation? wrapped)
-        {
-            if (operation is IConversionOperation conversion)
-            {
-                wrapped = conversion.Operand;
-                return true;
-            }
-            if (operation is IParenthesizedOperation parenthesized)
-            {
-                wrapped = parenthesized.Operand;
-                return true;
-            }
-            if (operation is IArgumentOperation argument)
-            {
-                wrapped = argument.Value;
-                return true;
-            }
-            if (operation is IDelegateCreationOperation delegateCreation)
-            {
-                wrapped = delegateCreation.Target;
-                return true;
-            }
-
-            wrapped = null;
-            return false;
-        }
-
-        private static bool TryProcessAssignmentOperation(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            out int result)
-        {
-            if (operation is ICoalesceAssignmentOperation coalesce)
-            {
-                result = ProcessTargetValuePair(
-                    coalesce.Target,
-                    coalesce.Value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-            if (operation is ICompoundAssignmentOperation compound)
-            {
-                result = ProcessTargetValuePair(
-                    compound.Target,
-                    compound.Value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-            if (operation is IDeconstructionAssignmentOperation deconstruction)
-            {
-                if (deconstruction.Target is ITupleOperation tupleTarget
-                    && deconstruction.Value is ITupleOperation tupleValue
-                    && tupleTarget.Elements.Length == tupleValue.Elements.Length)
-                {
-                    for (int index = 0; index < tupleTarget.Elements.Length; index++)
-                    {
-                        ProcessTargetValuePair(
-                            tupleTarget.Elements[index],
-                            tupleValue.Elements[index],
-                            state,
-                            analysisContext,
-                            cancellationToken,
-                            recordEscapes,
-                            collectUses,
-                            cfg);
-                    }
-                    result = -1;
-                    return true;
-                }
-
-                ProcessOperation(
-                    deconstruction.Value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    null);
-                ProcessOperation(
-                    deconstruction.Target,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    null);
-                result = -1;
-                return true;
-            }
-            if (operation is ISimpleAssignmentOperation assignment)
-            {
-                result = ProcessTargetValuePair(
-                    assignment.Target,
-                    assignment.Value,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg);
-                return true;
-            }
-
-            result = -1;
-            return false;
-        }
-
-        private static bool TryProcessCreateOrAdoptInvocation(
-            IInvocationOperation invocation,
-            IMethodSymbol method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            out int result)
-        {
-            result = int.MinValue;
-            if (!method.IsStatic)
-            {
-                return false;
-            }
-            if (!string.Equals(method.Name, "Create", StringComparison.Ordinal)
-                && !string.Equals(method.Name, "Adopt", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            ProcessInvocationOperands(
-                invocation,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            result = CreateResource(invocation, state, analysisContext, Provenance.Owner, owned: true);
-            return true;
-        }
-
-        private static bool TryProcessDisposeInvocation(
-            IInvocationOperation invocation,
-            IMethodSymbol method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (method.IsStatic || !string.Equals(method.Name, "Dispose", StringComparison.Ordinal) || method.Parameters.Length != 0)
-            {
-                return false;
-            }
-
-            int targetResource = GetResourceIdOfExpression(
-                invocation.Instance,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            if (targetResource >= 0)
-            {
-                state.Transition(targetResource, OwnerStates.Released);
-            }
-            return true;
-        }
-
-        private static bool TryProcessMoveInvocation(
-            IInvocationOperation invocation,
-            IMethodSymbol method,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            out int result)
-        {
-            result = -1;
-            if (method.IsStatic || !string.Equals(method.Name, "Move", StringComparison.Ordinal) || method.Parameters.Length != 0)
-            {
-                return false;
-            }
-
-            result = ProcessMoveInvocation(
-                invocation,
-                state,
-                analysisContext,
-                cancellationToken,
-                recordEscapes,
-                collectUses,
-                cfg);
-            return true;
-        }
-
-        private static bool TryProcessNestedFunction(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg)
-        {
-            if (operation is ILocalFunctionOperation localFunction)
-            {
-                if (!recordEscapes && collectUses)
-                {
-                    return true;
-                }
-
-                ControlFlowGraph? localCfg = null;
-                if (cfg != null)
-                {
-                    localCfg = cfg.GetLocalFunctionControlFlowGraphInScope(localFunction.Symbol, cancellationToken);
-                }
-                IOperation? localBody = null;
-                if (localCfg == null)
-                {
-                    localBody = localFunction.Body;
-                }
-
-                AnalyzeNestedFunction(
-                    localFunction.Symbol,
-                    state.ToState(),
-                    localCfg,
-                    localBody,
-                    localFunction.Symbol.IsStatic,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses);
-                return true;
-            }
-            if (operation is IAnonymousFunctionOperation anonymousFunction)
-            {
-                if (!recordEscapes && collectUses)
-                {
-                    return true;
-                }
-
-                AnalyzeNestedFunction(
-                    anonymousFunction.Symbol,
-                    state.ToState(),
-                    null,
-                    anonymousFunction.Body,
-                    anonymousFunction.Symbol.IsStatic,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses);
-                return true;
-            }
-            return false;
-        }
-
-        private static bool TryProcessStatementOperation(
-            IOperation operation,
-            StateBuilder state,
-            AnalysisContext analysisContext,
-            CancellationToken cancellationToken,
-            bool recordEscapes,
-            bool collectUses,
-            ControlFlowGraph? cfg,
-            out int result)
-        {
-            if (operation is IVariableDeclarationGroupOperation group)
-            {
-                result = ProcessVariableDeclarationGroup(group, state, analysisContext, cancellationToken, recordEscapes, collectUses, cfg);
-                return true;
-            }
-            if (operation is IVariableDeclarationOperation declaration)
-            {
-                result = ProcessVariableDeclaration(declaration, state, analysisContext, cancellationToken, recordEscapes, collectUses, cfg);
-                return true;
-            }
-            if (operation is IVariableDeclaratorOperation declarator)
-            {
-                result = ProcessVariableDeclarator(declarator, state, analysisContext, cancellationToken, recordEscapes, collectUses, cfg);
-                return true;
-            }
-            if (TryProcessAssignmentOperation(
-                    operation,
-                    state,
-                    analysisContext,
-                    cancellationToken,
-                    recordEscapes,
-                    collectUses,
-                    cfg,
-                    out result))
-            {
-                return true;
-            }
-
-            result = -1;
-            return false;
+            internal int ResourceId { get; }
         }
 
         private sealed class AnalysisContext
@@ -2566,29 +2010,28 @@ namespace AnointedAutomation.Ownership.Analyzers
             private readonly List<EscapeSite> _escapes = new List<EscapeSite>();
             private readonly Dictionary<(IOperation, int), int> _leaseValueResources = new Dictionary<(IOperation, int), int>();
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
-            private readonly Dictionary<string, int> _phiResources = new Dictionary<string, int>();
+            private readonly Dictionary<ISymbol, Dictionary<int, PhiInfo>> _phiResources =
+                new Dictionary<ISymbol, Dictionary<int, PhiInfo>>(SymbolEqualityComparer.Default);
             private readonly HashSet<(IOperation, EscapeSiteKind, EscapeValueKind)> _recordedEscapes =
                 new HashSet<(IOperation, EscapeSiteKind, EscapeValueKind)>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
             private readonly Dictionary<IOperation, int> _syntheticResources = new Dictionary<IOperation, int>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
-            private int _nextResourceId;
             private OwnershipState _aggregate = OwnershipState.Empty;
+            private int _nextResourceId;
 
-            internal AnalysisContext(OwnershipSymbols symbols, bool strict)
+            internal AnalysisContext(OwnershipSymbols symbols, bool strict, CancellationToken token)
             {
                 Symbols = symbols;
                 Strict = strict;
+                Token = token;
                 NoneResourceId = AllocateResourceId();
-                NoneFacts = new ResourceFacts
-                {
-                    Flags = OwnerStates.Live,
-                    Provenance = Provenance.None,
-                    Owned = false,
-                    IsCopy = false,
-                    LiveLeases = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default)
-                };
+                NoneFacts = CreateFacts(Provenance.None, false);
             }
+
+            internal ControlFlowGraph? CurrentCfg { get; set; }
+
+            internal IMethodSymbol? CurrentMethod { get; set; }
 
             internal bool IsNested { get; set; }
 
@@ -2604,9 +2047,11 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             internal OwnershipSymbols Symbols { get; }
 
+            internal CancellationToken Token { get; }
+
             internal void AddAggregate(OwnershipState state)
             {
-                _aggregate = Join(_aggregate, state, this);
+                _aggregate = Join(_aggregate, state, this, -1);
             }
 
             internal void AddEscape(EscapeSite escape)
@@ -2644,40 +2089,45 @@ namespace AnointedAutomation.Ownership.Analyzers
                 };
             }
 
+            internal ResourceFacts GetPhiFacts(ISymbol symbol, int joinBlockOrdinal)
+            {
+                Dictionary<int, PhiInfo>? blocks;
+                PhiInfo? phi;
+                if (_phiResources.TryGetValue(symbol, out blocks) && blocks.TryGetValue(joinBlockOrdinal, out phi))
+                {
+                    return phi.Facts;
+                }
+                return CreateFacts(Provenance.None, false);
+            }
+
             internal int GetOrCreateOperationResource(IOperation operation)
             {
-                if (_operationResources.TryGetValue(operation, out int resourceId))
+                int resourceId;
+                if (_operationResources.TryGetValue(operation, out resourceId))
                 {
                     return resourceId;
                 }
-
                 resourceId = AllocateResourceId();
                 _operationResources.Add(operation, resourceId);
                 return resourceId;
             }
 
-            internal int GetOrCreatePhiResource(
-                ISymbol symbol,
-                ResourceFacts facts,
-                Dictionary<int, ResourceFacts> resources)
+            internal int GetOrCreatePhiResource(ISymbol symbol, int joinBlockOrdinal, ResourceFacts facts)
             {
-                string key = symbol.ToDisplayString();
-                if (_phiResources.TryGetValue(key, out int existing))
+                Dictionary<int, PhiInfo>? blocks;
+                if (!_phiResources.TryGetValue(symbol, out blocks))
                 {
-                    if (resources.TryGetValue(existing, out ResourceFacts? current))
-                    {
-                        resources[existing] = JoinFacts(current, facts);
-                    }
-                    else
-                    {
-                        resources.Add(existing, facts);
-                    }
-                    return existing;
+                    blocks = new Dictionary<int, PhiInfo>();
+                    _phiResources.Add(symbol, blocks);
                 }
-
+                PhiInfo? phi;
+                if (blocks.TryGetValue(joinBlockOrdinal, out phi))
+                {
+                    phi.Facts = JoinFacts(phi.Facts, facts);
+                    return phi.ResourceId;
+                }
                 int resourceId = AllocateResourceId();
-                resources.Add(resourceId, facts);
-                _phiResources.Add(key, resourceId);
+                blocks.Add(joinBlockOrdinal, new PhiInfo(resourceId, facts));
                 return resourceId;
             }
 
@@ -2687,8 +2137,12 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     return;
                 }
-
                 _uses.Add(new OwnershipUse(location, uncertain));
+            }
+
+            internal void ThrowIfCancellationRequested()
+            {
+                Token.ThrowIfCancellationRequested();
             }
 
             internal bool TryGetLeaseValueResource((IOperation Operation, int Instance) key, out int resourceId)
@@ -2729,7 +2183,8 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             internal int GetBinding(ISymbol symbol)
             {
-                if (_bindings.TryGetValue(symbol, out int resourceId))
+                int resourceId;
+                if (_bindings.TryGetValue(symbol, out resourceId))
                 {
                     return resourceId;
                 }
@@ -2738,7 +2193,8 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             internal ResourceFacts? GetFacts(int resourceId)
             {
-                if (_resources.TryGetValue(resourceId, out ResourceFacts? facts))
+                ResourceFacts? facts;
+                if (_resources.TryGetValue(resourceId, out facts))
                 {
                     return facts;
                 }
@@ -2757,13 +2213,15 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             internal OwnershipState ToState()
             {
-                ImmutableDictionary<ISymbol, int>.Builder bindings = ImmutableDictionary.CreateBuilder<ISymbol, int>(SymbolEqualityComparer.Default);
+                ImmutableDictionary<ISymbol, int>.Builder bindings =
+                    ImmutableDictionary.CreateBuilder<ISymbol, int>(SymbolEqualityComparer.Default);
                 foreach (KeyValuePair<ISymbol, int> pair in _bindings)
                 {
                     bindings.Add(pair.Key, pair.Value);
                 }
 
-                ImmutableDictionary<int, ResourceFacts>.Builder resources = ImmutableDictionary.CreateBuilder<int, ResourceFacts>();
+                ImmutableDictionary<int, ResourceFacts>.Builder resources =
+                    ImmutableDictionary.CreateBuilder<int, ResourceFacts>();
                 foreach (KeyValuePair<int, ResourceFacts> pair in _resources)
                 {
                     resources.Add(pair.Key, pair.Value);
@@ -2783,7 +2241,6 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     return;
                 }
-
                 OwnerStates flags;
                 if (newState == OwnerStates.Moved)
                 {
@@ -2797,18 +2254,18 @@ namespace AnointedAutomation.Ownership.Analyzers
                 {
                     flags = facts.Flags | newState;
                 }
-
-                if (flags != facts.Flags)
+                if (flags == facts.Flags)
                 {
-                    SetResource(resourceId, new ResourceFacts
-                    {
-                        Flags = flags,
-                        Owned = facts.Owned,
-                        Provenance = facts.Provenance,
-                        IsCopy = facts.IsCopy,
-                        LiveLeases = facts.LiveLeases
-                    });
+                    return;
                 }
+                SetResource(resourceId, new ResourceFacts
+                {
+                    Flags = flags,
+                    Owned = facts.Owned,
+                    Provenance = facts.Provenance,
+                    IsCopy = facts.IsCopy,
+                    LiveLeases = facts.LiveLeases
+                });
             }
         }
     }
