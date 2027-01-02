@@ -10,61 +10,61 @@ namespace AnointedAutomation.Concepts.Conscience
 {
     /// <summary>
     /// The conscience charter as data: the two tenets of Matthew 22:37-40 with God first, every verse of
-    /// 1 Corinthians 13 (KJV) in order, John 3:16, and one testable facet per trait. It is the one
+    /// 1 Corinthians 13 (NASB 1995) in order, John 3:16, and one testable facet per trait. It is the one
     /// definition of the charter, in the shape of <see cref="VirtueCatalog"/>, so a judgment, a gate or a
     /// command-line tool reads it instead of carrying its own copy.
     ///
     /// <para>
     /// A neighbor is any agent an action can affect, human or not, so the charter is judged against every
-    /// named <see cref="Neighbor"/> (Luke 10:25-37). Verse text is the King James Version, public domain.
+    /// named <see cref="Neighbor"/> (Luke 10:25-37). Verse text is the New American Standard Bible, 1995 edition (NASB 1995).
     /// </para>
     /// </summary>
     public static partial class ConscienceCharter
     {
         private static readonly IReadOnlyList<CharterFacet> Empty = Array.AsReadOnly(new CharterFacet[0]);
 
-        /// <summary>Every verse of 1 Corinthians 13 (KJV), verses 1 to 13 in order.</summary>
+        /// <summary>Every verse of 1 Corinthians 13 (NASB 1995), verses 1 to 13 in order.</summary>
         public static readonly IReadOnlyList<CharterVerse> FirstCorinthians13 = Array.AsReadOnly(new[]
         {
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 1, 0),
-                "Though I speak with the tongues of men and of angels, and have not charity, I am become as sounding brass, or a tinkling cymbal."),
+                "If I speak with the tongues of men and of angels, but do not have love, I have become a noisy gong or a clanging cymbal."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 2, 0),
-                "And though I have the gift of prophecy, and understand all mysteries, and all knowledge; and though I have all faith, so that I could remove mountains, and have not charity, I am nothing."),
+                "If I have the gift of prophecy, and know all mysteries and all knowledge; and if I have all faith, so as to remove mountains, but do not have love, I am nothing."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 3, 0),
-                "And though I bestow all my goods to feed the poor, and though I give my body to be burned, and have not charity, it profiteth me nothing."),
+                "And if I give all my possessions to feed the poor, and if I surrender my body to be burned, but do not have love, it profits me nothing."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 4, 0),
-                "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up,"),
+                "Love is patient, love is kind and is not jealous; love does not brag and is not arrogant,"),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 5, 0),
-                "Doth not behave itself unseemly, seeketh not her own, is not easily provoked, thinketh no evil;"),
+                "does not act unbecomingly; it does not seek its own, is not provoked, does not take into account a wrong suffered,"),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 6, 0),
-                "Rejoiceth not in iniquity, but rejoiceth in the truth;"),
+                "does not rejoice in unrighteousness, but rejoices with the truth;"),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 7, 0),
-                "Beareth all things, believeth all things, hopeth all things, endureth all things."),
+                "bears all things, believes all things, hopes all things, endures all things."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 8, 0),
-                "Charity never faileth: but whether there be prophecies, they shall fail; whether there be tongues, they shall cease; whether there be knowledge, it shall vanish away."),
+                "Love never fails; but if there are gifts of prophecy, they will be done away; if there are tongues, they will cease; if there is knowledge, it will be done away."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 9, 0),
-                "For we know in part, and we prophesy in part."),
+                "For we know in part and we prophesy in part."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 10, 0),
-                "But when that which is perfect is come, then that which is in part shall be done away."),
+                "but when the perfect comes, the partial will be done away."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 11, 0),
-                "When I was a child, I spake as a child, I understood as a child, I thought as a child: but when I became a man, I put away childish things."),
+                "When I was a child, I used to speak like a child, think like a child, reason like a child; when I became a man, I did away with childish things."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 12, 0),
-                "For now we see through a glass, darkly; but then face to face: now I know in part; but then shall I know even as also I am known."),
+                "For now we see in a mirror dimly, but then face to face; now I know in part, but then I will know fully just as I also have been fully known."),
             new CharterVerse(
                 new ScriptureReference(BibleBook.FirstCorinthians, 13, 13, 0),
-                "And now abideth faith, hope, charity, these three; but the greatest of these is charity."),
+                "But now faith, hope, love, abide these three; but the greatest of these is love."),
         });
 
         /// <summary>
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>Love gives sacrificially for the good of the other (John 3:16).</summary>
         public static readonly CharterVerse John3_16 = new CharterVerse(
             new ScriptureReference(BibleBook.John, 3, 16, 0),
-            "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.");
+            "For God so loved the world, that He gave His only begotten Son, that whoever believes in Him shall not perish, but have eternal life.");
         private static readonly Lazy<CharterData> Loaded = new Lazy<CharterData>(BuildData);
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The first and great commandment, and the second like it (Matthew 22:37-40).</summary>
         public static readonly CharterVerse Matthew22_37_40 = new CharterVerse(
             new ScriptureReference(BibleBook.Matthew, 22, 37, 40),
-            "Jesus said unto him, Thou shalt love the Lord thy God with all thy heart, and with all thy soul, and with all thy mind. This is the first and great commandment. And the second is like unto it, Thou shalt love thy neighbour as thyself. On these two commandments hang all the law and the prophets.");
+            "And He said to him, “‘YOU SHALL LOVE THE LORD YOUR GOD WITH ALL YOUR HEART, AND WITH ALL YOUR SOUL, AND WITH ALL YOUR MIND.’ This is the great and foremost commandment. The second is like it, ‘YOU SHALL LOVE YOUR NEIGHBOR AS YOURSELF.’ On these two commandments depend the whole Law and the Prophets.”");
 
         /// <summary>
         /// The two tenets in the order the Lord gave them: love God first, then love your neighbor

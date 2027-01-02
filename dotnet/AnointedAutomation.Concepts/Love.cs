@@ -322,7 +322,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether this love "bears all things" (1 Corinthians 13:7, KJV) — it always protects.
+        /// Whether this love "bears all things" (1 Corinthians 13:7, NASB 1995) — it always protects.
         /// </summary>
         /// <returns><c>true</c> if this love protects.</returns>
         public bool Bears()
@@ -331,7 +331,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether this love "believes all things" (1 Corinthians 13:7, KJV) — it always trusts.
+        /// Whether this love "believes all things" (1 Corinthians 13:7, NASB 1995) — it always trusts.
         /// </summary>
         /// <returns><c>true</c> if this love trusts.</returns>
         public bool Believes()
@@ -445,7 +445,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether this love "endures all things" (1 Corinthians 13:7, KJV) — it always perseveres.
+        /// Whether this love "endures all things" (1 Corinthians 13:7, NASB 1995) — it always perseveres.
         /// </summary>
         /// <returns><c>true</c> if this love perseveres.</returns>
         public bool Endures()
@@ -477,7 +477,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether this love "hopes all things" (1 Corinthians 13:7, KJV) — it always hopes.
+        /// Whether this love "hopes all things" (1 Corinthians 13:7, NASB 1995) — it always hopes.
         /// </summary>
         /// <returns><c>true</c> if this love is hopeful.</returns>
         public bool Hopes()
