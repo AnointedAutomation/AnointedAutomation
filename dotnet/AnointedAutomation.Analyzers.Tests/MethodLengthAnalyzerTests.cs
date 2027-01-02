@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 #nullable enable
+using System;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
@@ -106,6 +107,7 @@ class C
         public async Task ExpressionBodied_CountsTokenLines()
         {
             string source = @"
+using System;
 class C
 {
     void M()

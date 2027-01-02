@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 #nullable enable
+using System;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
@@ -18,8 +19,8 @@ class C
 {
     void M()
     {
-        if (a) { }
-        else if (b) { }
+        if (true) { }
+        else if (true) { }
         else { }
     }
 }";
@@ -34,9 +35,9 @@ class C
 {
     void M()
     {
-        foreach (var x in items)
+        foreach (var x in new[] { 1 })
         {
-            if (a) { }
+            if (true) { }
         }
     }
 }";
@@ -51,7 +52,7 @@ class C
 {
     void M()
     {
-        if (a && b || c) { }
+        if (true && true || true) { }
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
@@ -65,7 +66,7 @@ class C
 {
     void M()
     {
-        if (a) { M(); }
+        if (true) { M(); }
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
@@ -80,6 +81,8 @@ class C
     void M()
     {
         try { } finally { }
+        int? y = null;
+        int? z = 1;
         var x = y ?? z;
     }
 }";
@@ -94,9 +97,9 @@ class C
 {
     void M()
     {
-        lambda => {
-            if (a) { }
-        }
+        System.Action<int> lambda = x => {
+            if (true) { }
+        };
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
@@ -110,27 +113,27 @@ class C
 {
     void M()
     {
-        if (a) { } // 1
-        if (b) { } // 1
-        if (c) { } // 1
-        if (d) { } // 1
-        if (e) { } // 1
-        if (f) { } // 1
-        if (g) { } // 1
-        if (h) { } // 1
-        if (i) { } // 1
-        if (j) { } // 1
-        if (k) { } // 1
-        if (l) { } // 1
-        if (m) { } // 1
-        if (n) { } // 1
-        if (o) { } // 1
-        if (p) { } // 1
-        if (q) { } // 1
-        if (r) { } // 1
-        if (s) { } // 1
-        if (t) { } // 1
-        if (u) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
@@ -144,21 +147,21 @@ class C
 {
     void M()
     {
-        if (a) { } // 1
-        if (b) { } // 1
-        if (c) { } // 1
-        if (d) { } // 1
-        if (e) { } // 1
-        if (f) { } // 1
-        if (g) { } // 1
-        if (h) { } // 1
-        if (i) { } // 1
-        if (j) { } // 1
-        if (k) { } // 1
-        if (l) { } // 1
-        if (m) { } // 1
-        if (n) { } // 1
-        if (o) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
@@ -172,12 +175,12 @@ class C
 {
     void M()
     {
-        if (a) { } // 1
-        if (b) { } // 1
-        if (c) { } // 1
-        if (d) { } // 1
-        if (e) { } // 1
-        if (f) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
+        if (true) { } // 1
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);
@@ -191,7 +194,7 @@ class C
 {
     void M()
     {
-        if (a) { }
+        if (true) { }
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<CognitiveComplexityAnalyzer>(source);

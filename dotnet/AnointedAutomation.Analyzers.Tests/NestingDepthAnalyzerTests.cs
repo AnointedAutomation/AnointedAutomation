@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 #nullable enable
+using System;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
@@ -18,10 +19,10 @@ class C
 {
     void M()
     {
-        if (a) { } // 1
-        if (b) { } // 2
-        if (c) { } // 3
-        if (d) { } // 4
+        if (true) { } // 1
+        if (true) { } // 2
+        if (true) { } // 3
+        if (true) { } // 4
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<NestingDepthAnalyzer>(source);
@@ -35,10 +36,11 @@ class C
 {
     void M()
     {
-        if (a) { }
-        else if (b) { }
-        else if (c) { }
+        if (true) { }
+        else if (true) { }
+        else if (true) { }
     }
+}
 ";
             await AnalyzerTest.VerifyAnalyzerAsync<NestingDepthAnalyzer>(source);
         }
@@ -51,9 +53,9 @@ class C
 {
     void M()
     {
-        lambda => {
-            if (a) { } // depth 1
-        }
+        System.Action<int> lambda = x => {
+            if (true) { } // depth 1
+        };
     }
 }";
             await AnalyzerTest.VerifyAnalyzerAsync<NestingDepthAnalyzer>(source);
@@ -67,9 +69,10 @@ class C
 {
     void M()
     {
-        if (a) { } // 1
-        if (b) { } // 2
+        if (true) { } // 1
+        if (true) { } // 2
     }
+}
 ";
             await AnalyzerTest.VerifyAnalyzerAsync<NestingDepthAnalyzer>(source);
         }
