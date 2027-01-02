@@ -83,5 +83,136 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
+
+        /// <summary>The individual arguments provided by a TestCaseAttribute must match the type of the corresponding parameter of the method.</summary>
+        public const string Rule101 = "AA0101";
+
+        /// <summary>The TestCaseSource should use nameof operator to specify target.</summary>
+        public const string Rule102 = "AA0102";
+
+        /// <summary>The TestCaseAttribute provided too few arguments.</summary>
+        public const string Rule103 = "AA0103";
+
+        /// <summary>The TestCaseAttribute provided too many arguments.</summary>
+        public const string Rule104 = "AA0104";
+
+        /// <summary>The type of the value specified via ExpectedResult must match the return type of the method.</summary>
+        public const string Rule105 = "AA0105";
+
+        /// <summary>ExpectedResult must not be specified when the method returns void.</summary>
+        public const string Rule106 = "AA0106";
+
+        /// <summary>The method has non-void return type, but no result is expected in ExpectedResult.</summary>
+        public const string Rule107 = "AA0107";
+
+        /// <summary>Specifying ParallelScope.Self on assembly level has no effect.</summary>
+        public const string Rule108 = "AA0108";
+
+        /// <summary>One may not specify ParallelScope.Children on a non-parameterized test method.</summary>
+        public const string Rule109 = "AA0109";
+
+        /// <summary>One may not specify ParallelScope.Fixtures on a test method.</summary>
+        public const string Rule110 = "AA0110";
+
+        /// <summary>The TestCaseSource argument does not specify an existing member.</summary>
+        public const string Rule111 = "AA0111";
+
+        /// <summary>The async test method must have a non-void return type.</summary>
+        public const string Rule112 = "AA0112";
+
+        /// <summary>The async test method must have a non-generic Task return type when no result is expected.</summary>
+        public const string Rule113 = "AA0113";
+
+        /// <summary>The async test method must have a Task&lt;T&gt; return type when a result is expected.</summary>
+        public const string Rule114 = "AA0114";
+
+        /// <summary>The source type does not implement I(Async)Enumerable.</summary>
+        public const string Rule115 = "AA0115";
+
+        /// <summary>The source type does not have a default constructor.</summary>
+        public const string Rule116 = "AA0116";
+
+        /// <summary>The specified source is not static.</summary>
+        public const string Rule117 = "AA0117";
+
+        /// <summary>The number of parameters provided by the TestCaseSource does not match the number of parameters in the target method.</summary>
+        public const string Rule118 = "AA0118";
+
+        /// <summary>The source specified by the TestCaseSource does not return an I(Async)Enumerable or a type that implements I(Async)Enumerable.</summary>
+        public const string Rule119 = "AA0119";
+
+        /// <summary>The TestCaseSource provides parameters to a source - field or property - that expects no parameters.</summary>
+        public const string Rule120 = "AA0120";
+
+        /// <summary>
+        /// The category every NUnit ported diagnostic reports under.
+        /// </summary>
+        public const string NUnitCategory = "AnointedAutomation.NUnit";
+
+        /// <summary>Consider using Assert.That(actual, Is.EqualTo(expected)) instead of ClassicAssert.AreEqual(expected, actual).</summary>
+        public const string Rule2005 = "AA0205";
+
+        /// <summary>Consider using Assert.That(actual, Is.Not.EqualTo(expected)) instead of ClassicAssert.AreNotEqual(expected, actual).</summary>
+        public const string Rule2006 = "AA0206";
+
+        /// <summary>The actual value should not be a constant.</summary>
+        public const string Rule2007 = "AA0207";
+
+        /// <summary>Incorrect IgnoreCase usage.</summary>
+        public const string Rule2008 = "AA0208";
+
+        /// <summary>The same value has been provided as both the actual and the expected argument.</summary>
+        public const string Rule2009 = "AA0209";
+
+        /// <summary>Consider using Assert.That(actual, Is.SameAs(expected)) instead of ClassicAssert.AreSame(expected, actual).</summary>
+        public const string Rule2015 = "AA0215";
+
+        /// <summary>Incompatible types for SameAs constraint.</summary>
+        public const string Rule2020 = "AA0220";
+
+        /// <summary>Incompatible types for EqualTo constraint.</summary>
+        public const string Rule2021 = "AA0221";
+
+        /// <summary>Missing property required for constraint.</summary>
+        public const string Rule2022 = "AA0222";
+
+        /// <summary>Invalid NullConstraint usage.</summary>
+        public const string Rule2023 = "AA0223";
+
+        /// <summary>Wrong actual type used with String Constraint.</summary>
+        public const string Rule2024 = "AA0224";
+
+        /// <summary>Wrong actual type used with the SomeItemsConstraint with EqualConstraint.</summary>
+        public const string Rule2026 = "AA0226";
+
+        /// <summary>Consider using Assert.That(actual, Is.Not.SameAs(expected)) instead of ClassicAssert.AreNotSame(expected, actual).</summary>
+        public const string Rule2031 = "AA0231";
+
+        /// <summary>Non-reference types for SameAs constraint.</summary>
+        public const string Rule2040 = "AA0240";
+
+        /// <summary>Incompatible types for comparison constraint.</summary>
+        public const string Rule2041 = "AA0241";
+
+        /// <summary>Non-delegate actual parameter.</summary>
+        public const string Rule2044 = "AA0244";
+
+        /// <summary>Incompatible types for Within constraint.</summary>
+        public const string Rule2047 = "AA0247";
+
+        /// <summary>Consider using Assert.That(...) instead of StringAssert(...).</summary>
+        public const string Rule2048 = "AA0248";
+
+        /// <summary>Consider using Assert.That(...) instead of CollectionAssert(...).</summary>
+        public const string Rule2049 = "AA0249";
+
+        /// <summary>NUnit 4 no longer supports string.Format specification.</summary>
+        public const string Rule2050 = "AA0250";
+
+        /// <summary>The constraint is misused.</summary>
+        public const string Rule2058 = "AA0258";
+
+        /// <summary>Task result of method should be used.</summary>
+        public const string Rule2059 = "AA0259";
     }
 }
