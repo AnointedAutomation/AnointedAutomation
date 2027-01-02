@@ -45,9 +45,17 @@ namespace AnointedAutomation.Ownership.Analyzers
         Step step,
         OwnershipAnalysisContext context)
     {
-        IOperation value = Unwrap(deconstruction.Value);
-        ITupleOperation? tupleTarget = deconstruction.Target as ITupleOperation;
-        ITupleOperation? tupleValue = value as ITupleOperation;
+        ProcessDeconstructionPair(deconstruction.Target, deconstruction.Value, step, context);
+    }
+
+    private static void ProcessDeconstructionPair(
+        IOperation target,
+        IOperation value,
+        Step step,
+        OwnershipAnalysisContext context)
+    {
+        ITupleOperation? tupleTarget = target as ITupleOperation;
+        ITupleOperation? tupleValue = Unwrap(value) as ITupleOperation;
         if (tupleTarget != null
             && tupleValue != null
             && tupleTarget.Elements.Length == tupleValue.Elements.Length)
@@ -59,21 +67,65 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             for (int index = 0; index < tupleTarget.Elements.Length; index++)
             {
-                ISymbol? targetSymbol = TryGetVariableSymbol(tupleTarget.Elements[index], context);
-                if (targetSymbol != null)
-                {
-                    step.State.SetBinding(targetSymbol, valueResources[index] >= 0 ? valueResources[index] : context.NoneResourceId);
-                }
-                else
-                {
-                    ProcessTargetChildren(tupleTarget.Elements[index], step, context);
-                    OwnershipFlowAnalysis.RecordStoreEscape(tupleTarget.Elements[index], tupleValue.Elements[index], valueResources[index], step, context);
-                }
+                BindDeconstructionElement(tupleTarget.Elements[index], tupleValue.Elements[index], valueResources[index], step, context);
             }
             return;
         }
-        OwnershipFlowAnalysis.GetOrCreateResource(deconstruction.Value, step, context);
-        ProcessTargetChildren(deconstruction.Target, step, context);
+        int singleValueResource = OwnershipFlowAnalysis.GetOrCreateResource(value, step, context);
+        ISymbol? targetSymbol = TryGetVariableSymbol(target, context);
+        if (targetSymbol != null)
+        {
+            IParameterSymbol? parameter = targetSymbol as IParameterSymbol;
+            if (parameter != null && (parameter.RefKind == RefKind.Out || parameter.RefKind == RefKind.Ref))
+            {
+                ProcessParameterAssignment(parameter, value, step, context);
+                return;
+            }
+            step.State.SetBinding(targetSymbol, singleValueResource >= 0 ? singleValueResource : context.NoneResourceId);
+            return;
+        }
+        ProcessTargetChildren(target, step, context);
+        OwnershipFlowAnalysis.RecordStoreEscape(target, value, singleValueResource, step, context);
+    }
+
+    private static void BindDeconstructionElement(
+        IOperation target,
+        IOperation value,
+        int valueResource,
+        Step step,
+        OwnershipAnalysisContext context)
+    {
+        ITupleOperation? nestedTarget = target as ITupleOperation;
+        ITupleOperation? nestedValue = Unwrap(value) as ITupleOperation;
+        if (nestedTarget != null
+            && nestedValue != null
+            && nestedTarget.Elements.Length == nestedValue.Elements.Length)
+        {
+            int[] nestedResources = new int[nestedValue.Elements.Length];
+            for (int index = 0; index < nestedValue.Elements.Length; index++)
+            {
+                nestedResources[index] = OwnershipFlowAnalysis.GetOrCreateResource(nestedValue.Elements[index], step, context);
+            }
+            for (int index = 0; index < nestedTarget.Elements.Length; index++)
+            {
+                BindDeconstructionElement(nestedTarget.Elements[index], nestedValue.Elements[index], nestedResources[index], step, context);
+            }
+            return;
+        }
+        ISymbol? targetSymbol = TryGetVariableSymbol(target, context);
+        if (targetSymbol != null)
+        {
+            IParameterSymbol? parameter = targetSymbol as IParameterSymbol;
+            if (parameter != null && (parameter.RefKind == RefKind.Out || parameter.RefKind == RefKind.Ref))
+            {
+                ProcessParameterAssignment(parameter, value, step, context);
+                return;
+            }
+            step.State.SetBinding(targetSymbol, valueResource >= 0 ? valueResource : context.NoneResourceId);
+            return;
+        }
+        ProcessTargetChildren(target, step, context);
+        OwnershipFlowAnalysis.RecordStoreEscape(target, value, valueResource, step, context);
     }
 
 

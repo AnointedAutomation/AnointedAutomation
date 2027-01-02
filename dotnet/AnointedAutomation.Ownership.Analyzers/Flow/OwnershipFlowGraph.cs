@@ -77,19 +77,8 @@ namespace AnointedAutomation.Ownership.Analyzers
     {
         if (region.Kind == ControlFlowRegionKind.TryAndFinally)
         {
-            ControlFlowRegion? tryRegion = null;
-            ControlFlowRegion? finallyRegion = null;
-            foreach (ControlFlowRegion child in region.NestedRegions)
-            {
-                if (child.Kind == ControlFlowRegionKind.Try)
-                {
-                    tryRegion = child;
-                }
-                else if (child.Kind == ControlFlowRegionKind.Finally)
-                {
-                    finallyRegion = child;
-                }
-            }
+            ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
+            ControlFlowRegion? finallyRegion = FindDirectChild(region, ControlFlowRegionKind.Finally);
             if (tryRegion != null && finallyRegion != null)
             {
                 for (int ordinal = tryRegion.FirstBlockOrdinal; ordinal <= tryRegion.LastBlockOrdinal; ordinal++)
@@ -135,30 +124,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         return successors;
     }
 
-
-    internal static void CollectNestedRegions(ControlFlowRegion region, ControlFlowRegionKind kind, List<ControlFlowRegion> found)
-    {
-        foreach (ControlFlowRegion nested in region.NestedRegions)
-        {
-            if (nested.Kind == kind)
-            {
-                found.Add(nested);
-            }
-        }
-    }
-
-
-    internal static ControlFlowRegion? FindNestedRegion(ControlFlowRegion region, ControlFlowRegionKind kind)
-    {
-        foreach (ControlFlowRegion nested in region.NestedRegions)
-        {
-            if (nested.Kind == kind)
-            {
-                return nested;
-            }
-        }
-        return null;
-    }
 
 
     internal static List<int> GetFinallyExitBlocks(ControlFlowRegion region, ControlFlowGraph cfg)
@@ -230,6 +195,36 @@ namespace AnointedAutomation.Ownership.Analyzers
         return null;
     }
 
+    private static void PropagateOneTryFinallyRegion(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
+    {
+        ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
+        ControlFlowRegion? finallyRegion = FindDirectChild(region, ControlFlowRegionKind.Finally);
+        if (tryRegion == null || finallyRegion == null)
+        {
+            return;
+        }
+        if (tryRegion.FirstBlockOrdinal < 0 || tryRegion.FirstBlockOrdinal >= entries.Length)
+        {
+            return;
+        }
+        OwnershipState? tryEntry = entries[tryRegion.FirstBlockOrdinal];
+        if (tryEntry == null)
+        {
+            return;
+        }
+        int finallyFirst = finallyRegion.FirstBlockOrdinal;
+        if (finallyFirst < 0 || finallyFirst >= entries.Length)
+        {
+            return;
+        }
+        if (entries[finallyFirst] == null)
+        {
+            entries[finallyFirst] = tryEntry;
+            return;
+        }
+        entries[finallyFirst] = OwnershipStateJoiner.Join(entries[finallyFirst]!, tryEntry, context, finallyFirst);
+    }
+
     private static void PropagateOneTryRegion(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
     {
         ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
@@ -276,23 +271,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         entries[catchFirst] = OwnershipStateJoiner.Join(entries[catchFirst]!, tryEntry, context, catchFirst);
     }
 
-    private static void PropagateOneTryFinallyRegion(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
-    {
-        if (region.Kind == ControlFlowRegionKind.TryAndCatch)
-        {
-            PropagateOneTryRegion(region, entries, context);
-        }
-        if (region.Kind == ControlFlowRegionKind.TryAndFinally)
-        {
-            PropagateOneTryFinallyRegion(region, entries, context);
-        }
-
-        foreach (ControlFlowRegion nested in region.NestedRegions)
-        {
-            PropagateTryEntryStates(nested, entries, context);
-        }
-    }
-
     private static void PropagateTryEntryStates(ControlFlowRegion region, OwnershipState?[] entries, OwnershipAnalysisContext context)
     {
         if (region.Kind == ControlFlowRegionKind.TryAndCatch)
@@ -308,34 +286,6 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             PropagateTryEntryStates(nested, entries, context);
         }
-    }
-    {
-        ControlFlowRegion? tryRegion = FindDirectChild(region, ControlFlowRegionKind.Try);
-        ControlFlowRegion? finallyRegion = FindDirectChild(region, ControlFlowRegionKind.Finally);
-        if (tryRegion == null || finallyRegion == null)
-        {
-            return;
-        }
-        if (tryRegion.FirstBlockOrdinal < 0 || tryRegion.FirstBlockOrdinal >= entries.Length)
-        {
-            return;
-        }
-        OwnershipState? tryEntry = entries[tryRegion.FirstBlockOrdinal];
-        if (tryEntry == null)
-        {
-            return;
-        }
-        int finallyFirst = finallyRegion.FirstBlockOrdinal;
-        if (finallyFirst < 0 || finallyFirst >= entries.Length)
-        {
-            return;
-        }
-        if (entries[finallyFirst] == null)
-        {
-            entries[finallyFirst] = tryEntry;
-            return;
-        }
-        entries[finallyFirst] = OwnershipStateJoiner.Join(entries[finallyFirst]!, tryEntry, context, finallyFirst);
     }
     }
 }

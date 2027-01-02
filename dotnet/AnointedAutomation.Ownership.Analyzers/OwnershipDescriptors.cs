@@ -28,7 +28,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// AA1000: the ownership configuration is invalid.
         /// </summary>
         internal static readonly DiagnosticDescriptor InvalidConfiguration = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule1,
+            id: OwnershipDiagnosticIds.InvalidConfiguration,
             title: "Invalid ownership configuration",
             messageFormat: "Invalid ownership configuration: {0}",
             category: OwnershipDiagnosticIds.Category,
@@ -55,7 +55,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// AA1001: a resource is used after it was moved.
         /// </summary>
         internal static readonly DiagnosticDescriptor UseAfterMove = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule2,
+            id: OwnershipDiagnosticIds.UseAfterMove,
             title: "Use after move",
             messageFormat: "Use after move{0}",
             category: OwnershipDiagnosticIds.Category,

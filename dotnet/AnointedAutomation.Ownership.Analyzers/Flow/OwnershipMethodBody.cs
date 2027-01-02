@@ -30,6 +30,13 @@ namespace AnointedAutomation.Ownership.Analyzers
             SyntaxNode? body = GetBodySyntax(method);
             if (body == null)
             {
+                foreach (IOperation block in context.OperationBlocks)
+                {
+                    if (block as IAttributeOperation == null)
+                    {
+                        return block;
+                    }
+                }
                 return context.OperationBlocks[0];
             }
 
@@ -46,7 +53,14 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return overlapping;
             }
 
-            return context.OperationBlocks[0];
+            foreach (IOperation block in context.OperationBlocks)
+            {
+                if (block is not IAttributeOperation)
+                {
+                    return block;
+                }
+            }
+            return context.OperationBlocks.Length == 0 ? null : context.OperationBlocks[0];
         }
 
         /// <summary>

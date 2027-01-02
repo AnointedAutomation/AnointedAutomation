@@ -213,6 +213,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 List<int>[] successors = OwnershipFlowGraph.BuildSuccessors(cfg);
                 OwnershipState?[] entries = ComputeFixedPoint(cfg, context, successors, initial);
                 OwnershipFlowGraph.PropagateTryEntryStates(cfg, entries, context);
+                PropagateDownstream(cfg, context, successors, entries);
                 OwnershipState?[] exits = CollectUsesAndEscapes(cfg, context, entries);
                 AnalyzeLocalFunctions(cfg, context, entries, exits);
             }
@@ -366,6 +367,37 @@ namespace AnointedAutomation.Ownership.Analyzers
                 EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue, context);
             }
             return entries;
+        }
+
+        private static void PropagateDownstream(
+            ControlFlowGraph cfg,
+            OwnershipAnalysisContext context,
+            List<int>[] successors,
+            OwnershipState?[] entries)
+        {
+            bool[] inQueue = new bool[cfg.Blocks.Length];
+            Queue<int> queue = new Queue<int>();
+            for (int ordinal = 0; ordinal < entries.Length; ordinal++)
+            {
+                if (entries[ordinal] != null)
+                {
+                    queue.Enqueue(ordinal);
+                    inQueue[ordinal] = true;
+                }
+            }
+            while (queue.Count > 0)
+            {
+                context.ThrowIfCancellationRequested();
+                int ordinal = queue.Dequeue();
+                inQueue[ordinal] = false;
+                OwnershipState blockExit = ProcessBlock(
+                    cfg.Blocks[ordinal],
+                    entries[ordinal]!,
+                    context,
+                    recordEscapes: false,
+                    collectUses: false);
+                EnqueueSuccessors(successors[ordinal], blockExit, entries, inQueue, queue, context);
+            }
         }
 
         private static OwnershipState CreateEmptyInitialState(OwnershipAnalysisContext context)
@@ -774,6 +806,15 @@ namespace AnointedAutomation.Ownership.Analyzers
             Step step = new Step(state, recordEscapes, collectUses);
             foreach (IOperation operation in block.Operations)
             {
+                if (operation.IsImplicit)
+                {
+                    IInvocationOperation? implicitInvocation = operation as IInvocationOperation;
+                    if (implicitInvocation == null
+                        || !string.Equals(implicitInvocation.TargetMethod.Name, "Dispose", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                }
                 ProcessOperation(operation, step, context);
             }
 
@@ -925,7 +966,8 @@ namespace AnointedAutomation.Ownership.Analyzers
         private static int ProcessFlowCapture(IFlowCaptureOperation flowCapture, Step step, OwnershipAnalysisContext context)
         {
             ISymbol? symbol = OwnershipAssignmentProcessor.TryGetVariableSymbol(flowCapture.Value, context);
-            int resource = GetOrCreateResource(flowCapture.Value, step, context);
+            Step captureStep = new Step(step.State, step.RecordEscapes, false);
+            int resource = GetOrCreateResource(flowCapture.Value, captureStep, context);
             ResourceFacts? facts = step.State.GetResourceFacts(resource);
             if (facts != null)
             {

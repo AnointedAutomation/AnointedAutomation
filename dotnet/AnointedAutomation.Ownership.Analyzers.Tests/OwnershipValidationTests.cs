@@ -73,7 +73,7 @@ class Test
         }
 
         /// <summary>
-        /// Proves a pragma-suppressed violation is still returned, marked as suppressed.
+        /// Proves generated code is analyzed and reported by required validation.
         /// </summary>
         [Fact]
         public void GeneratedCode_IsReported()
@@ -102,7 +102,7 @@ class Test
         }
 
         /// <summary>
-        /// Proves a warning level of zero does not hide required validation errors.
+        /// Proves a pragma-suppressed violation is still returned, marked as suppressed.
         /// </summary>
         [Fact]
         public void PragmaSuppressed_ReturnedWithWasSuppressed()
@@ -164,7 +164,7 @@ class Test
         }
 
         /// <summary>
-        /// Proves generated code is analyzed and reported by required validation.
+        /// Proves a SuppressMessage-suppressed violation is still returned, marked as suppressed.
         /// </summary>
         [Fact]
         public void SuppressMessageAttribute_ReturnedWithWasSuppressed()
@@ -213,17 +213,9 @@ class Test
             Assert.Equal(expectedStart, error.Location.SourceSpan.Start);
         }
 
-        private static CSharpCompilation CreateCompilation(string source)
-        {
-            CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-            SyntaxTree tree = CSharpSyntaxTree.ParseText(source, parseOptions);
-            return CSharpCompilation.Create(
-                "ValidationTest",
-                new[] { tree },
-                CreateReferences(),
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        }
-
+        /// <summary>
+        /// Proves a warning level of zero does not hide required validation errors.
+        /// </summary>
         [Fact]
         public void WarningLevelZero_StillReportsErrors()
         {
@@ -235,7 +227,17 @@ class Test
             Assert.Contains(errors, e => string.Equals(e.Id, "AA1001", StringComparison.Ordinal));
         }
 
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1506:Avoid excessive class coupling", Justification = "Test helper builds a Roslyn workspace to prove editorconfig severity is ignored by required validation.")]
+        private static CSharpCompilation CreateCompilation(string source)
+        {
+            CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(source, parseOptions);
+            return CSharpCompilation.Create(
+                "ValidationTest",
+                new[] { tree },
+                CreateReferences(),
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        }
+
         private static CSharpCompilation CreateCompilationWithEditorConfig(string source, string editorConfig)
         {
             using AdhocWorkspace workspace = new AdhocWorkspace();
