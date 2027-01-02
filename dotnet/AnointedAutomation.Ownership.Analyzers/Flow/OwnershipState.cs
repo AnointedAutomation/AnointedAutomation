@@ -2,6 +2,7 @@
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.FlowAnalysis;
 
 namespace AnointedAutomation.Ownership.Analyzers
 {
@@ -15,6 +16,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The bindings from local or parameter to resource id.
         /// </summary>
         public ImmutableDictionary<ISymbol, int> Bindings { get; set; } = ImmutableDictionary<ISymbol, int>.Empty;
+
+        /// <summary>
+        /// The flow-capture to resource bindings.
+        /// </summary>
+        public ImmutableDictionary<CaptureId, int> Captures { get; set; } = ImmutableDictionary<CaptureId, int>.Empty;
 
         /// <summary>
         /// The empty state.
