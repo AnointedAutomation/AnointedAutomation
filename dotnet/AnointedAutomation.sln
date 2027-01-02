@@ -287,11 +287,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.OpenData
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL", "AnointedAutomation.ETL\AnointedAutomation.ETL.csproj", "{83448B14-FBD9-48CE-9190-4F797F93725A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Recipes", "AnointedAutomation.ETL.Recipes\AnointedAutomation.ETL.Recipes.csproj", "{A1B2C3D4-E5F6-7890-ABCD-FE1234567890}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Tests", "AnointedAutomation.ETL.Tests\AnointedAutomation.ETL.Tests.csproj", "{25032E5F-3F92-49B5-9E95-CD430DB2CD00}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Recipes.Tests", "AnointedAutomation.ETL.Recipes.Tests\AnointedAutomation.ETL.Recipes.Tests.csproj", "{B6C3D4E5-F7A8-9012-CDEF-234567890123}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.DataMigration", "AnointedAutomation.DataMigration\AnointedAutomation.DataMigration.csproj", "{A1B2C3D4-E5F6-4718-890A-B1C2D3E4F506}"
 EndProject
@@ -318,6 +314,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.SqlServer", "AnointedAutomation.Repository.SqlServer\AnointedAutomation.Repository.SqlServer.csproj", "{F11D8D64-B58B-4287-8EAB-195B2BFC5434}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Repository.SqlServer.Tests", "AnointedAutomation.Repository.SqlServer.Tests\AnointedAutomation.Repository.SqlServer.Tests.csproj", "{F1F021F5-0E4C-4958-98E0-8C73FDF1F8BA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Recipes", "AnointedAutomation.ETL.Recipes\AnointedAutomation.ETL.Recipes.csproj", "{319E7A43-D8F4-44C4-931D-947D6C3B4B03}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.ETL.Recipes.Tests", "AnointedAutomation.ETL.Recipes.Tests\AnointedAutomation.ETL.Recipes.Tests.csproj", "{1440912E-31D1-4A99-9592-FCDB55212CFF}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -2141,6 +2141,30 @@ Global
 		{F1F021F5-0E4C-4958-98E0-8C73FDF1F8BA}.Release|x64.Build.0 = Release|Any CPU
 		{F1F021F5-0E4C-4958-98E0-8C73FDF1F8BA}.Release|x86.ActiveCfg = Release|Any CPU
 		{F1F021F5-0E4C-4958-98E0-8C73FDF1F8BA}.Release|x86.Build.0 = Release|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Debug|x64.Build.0 = Debug|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Debug|x86.Build.0 = Debug|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Release|x64.ActiveCfg = Release|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Release|x64.Build.0 = Release|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Release|x86.ActiveCfg = Release|Any CPU
+		{319E7A43-D8F4-44C4-931D-947D6C3B4B03}.Release|x86.Build.0 = Release|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Debug|x64.Build.0 = Debug|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Debug|x86.Build.0 = Debug|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Release|x64.ActiveCfg = Release|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Release|x64.Build.0 = Release|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Release|x86.ActiveCfg = Release|Any CPU
+		{1440912E-31D1-4A99-9592-FCDB55212CFF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
