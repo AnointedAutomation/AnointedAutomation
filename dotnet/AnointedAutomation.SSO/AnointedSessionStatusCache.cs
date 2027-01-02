@@ -13,7 +13,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Diagnostics.CodeAnalysis;
 
 #if NETFRAMEWORK
 namespace AnointedAutomation.SSO.Owin
@@ -58,7 +57,11 @@ namespace AnointedAutomation.SSO
 
         private readonly ConcurrentDictionary<string, CachedAnswer> _answers = new ConcurrentDictionary<string, CachedAnswer>(StringComparer.Ordinal);
 
+        #if NETFRAMEWORK
+        private readonly object _failureLogGate = new object();
+#else
         private readonly System.Threading.Lock _failureLogGate = new System.Threading.Lock();
+#endif
 
         private DateTimeOffset _failureLogWindowStart = DateTimeOffset.MinValue;
 
@@ -84,7 +87,7 @@ namespace AnointedAutomation.SSO
             {
                 if (entry.Value.ExpiresAt <= now)
                 {
-                    _answers.TryRemove(entry);
+                    _answers.TryRemove(entry.Key, out _);
                 }
             }
             _answers[key] = new CachedAnswer(answer, now + lifetime);
@@ -95,7 +98,7 @@ namespace AnointedAutomation.SSO
         /// <param name="now">The current time.</param>
         /// <param name="answer">The answer when found.</param>
         /// <returns>True when a live answer exists.</returns>
-        internal bool TryGetAnswer(string key, DateTimeOffset now, [NotNullWhen(true)] out AnointedSessionCheck? answer)
+        internal bool TryGetAnswer(string key, DateTimeOffset now, out AnointedSessionCheck? answer)
         {
             if (_answers.TryGetValue(key, out CachedAnswer? entry) && now < entry.ExpiresAt)
             {

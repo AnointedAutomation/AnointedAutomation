@@ -80,7 +80,11 @@ namespace AnointedAutomation.SSO
                 return AnointedLogoutValidationResult.Failure("logout_token is missing");
             }
 
+#if NETFRAMEWORK
+            JsonWebToken? jwt = ReadToken(logoutToken!);
+#else
             JsonWebToken? jwt = ReadToken(logoutToken);
+#endif
             if (jwt == null)
             {
                 return AnointedLogoutValidationResult.Failure("logout_token is not a compact JWS");
@@ -134,13 +138,22 @@ namespace AnointedAutomation.SSO
             {
                 return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
             }
-            return AnointedLogoutValidationResult.Success(new AnointedLogout
+#if NETFRAMEWORK
+            return AnointedLogoutValidationResult.Success(new AnointedLogout(jti)
             {
                 Sub = sub,
                 Sid = sid,
-                Jti = jti,
                 ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
             });
+#else
+            return AnointedLogoutValidationResult.Success(new AnointedLogout
+            {
+                Jti = jti,
+                Sub = sub,
+                Sid = sid,
+                ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
+            });
+#endif
         }
     }
 

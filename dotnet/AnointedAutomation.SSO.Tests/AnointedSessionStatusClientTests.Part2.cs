@@ -18,6 +18,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
 namespace AnointedAutomation.SSO.Tests
 #endif
 {
+
     public partial class AnointedSessionStatusClientTests
     {
 
@@ -291,34 +292,5 @@ namespace AnointedAutomation.SSO.Tests
             return StatusResponder(request);
         }
     }
-
-    public partial class AnointedSessionStatusCookieEventsTests
-    {
-        /// <summary>A session status stub that returns one fixed answer.</summary>
-        private sealed class StubStatus : IAnointedSessionStatus
-        {
-            private readonly AnointedSessionCheck _answer;
-
-            /// <summary>Creates the stub.</summary>
-            /// <param name="answer">The answer to give.</param>
-            public StubStatus(AnointedSessionCheck answer)
-            {
-                _answer = answer;
-            }
-
-            /// <summary>Every (userId, grant) asked.</summary>
-            public List<string> Calls { get; } = new List<string>();
-
-            /// <summary>Records the call and answers.</summary>
-            /// <param name="userId">The user id.</param>
-            /// <param name="grant">The grant flag.</param>
-            /// <param name="cancellationToken">Unused.</param>
-            /// <returns>The fixed answer.</returns>
-            public Task<AnointedSessionCheck> CheckAsync(string userId, bool grant, CancellationToken cancellationToken)
-            {
-                Calls.Add(userId + "|" + grant.ToString(CultureInfo.InvariantCulture));
-                return Task.FromResult(_answer);
-            }
-        }
-    }
 }
+

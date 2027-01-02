@@ -81,7 +81,7 @@ namespace AnointedAutomation.SSO
             string cacheKey = (grant ? "1|" : "0|") + userId;
             if (_cache.TryGetAnswer(cacheKey, _timeProvider.GetUtcNow(), out AnointedSessionCheck? cached))
             {
-                return cached;
+                return cached!;
             }
 
             AnointedSessionCheck answer;
@@ -122,6 +122,24 @@ namespace AnointedAutomation.SSO
             return answer;
         }
 
+        /// <summary>Creates the client with its own HttpClient and cache.</summary>
+        /// <param name="options">Settings; validated here, so a missing ApiKey or AppName throws at startup.</param>
+        /// <returns>The client.</returns>
+        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            options.Validate();
+            HttpClient httpClient = new HttpClient
+            {
+                BaseAddress = options.BaseAddress,
+                Timeout = options.Timeout + options.Timeout,
+            };
+            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System);
+        }
+
         /// <summary>Parses <c>{"Data":{"token":"...","expiresAt":"..."}}</c> case-insensitively.</summary>
         /// <param name="body">The JSON body.</param>
         /// <returns>The token and its expiry.</returns>
@@ -149,7 +167,11 @@ namespace AnointedAutomation.SSO
                 {
                     throw new AnointedSessionStatusException("machine-token body has no readable expiresAt");
                 }
+#if NETFRAMEWORK
+                return new MachineToken(token!, expiresAt);
+#else
                 return new MachineToken(token, expiresAt);
+#endif
             }
         }
 
@@ -175,7 +197,11 @@ namespace AnointedAutomation.SSO
                     {
                         throw new AnointedSessionStatusException("machine-token exchange answered HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
                     }
+#if NETFRAMEWORK
+                    string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+#else
                     string body = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+#endif
                     return ParseMachineToken(body);
                 }
             }
@@ -209,11 +235,16 @@ namespace AnointedAutomation.SSO
         /// <returns>Active or Ended for a well-formed 200; Unknown for any other status.</returns>
         private static async Task<AnointedSessionCheck> ReadStatusAsync(HttpResponseMessage response, CancellationToken cancellationToken)
         {
+            _ = cancellationToken;
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 return AnointedSessionCheck.Unknown("session-status answered HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
             }
+#if NETFRAMEWORK
+            string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+#else
             string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+#endif
             return ParseStatus(body);
         }
     }

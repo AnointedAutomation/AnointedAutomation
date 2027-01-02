@@ -80,7 +80,7 @@ namespace AnointedAutomation.SSO
             {
                 if (entry.Value <= now)
                 {
-                    _seen.TryRemove(entry);
+                    _seen.TryRemove(entry.Key, out _);
                 }
             }
         }

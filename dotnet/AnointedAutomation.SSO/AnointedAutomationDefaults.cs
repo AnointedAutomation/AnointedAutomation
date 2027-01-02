@@ -15,11 +15,20 @@ namespace AnointedAutomation.SSO
         /// <summary>The default authentication scheme name.</summary>
         public const string AuthenticationScheme = "Anointed";
 
+        /// <summary>The default OWIN authentication type (scheme) name.</summary>
+        public const string AuthenticationType = "Anointed";
+
         /// <summary>The member of the <c>events</c> claim that marks a back-channel Logout Token.</summary>
         public static readonly string BackchannelLogoutEvent =
             new System.Resources.ResourceManager("SignInValues", typeof(AnointedAutomationDefaults).Assembly)
                 .GetString(nameof(BackchannelLogoutEvent), System.Globalization.CultureInfo.InvariantCulture)
             ?? throw new System.Resources.MissingManifestResourceException(nameof(BackchannelLogoutEvent));
+
+        /// <summary>The brand mark shown on the sign-in button.</summary>
+        public static readonly string LogoUrl =
+            new System.Resources.ResourceManager("SignInValues", typeof(AnointedAutomationDefaults).Assembly)
+                .GetString(nameof(LogoUrl), System.Globalization.CultureInfo.InvariantCulture)
+            ?? throw new System.Resources.MissingManifestResourceException(nameof(LogoUrl));
     }
 
     public static partial class AnointedAutomationDefaults
@@ -54,11 +63,17 @@ namespace AnointedAutomation.SSO
         /// <summary>The <c>profile</c> scope (asking for it makes users without a username pick one).</summary>
         public const string ProfileScope = "profile";
 
+        /// <summary>The query parameter the sign-in button adds for the return path.</summary>
+        public const string ReturnToParam = "returnTo";
+
         /// <summary>The relative path of the session status check.</summary>
         public const string SessionStatusPath = "api/session-status";
 
         /// <summary>The only signing algorithm the provider uses and this package accepts.</summary>
         public const string SigningAlgorithm = "RS256";
+
+        /// <summary>The default sign-in button label.</summary>
+        public const string SignInLabel = "Sign in with Anointed Automation";
     }
 
 }

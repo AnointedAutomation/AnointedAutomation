@@ -20,108 +20,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
 namespace AnointedAutomation.SSO.Tests
 #endif
 {
-    /// <summary>A clock the tests move by hand.</summary>
-    internal sealed class MutableTimeProvider : TimeProvider
-    {
-        /// <summary>Creates the clock at a fixed instant.</summary>
-        /// <param name="now">The starting time.</param>
-        public MutableTimeProvider(DateTimeOffset now)
-        {
-            Now = now;
-        }
-
-        /// <summary>The current time.</summary>
-        public DateTimeOffset Now { get; set; }
-
-        /// <summary>Moves the clock forward.</summary>
-        /// <param name="by">How far.</param>
-        public void Advance(TimeSpan by)
-        {
-            Now = Now + by;
-        }
-
-        /// <summary>Returns <see cref="Now"/>.</summary>
-        /// <returns>The current time.</returns>
-        public override DateTimeOffset GetUtcNow()
-        {
-            return Now;
-        }
-    }
-
-    internal sealed partial class FakeHttpHandler
-    {
-        /// <summary>How many requests hit a path ending with <paramref name="suffix"/>.</summary>
-        /// <param name="suffix">The path suffix.</param>
-        /// <returns>The count.</returns>
-        public int Count(string suffix)
-        {
-            int count = 0;
-            foreach (HttpRequestMessage request in Requests)
-            {
-                if (request.RequestUri != null && request.RequestUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal))
-                {
-                    count++;
-                }
-            }
-            return count;
-        }
-
-        /// <summary>A JSON response.</summary>
-        /// <param name="status">The status code.</param>
-        /// <param name="json">The body.</param>
-        /// <returns>The response.</returns>
-        public static Task<HttpResponseMessage> Json(HttpStatusCode status, string json)
-        {
-            HttpResponseMessage response = new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-            return Task.FromResult(response);
-        }
-    }
-
-    /// <summary>A configuration manager that serves fixed keys and records refresh requests.</summary>
-    internal sealed class FakeConfigurationManager : IConfigurationManager<OpenIdConnectConfiguration>
-    {
-        private OpenIdConnectConfiguration _current;
-
-        /// <summary>Creates the manager.</summary>
-        /// <param name="current">The configuration served first.</param>
-        /// <param name="afterRefresh">The configuration served after a refresh request, or null to keep the first.</param>
-        public FakeConfigurationManager(OpenIdConnectConfiguration current, OpenIdConnectConfiguration? afterRefresh)
-        {
-            _current = current;
-            AfterRefresh = afterRefresh;
-        }
-
-        /// <summary>The configuration served after a refresh request.</summary>
-        public OpenIdConnectConfiguration? AfterRefresh { get; set; }
-
-        /// <summary>When true, every read throws (keys unavailable).</summary>
-        public bool Fail { get; set; }
-
-        /// <summary>How many times a refresh was requested.</summary>
-        public int RefreshCount { get; private set; }
-
-        /// <summary>Serves the current configuration.</summary>
-        /// <param name="cancel">Unused.</param>
-        /// <returns>The configuration.</returns>
-        public Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
-        {
-            if (Fail)
-            {
-                throw new InvalidOperationException("keys unavailable");
-            }
-            return Task.FromResult(_current);
-        }
-
-        /// <summary>Switches to <see cref="AfterRefresh"/> when set.</summary>
-        public void RequestRefresh()
-        {
-            RefreshCount++;
-            if (AfterRefresh != null)
-            {
-                _current = AfterRefresh;
-            }
-        }
-    }
 
     /// <summary>RSA test keys and a Logout Token builder. Nothing here talks to the real provider.</summary>
     internal sealed class TestKeys
@@ -233,3 +131,4 @@ namespace AnointedAutomation.SSO.Tests
         }
     }
 }
+

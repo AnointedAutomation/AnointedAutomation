@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-#pragma warning disable
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -96,23 +95,9 @@ namespace AnointedAutomation.Analyzers
         {
             Diagnostic diagnostic = Diagnostic.Create(Rule, functionNode.GetLocation(), functionName);
 
-            bool IsUnderNestedFunction(SyntaxNode node)
-            {
-                SyntaxNode? current = node.Parent;
-                while (current != null && current != functionNode)
-                {
-                    if (current is LambdaExpressionSyntax || current is LocalFunctionStatementSyntax)
-                    {
-                        return true;
-                    }
-                    current = current.Parent;
-                }
-                return false;
-            }
-
             List<ForEachStatementSyntax> awaitForEachStatements = functionNode.DescendantNodes()
                 .OfType<ForEachStatementSyntax>()
-                .Where(a => a.AwaitKeyword.IsKind(SyntaxKind.AwaitKeyword) && !IsUnderNestedFunction(a))
+                .Where(a => a.AwaitKeyword.IsKind(SyntaxKind.AwaitKeyword) && !IsUnderNestedFunction(a, functionNode))
                 .ToList();
 
             if (awaitForEachStatements.Any())
@@ -122,28 +107,12 @@ namespace AnointedAutomation.Analyzers
 
             List<AwaitExpressionSyntax> awaitExpressions = functionNode.DescendantNodes()
                 .OfType<AwaitExpressionSyntax>()
-                .Where(a => !IsUnderNestedFunction(a))
+                .Where(a => !IsUnderNestedFunction(a, functionNode))
                 .ToList();
 
             if (body == null && expressionBody != null && expressionBody.Expression.Kind() == SyntaxKind.AwaitExpression)
             {
-                TypeInfo returnExpressionType = context.SemanticModel.GetTypeInfo(expressionBody.Expression, context.CancellationToken);
-                if (Helpers.IsImplicitTypeCasting(returnExpressionType))
-                {
-                    return;
-                }
-
-                if (awaitExpressions.Count > 1)
-                {
-                    return;
-                }
-
-                if (!WillFixedExpressionBeCorrect(awaitExpressions[0], context, returnType, returnsVoid))
-                {
-                    return;
-                }
-
-                context.ReportDiagnostic(diagnostic);
+                AnalyzeExpressionBody(context, expressionBody, awaitExpressions, returnType, returnsVoid, diagnostic);
                 return;
             }
 
@@ -152,6 +121,47 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
+            if (AnalyzeBlockBody(context, functionNode, body, awaitExpressions, returnType, returnsVoid))
+            {
+                context.ReportDiagnostic(diagnostic);
+            }
+        }
+
+        private static void AnalyzeExpressionBody(
+            SyntaxNodeAnalysisContext context,
+            ArrowExpressionClauseSyntax expressionBody,
+            List<AwaitExpressionSyntax> awaitExpressions,
+            TypeSyntax returnType,
+            bool returnsVoid,
+            Diagnostic diagnostic)
+        {
+            TypeInfo returnExpressionType = context.SemanticModel.GetTypeInfo(expressionBody.Expression, context.CancellationToken);
+            if (Helpers.IsImplicitTypeCasting(returnExpressionType))
+            {
+                return;
+            }
+
+            if (awaitExpressions.Count > 1)
+            {
+                return;
+            }
+
+            if (!WillFixedExpressionBeCorrect(expressionBody.Expression as AwaitExpressionSyntax, context, returnType, returnsVoid))
+            {
+                return;
+            }
+
+            context.ReportDiagnostic(diagnostic);
+        }
+
+        private static bool AnalyzeBlockBody(
+            SyntaxNodeAnalysisContext context,
+            SyntaxNode functionNode,
+            BlockSyntax body,
+            List<AwaitExpressionSyntax> awaitExpressions,
+            TypeSyntax returnType,
+            bool returnsVoid)
+        {
             ControlFlowAnalysis? controlFlow = context.SemanticModel.AnalyzeControlFlow(body);
             ImmutableArray<SyntaxNode> returnStatements;
             if (controlFlow == null)
@@ -162,81 +172,106 @@ namespace AnointedAutomation.Analyzers
             {
                 returnStatements = controlFlow.ReturnStatements;
             }
-            int numAwaitsToRemove = 0;
 
+            int numAwaitsToRemove;
             if (returnStatements.Any())
             {
-                foreach (SyntaxNode temp in returnStatements)
+                int returnCount = AnalyzeReturnStatements(returnStatements, functionNode, context, returnType, returnsVoid);
+                if (returnCount < 0)
                 {
-                    ReturnStatementSyntax? returnStatement = temp as ReturnStatementSyntax;
-                    if (returnStatement?.Expression?.Kind() != SyntaxKind.AwaitExpression)
-                    {
-                        return;
-                    }
-
-                    if (IsInUsingOrTryScope(returnStatement, functionNode))
-                    {
-                        return;
-                    }
-
-                    TypeInfo returnExpressionType = context.SemanticModel.GetTypeInfo(returnStatement.Expression!, context.CancellationToken);
-                    if (Helpers.IsImplicitTypeCasting(returnExpressionType))
-                    {
-                        return;
-                    }
-
-                    if (!WillFixedExpressionBeCorrect(returnStatement.Expression as AwaitExpressionSyntax, context, returnType, returnsVoid))
-                    {
-                        return;
-                    }
-
-                    numAwaitsToRemove++;
+                    return false;
                 }
+
+                numAwaitsToRemove = returnCount;
             }
             else
             {
-                StatementSyntax? lastStatement = body.Statements.LastOrDefault();
-                if (lastStatement is BlockSyntax block)
+                int lastCount = AnalyzeLastStatement(body, functionNode, awaitExpressions, context, returnType, returnsVoid);
+                if (lastCount < 0)
                 {
-                    lastStatement = block.Statements.LastOrDefault();
+                    return false;
                 }
 
-                if ((lastStatement as ExpressionStatementSyntax)?.Expression?.Kind() == SyntaxKind.AwaitExpression)
-                {
-                    if (IsInUsingOrTryScope(lastStatement!, functionNode))
-                    {
-                        return;
-                    }
-
-                    if (!WillFixedExpressionBeCorrect((lastStatement as ExpressionStatementSyntax)?.Expression as AwaitExpressionSyntax, context, returnType, returnsVoid))
-                    {
-                        return;
-                    }
-
-                    numAwaitsToRemove++;
-                }
-                else if (lastStatement is IfStatementSyntax)
-                {
-                    List<AwaitExpressionSyntax>? terminalIfElseAwaits = GetTerminalIfElseAwaits(body, functionNode, awaitExpressions, context, returnType, returnsVoid);
-                    if (terminalIfElseAwaits == null)
-                    {
-                        return;
-                    }
-
-                    numAwaitsToRemove += terminalIfElseAwaits.Count;
-                }
-                else
-                {
-                    return;
-                }
+                numAwaitsToRemove = lastCount;
             }
 
-            if (numAwaitsToRemove < awaitExpressions.Count)
+            return numAwaitsToRemove >= awaitExpressions.Count;
+        }
+
+        private static int AnalyzeReturnStatements(
+            ImmutableArray<SyntaxNode> returnStatements,
+            SyntaxNode functionNode,
+            SyntaxNodeAnalysisContext context,
+            TypeSyntax returnType,
+            bool returnsVoid)
+        {
+            int numAwaitsToRemove = 0;
+            foreach (SyntaxNode temp in returnStatements)
             {
-                return;
+                if (temp is not ReturnStatementSyntax returnStatement)
+                {
+                    return -1;
+                }
+
+                if (returnStatement.Expression is not AwaitExpressionSyntax awaitExpression)
+                {
+                    return -1;
+                }
+
+                if (IsInUsingOrTryScope(returnStatement, functionNode))
+                {
+                    return -1;
+                }
+
+                TypeInfo returnExpressionType = context.SemanticModel.GetTypeInfo(awaitExpression, context.CancellationToken);
+                if (Helpers.IsImplicitTypeCasting(returnExpressionType))
+                {
+                    return -1;
+                }
+
+                if (!WillFixedExpressionBeCorrect(awaitExpression, context, returnType, returnsVoid))
+                {
+                    return -1;
+                }
+
+                numAwaitsToRemove++;
             }
 
-            context.ReportDiagnostic(diagnostic);
+            return numAwaitsToRemove;
+        }
+
+        private static int AnalyzeLastStatement(
+            BlockSyntax body,
+            SyntaxNode functionNode,
+            List<AwaitExpressionSyntax> awaitExpressions,
+            SyntaxNodeAnalysisContext context,
+            TypeSyntax returnType,
+            bool returnsVoid)
+        {
+            StatementSyntax? lastStatement = body.Statements.LastOrDefault();
+            if (lastStatement is BlockSyntax block)
+            {
+                lastStatement = block.Statements.LastOrDefault();
+            }
+
+            if (lastStatement is ExpressionStatementSyntax expressionStatement &&
+                expressionStatement.Expression is AwaitExpressionSyntax awaitExpression)
+            {
+                if (IsInUsingOrTryScope(lastStatement, functionNode))
+                {
+                    return -1;
+                }
+
+                return WillFixedExpressionBeCorrect(awaitExpression, context, returnType, returnsVoid) ? 1 : -1;
+            }
+
+            if (lastStatement is IfStatementSyntax)
+            {
+                List<AwaitExpressionSyntax>? terminalIfElseAwaits = GetTerminalIfElseAwaits(body, functionNode, awaitExpressions, context, returnType, returnsVoid);
+                return terminalIfElseAwaits == null ? -1 : terminalIfElseAwaits.Count;
+            }
+
+            return -1;
         }
 
         private static bool IsInUsingOrTryScope(SyntaxNode node, SyntaxNode root)
@@ -265,12 +300,10 @@ namespace AnointedAutomation.Analyzers
                     break;
                 }
 
-                if (sibling is LocalDeclarationStatementSyntax declaration)
+                if (sibling is LocalDeclarationStatementSyntax declaration &&
+                    declaration.UsingKeyword.IsKind(SyntaxKind.UsingKeyword))
                 {
-                    if (declaration.UsingKeyword.IsKind(SyntaxKind.UsingKeyword))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 

@@ -1,6 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-#pragma warning disable
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
@@ -147,27 +146,32 @@ namespace AnointedAutomation.Analyzers
             private bool IsSupportedValue(IOperation value)
             {
                 IOperation unwrapped = UnwrapImplicitConversions(value);
-                if (unwrapped is IObjectCreationOperation objectCreation && objectCreation.Type != null && objectCreation.Type.SpecialType == SpecialType.System_Object)
-                {
-                    return true;
-                }
+                return IsObjectCreation(unwrapped) || IsNullLiteral(unwrapped) || IsDefaultValue(unwrapped) || IsLockValue(unwrapped);
+            }
 
-                if (unwrapped is ILiteralOperation literal && literal.ConstantValue.HasValue && literal.ConstantValue.Value == null)
-                {
-                    return true;
-                }
+            private static bool IsObjectCreation(IOperation operation)
+            {
+                return operation is IObjectCreationOperation objectCreation &&
+                    objectCreation.Type != null &&
+                    objectCreation.Type.SpecialType == SpecialType.System_Object;
+            }
 
-                if (unwrapped is IDefaultValueOperation defaultValue && defaultValue.Syntax is LiteralExpressionSyntax)
-                {
-                    return true;
-                }
+            private static bool IsNullLiteral(IOperation operation)
+            {
+                return operation is ILiteralOperation literal &&
+                    literal.ConstantValue.HasValue &&
+                    literal.ConstantValue.Value == null;
+            }
 
-                if (unwrapped.Type != null && SymbolEqualityComparer.Default.Equals(unwrapped.Type, _lockType))
-                {
-                    return true;
-                }
+            private static bool IsDefaultValue(IOperation operation)
+            {
+                return operation is IDefaultValueOperation defaultValue &&
+                    defaultValue.Syntax is LiteralExpressionSyntax;
+            }
 
-                return false;
+            private bool IsLockValue(IOperation operation)
+            {
+                return operation.Type != null && SymbolEqualityComparer.Default.Equals(operation.Type, _lockType);
             }
 
             public void HandleFieldInitializer(IFieldInitializerOperation operation)

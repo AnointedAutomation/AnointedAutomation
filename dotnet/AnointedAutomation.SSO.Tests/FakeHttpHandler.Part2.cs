@@ -17,6 +17,7 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.SSO.Tests
 {
+
     /// <summary>An HTTP handler that answers from a callback and counts calls per path.</summary>
     internal sealed partial class FakeHttpHandler : HttpMessageHandler
     {
@@ -53,3 +54,4 @@ namespace AnointedAutomation.SSO.Tests
         }
     }
 }
+

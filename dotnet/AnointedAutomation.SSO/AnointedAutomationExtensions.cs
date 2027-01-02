@@ -195,17 +195,7 @@ namespace AnointedAutomation.SSO
         /// <returns>A configuration manager over https discovery.</returns>
         public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
         {
-            if (httpClient == null)
-            {
-                throw new ArgumentNullException(nameof(httpClient));
-            }
-            if (string.IsNullOrWhiteSpace(issuer))
-            {
-                throw new ArgumentException("An issuer is required.", nameof(issuer));
-            }
-            string metadataAddress = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
-            HttpDocumentRetriever retriever = new HttpDocumentRetriever(httpClient) { RequireHttps = true };
-            return new ConfigurationManager<OpenIdConnectConfiguration>(metadataAddress, new OpenIdConnectConfigurationRetriever(), retriever);
+            return AnointedAutomationConfiguration.CreateConfigurationManager(httpClient, issuer);
         }
     }
 

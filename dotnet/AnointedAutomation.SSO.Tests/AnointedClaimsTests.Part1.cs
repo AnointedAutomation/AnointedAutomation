@@ -9,6 +9,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
 namespace AnointedAutomation.SSO.Tests
 #endif
 {
+
     public partial class AnointedClaimsTests
     {
         [Theory]
@@ -31,3 +32,4 @@ namespace AnointedAutomation.SSO.Tests
         }
     }
 }
+
