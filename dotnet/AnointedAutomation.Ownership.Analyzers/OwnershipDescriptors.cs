@@ -5,57 +5,76 @@ using Microsoft.CodeAnalysis;
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
-    /// Rule descriptors for the ownership analyzers.
+    /// The diagnostic descriptors reported by <see cref="OwnershipAnalyzer"/>.
     /// </summary>
     internal static class OwnershipDescriptors
     {
-        internal const string AbandonedOwnerHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1008.md";
-        internal const string DoubleReleaseHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1005.md";
-        internal const string UseAfterMoveHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1001.md";
-        internal const string UseAfterReleaseHelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1004.md";
+        private const string HelpLinkBase = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/";
 
-        /// <summary>AA1008: Abandoned owner at exit</summary>
-        public static readonly DiagnosticDescriptor AbandonedOwner = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.AbandonedOwner,
+        /// <summary>
+        /// AA1008: an owned resource is not released at method exit.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor AbandonedOwner = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule9,
             title: "Abandoned owner at exit",
             messageFormat: "Owned resource abandoned at method exit",
             category: OwnershipDiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "An owned resource was not disposed at method exit, and using is not applicable.",
-            helpLinkUri: AbandonedOwnerHelpLink);
+            description: "An owned resource must be released, transferred or returned before the method exits.",
+            helpLinkUri: HelpLinkBase + "AA1008.md");
 
-        /// <summary>AA1005: Double release</summary>
-        public static readonly DiagnosticDescriptor DoubleRelease = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.DoubleRelease,
+        /// <summary>
+        /// AA1005: a resource is released more than once.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor DoubleRelease = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule6,
             title: "Double release",
-            messageFormat: "Resource was released twice",
+            messageFormat: "Double release",
             category: OwnershipDiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "A resource was disposed more than once.",
-            helpLinkUri: DoubleReleaseHelpLink);
+            description: "A single-release resource cannot be released twice. The analyzer tracks ownership through branches, loops and finally blocks.",
+            helpLinkUri: HelpLinkBase + "AA1005.md");
 
-        /// <summary>AA1001: Use after move</summary>
-        public static readonly DiagnosticDescriptor UseAfterMove = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.UseAfterMove,
+        /// <summary>
+        /// AA1000: the ownership configuration is invalid.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor InvalidConfiguration = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule1,
+            title: "Invalid ownership configuration",
+            messageFormat: "Invalid ownership configuration: {0}",
+            category: OwnershipDiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            description: "The ownership configuration is invalid.",
+            helpLinkUri: HelpLinkBase + "AA1000.md",
+            customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+        /// <summary>
+        /// AA1001: a resource is used after it was moved.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor UseAfterMove = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule2,
             title: "Use after move",
-            messageFormat: "Resource was used after it was moved",
+            messageFormat: "Use after move{0}",
             category: OwnershipDiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "A resource was accessed after it was moved.",
-            helpLinkUri: UseAfterMoveHelpLink);
+            description: "A resource that has been moved cannot be used. The analyzer tracks ownership through branches, loops and finally blocks.",
+            helpLinkUri: HelpLinkBase + "AA1001.md");
 
-        /// <summary>AA1004: Use after release</summary>
-        public static readonly DiagnosticDescriptor UseAfterRelease = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.UseAfterRelease,
+        /// <summary>
+        /// AA1004: a resource is used after it was released.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor UseAfterRelease = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule5,
             title: "Use after release",
-            messageFormat: "Resource was used after it was released",
+            messageFormat: "Use after release",
             category: OwnershipDiagnosticIds.Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "A resource was accessed after it was released via Dispose or end of using block.",
-            helpLinkUri: UseAfterReleaseHelpLink);
+            description: "A resource that has been released cannot be used. The analyzer tracks ownership through branches, loops and finally blocks.",
+            helpLinkUri: HelpLinkBase + "AA1004.md");
     }
 }

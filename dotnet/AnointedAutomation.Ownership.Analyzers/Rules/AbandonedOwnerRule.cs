@@ -1,27 +1,43 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace AnointedAutomation.Ownership.Analyzers.Rules
 {
     /// <summary>
-    /// Rule checker for AA1008: Abandoned owner at exit.
-    /// Reports when an owned resource is not disposed at method exit.
+    /// AA1008: abandoned owner at exit rule checker.
     /// </summary>
     internal sealed class AbandonedOwnerRule : IOwnershipRule
     {
-        /// <inheritdoc />
-        public DiagnosticDescriptor Descriptor => OwnershipDescriptors.AbandonedOwner;
-
-        /// <inheritdoc />
-        public IEnumerable<Diagnostic> Check(OwnershipFlowResult result)
+        /// <summary>
+        /// Checks the ownership flow result for an owned resource that is still live at exit.
+        /// </summary>
+        /// <param name="result">The ownership flow result.</param>
+        /// <param name="context">The operation block analysis context.</param>
+        public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
-            return result.Findings
-                .Where(finding => string.Equals(finding.Id, OwnershipDiagnosticIds.AbandonedOwner, StringComparison.Ordinal))
-                .Select(finding => Diagnostic.Create(Descriptor, finding.Location));
+            OwnershipState exit = result.ExitState;
+            foreach (KeyValuePair<ISymbol, int> binding in exit.Bindings)
+            {
+                if (!exit.Resources.TryGetValue(binding.Value, out ResourceFacts? facts))
+                {
+                    continue;
+                }
+
+                if (!facts.Owned)
+                {
+                    continue;
+                }
+
+                if (!facts.Flags.HasFlag(OwnerStates.Live))
+                {
+                    continue;
+                }
+
+                context.ReportDiagnostic(Diagnostic.Create(OwnershipDescriptors.AbandonedOwner, facts.Location));
+            }
         }
     }
 }

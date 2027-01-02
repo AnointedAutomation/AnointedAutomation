@@ -1,27 +1,41 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace AnointedAutomation.Ownership.Analyzers.Rules
 {
     /// <summary>
-    /// Rule checker for AA1001: Use after move.
-    /// Reports when a resource is used after it was moved.
+    /// AA1001: use after move rule checker.
     /// </summary>
     internal sealed class UseAfterMoveRule : IOwnershipRule
     {
-        /// <inheritdoc />
-        public DiagnosticDescriptor Descriptor => OwnershipDescriptors.UseAfterMove;
-
-        /// <inheritdoc />
-        public IEnumerable<Diagnostic> Check(OwnershipFlowResult result)
+        /// <summary>
+        /// Checks the ownership flow result for use after move.
+        /// </summary>
+        /// <param name="result">The ownership flow result.</param>
+        /// <param name="context">The operation block analysis context.</param>
+        public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
-            return result.Findings
-                .Where(finding => string.Equals(finding.Id, OwnershipDiagnosticIds.UseAfterMove, StringComparison.Ordinal))
-                .Select(finding => Diagnostic.Create(Descriptor, finding.Location));
+            foreach (OwnershipUse use in result.Uses)
+            {
+                if (!use.Flags.HasFlag(OwnerStates.Moved))
+                {
+                    continue;
+                }
+
+                if (use.IsDispose && use.Flags.HasFlag(OwnerStates.Released))
+                {
+                    continue;
+                }
+
+                string suffix = use.Flags != OwnerStates.Moved ? " on some path" : string.Empty;
+                Diagnostic diagnostic = Diagnostic.Create(
+                    OwnershipDescriptors.UseAfterMove,
+                    use.Location,
+                    suffix);
+                context.ReportDiagnostic(diagnostic);
+            }
         }
     }
 }

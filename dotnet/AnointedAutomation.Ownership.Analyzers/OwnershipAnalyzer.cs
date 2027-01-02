@@ -1,24 +1,29 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
-using AnointedAutomation.Ownership.Analyzers.Flow;
 using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.FlowAnalysis;
 
 namespace AnointedAutomation.Ownership.Analyzers
 {
     /// <summary>
     /// Ownership analyzer that runs the shared flow engine once per method body
-    /// and dispatches to rule checkers.
+    /// and hands the result to one internal rule checker per rule.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class OwnershipAnalyzer : DiagnosticAnalyzer
     {
+        /// <summary>
+        /// The build property that enables strict mode.
+        /// </summary>
+        public const string StrictPropertyKey = "build_property.AnointedOwnershipStrict";
+
+        /// <summary>
+        /// The rule checkers, one per rule.
+        /// </summary>
         private static readonly ImmutableArray<IOwnershipRule> Rules =
             ImmutableArray.Create<IOwnershipRule>(
                 new UseAfterMoveRule(),
@@ -26,117 +31,84 @@ namespace AnointedAutomation.Ownership.Analyzers
                 new DoubleReleaseRule(),
                 new AbandonedOwnerRule());
 
-        /// <inheritdoc />
+        /// <summary>
+        /// Gets the descriptors this analyzer reports.
+        /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(
+                OwnershipDescriptors.InvalidConfiguration,
                 OwnershipDescriptors.UseAfterMove,
                 OwnershipDescriptors.UseAfterRelease,
                 OwnershipDescriptors.DoubleRelease,
                 OwnershipDescriptors.AbandonedOwner);
 
-        /// <inheritdoc />
+        /// <summary>
+        /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
+        /// the operation block action only when Owner`1 is present.
+        /// </summary>
+        /// <param name="context">The analysis context.</param>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterSyntaxNodeAction(AnalyzeMethod, SyntaxKind.MethodDeclaration);
+            context.RegisterCompilationStartAction(startContext =>
+            {
+                OwnershipSymbols symbols = new OwnershipSymbols();
+                symbols.Resolve(startContext.Compilation);
+                if (!symbols.HasOwnerType)
+                {
+                    return;
+                }
+
+                bool strict = ReadStrictOption(startContext.Options, out string? malformedValue);
+                if (malformedValue != null)
+                {
+                    startContext.RegisterCompilationEndAction(endContext =>
+                    {
+                        endContext.ReportDiagnostic(Diagnostic.Create(
+                            OwnershipDescriptors.InvalidConfiguration,
+                            Location.None,
+                            string.Format(
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                "{0} has the value '{1}'; use true or false.",
+                                StrictPropertyKey,
+                                malformedValue)));
+                    });
+                }
+
+                startContext.RegisterOperationBlockAction(blockContext => CheckOwnership(blockContext, symbols, strict));
+            });
         }
 
-        private static void AnalyzeMethod(SyntaxNodeAnalysisContext context)
+        private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            MethodDeclarationSyntax methodDeclaration = (MethodDeclarationSyntax)context.Node;
-            if (methodDeclaration.Body == null)
-            {
-                return;
-            }
-
-            IMethodSymbol? methodSymbol = context.SemanticModel.GetDeclaredSymbol(methodDeclaration, context.CancellationToken);
-            if (methodSymbol == null)
-            {
-                return;
-            }
-
-            OwnershipFlowResult result = OwnershipFlowAnalysis.AnalyzeMethod(
-                methodDeclaration,
-                methodSymbol,
-                context.SemanticModel,
-                context.CancellationToken);
+            ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
+            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
 
             foreach (IOwnershipRule rule in Rules)
             {
-                foreach (Diagnostic diagnostic in rule.Check(result))
-                {
-                    context.ReportDiagnostic(diagnostic);
-                }
+                rule.Check(result, context);
             }
         }
-    }
 
-    /// <summary>
-    /// Interface for ownership rule checkers.
-    /// Each rule gets one check against the flow result.
-    /// </summary>
-    internal interface IOwnershipRule
-    {
-        /// <summary>The descriptor this rule reports.</summary>
-        DiagnosticDescriptor Descriptor { get; }
-
-        /// <summary>Builds the diagnostics this rule reports for a flow result.</summary>
-        IEnumerable<Diagnostic> Check(OwnershipFlowResult result);
-    }
-
-    /// <summary>
-    /// Result of flowing ownership analysis through a method body.
-    /// Hands off to one internal rule checker per rule.
-    /// </summary>
-    internal sealed class OwnershipFlowResult
-    {
-        /// <summary>Findings collected by the flow analysis.</summary>
-        public List<OwnershipFinding> Findings { get; } = new List<OwnershipFinding>();
-
-        /// <summary>Adds one finding for a diagnostic id at a location.</summary>
-        public void AddFinding(string id, Location location)
+        private static bool ReadStrictOption(AnalyzerOptions options, out string? malformedValue)
         {
-            Findings.Add(new OwnershipFinding(id, location));
+            malformedValue = null;
+            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictPropertyKey, out string? value))
+            {
+                return false;
+            }
+            if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (string.Equals(value, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            malformedValue = value;
+            return false;
         }
-    }
-
-    /// <summary>
-    /// One finding reported by the flow analysis.
-    /// </summary>
-    internal sealed class OwnershipFinding
-    {
-        /// <summary>Creates a finding with its diagnostic id and location.</summary>
-        public OwnershipFinding(string id, Location location)
-        {
-            Id = id;
-            Location = location;
-        }
-
-        /// <summary>The diagnostic id of the finding.</summary>
-        public string Id { get; }
-
-        /// <summary>The location of the finding.</summary>
-        public Location Location { get; }
-    }
-
-    /// <summary>
-    /// States an owned resource can be in during flow analysis. Multiple flags may be set at once when control
-    /// flow joins paths that disagree about the resource's state.
-    /// </summary>
-    [Flags]
-    internal enum OwnershipState
-    {
-        /// <summary>No information is known about the resource.</summary>
-        None = 0,
-
-        /// <summary>Resource is live and valid.</summary>
-        Live = 1,
-
-        /// <summary>Resource has been moved from.</summary>
-        Moved = 2,
-
-        /// <summary>Resource has been released (disposed).</summary>
-        Released = 4
     }
 }

@@ -1053,11 +1053,11 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - README.md: usage and reference.
 
 ### 66. AnointedAutomation.Ownership.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Ownership.Analyzers/`)
-Roslyn analyzers for ownership: AA1004 use after release, AA1005 double release and AA1008 abandoned owner at exit.
+Roslyn analyzers for ownership: the shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move), AA1004 (use after release), AA1005 (double release) and AA1008 (abandoned owner at exit). The remaining AA1002, AA1003, AA1006, AA1007 and AA1009-AA1015 ids are reserved for follow-up issues.
 
-- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`
-- Notes: A development dependency (`DevelopmentDependency` true, `IncludeBuildOutput` false): the assemblies ship in `analyzers/dotnet/cs`, so the package has no `lib/` folder. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. `AnalyzerReleases.Unshipped.md` lists AA1004, AA1005 and AA1008 as Warning rules in the `AnointedAutomation.Ownership` category.
-- Docs: `docs/AA1004.md`, `docs/AA1005.md`, `docs/AA1008.md`.
+- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `ResourceFacts`, `OwnerStates`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`, `UseAfterReleaseRule`, `DoubleReleaseRule`, `AbandonedOwnerRule`
+- Notes: A development dependency (`DevelopmentDependency` true, `IncludeBuildOutput` false): the assemblies ship in `analyzers/dotnet/cs`, so the package has no `lib/` folder. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. The analyzer resolves `Owner<T>` and the ownership attributes by metadata name and has no runtime dependency on the Ownership assembly. `AnalyzerReleases.Unshipped.md` lists AA1000, AA1001, AA1004, AA1005 and AA1008; AA1000 is Error and the rest Warning.
+- Docs: `docs/AA1000.md`, `docs/AA1001.md`, `docs/AA1004.md`, `docs/AA1005.md`, `docs/AA1008.md`.
 
 ## JavaScript Packages (`js/`)
 

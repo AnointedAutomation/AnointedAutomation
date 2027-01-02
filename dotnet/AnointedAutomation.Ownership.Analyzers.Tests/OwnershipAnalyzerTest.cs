@@ -1,12 +1,11 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
-using AnointedAutomation.Ownership.Analyzers;
 
 namespace AnointedAutomation.Ownership.Analyzers.Tests
 {
@@ -21,8 +20,15 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         /// </summary>
         /// <typeparam name="TAnalyzer">The analyzer under test.</typeparam>
         /// <param name="source">The test source, with <c>{|AA1004:span|}</c> markup for each expected diagnostic.</param>
+        /// <param name="referenceOwnership">Whether to add the Ownership assembly reference.</param>
+        /// <param name="globalSettings">Optional global analyzer settings, such as the strict option.</param>
+        /// <param name="expected">An optional single expected diagnostic used instead of markup.</param>
         /// <returns>A task that completes when the test has run.</returns>
-        internal static async Task VerifyAnalyzerAsync<TAnalyzer>(string source)
+        internal static async Task VerifyAnalyzerAsync<TAnalyzer>(
+            string source,
+            bool referenceOwnership = true,
+            string? globalSettings = null,
+            DiagnosticResult? expected = null)
             where TAnalyzer : DiagnosticAnalyzer, new()
         {
             CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>
@@ -30,8 +36,33 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
                 TestCode = source
             };
 
-            MetadataReference reference = MetadataReference.CreateFromFile(typeof(AnointedAutomation.Ownership.Owner<>).Assembly.Location);
-            test.TestState.AdditionalReferences.Add(reference);
+            if (referenceOwnership)
+            {
+                string ownershipAssemblyPath = typeof(AnointedAutomation.Ownership.Owner<>).Assembly.Location;
+                MetadataReference reference = MetadataReference.CreateFromFile(ownershipAssemblyPath);
+                test.TestState.AdditionalReferences.Add(reference);
+            }
+
+            if (globalSettings != null)
+            {
+                test.TestState.AnalyzerConfigFiles.Add(("/.globalconfig", "is_global = true\n" + globalSettings));
+            }
+
+            if (expected != null)
+            {
+                test.TestState.ExpectedDiagnostics.Add((DiagnosticResult)expected);
+            }
+
+            test.SolutionTransforms.Add((solution, projectId) =>
+            {
+                Project? project = solution.GetProject(projectId);
+                if (project == null || !(project.ParseOptions is CSharpParseOptions parseOptions))
+                {
+                    return solution;
+                }
+
+                return solution.WithProjectParseOptions(projectId, parseOptions.WithLanguageVersion(LanguageVersion.Latest));
+            });
 
             await test.RunAsync();
         }

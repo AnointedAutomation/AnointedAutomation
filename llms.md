@@ -1668,12 +1668,12 @@ dotnet add package AnointedAutomation.Ownership
 
 ### AnointedAutomation.Ownership.Analyzers 1.0.0
 
-Roslyn analyzers for ownership. The package declares AA1004 (use after release), AA1005 (double release) and AA1008 (abandoned owner at exit).
+Roslyn analyzers for ownership contracts: the shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 (invalid ownership configuration), AA1001 (use after move), AA1004 (use after release), AA1005 (double release) and AA1008 (abandoned owner at exit). The other AA1002, AA1003, AA1006, AA1007 and AA1009-AA1015 ids are reserved for follow-up issues.
 
-- Depends on: NuGet `Microsoft.CodeAnalysis.CSharp`, `Microsoft.CodeAnalysis.Analyzers` (private); AnointedAutomation none
-- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Flow`, `AnointedAutomation.Ownership.Analyzers.Rules`
-- Key types: `OwnershipAnalyzer`, `OwnershipDiagnosticIds`
-- Notes: A development dependency (`DevelopmentDependency` true, `IncludeBuildOutput` false): the assemblies ship in `analyzers/dotnet/cs`, so the package has no `lib/` folder. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. `AnalyzerReleases.Unshipped.md` lists AA1004, AA1005 and AA1008 as Warning rules in the `AnointedAutomation.Ownership` category.
+- Depends on: NuGet none (the Roslyn compiler assemblies are private development dependencies); AnointedAutomation none
+- Namespaces: `AnointedAutomation.Ownership.Analyzers`, `AnointedAutomation.Ownership.Analyzers.Rules`
+- Key types: `OwnershipAnalyzer`, `OwnershipFlowAnalysis`, `OwnershipState`, `ResourceFacts`, `OwnerStates`, `OwnershipFlowResult`, `OwnershipSymbols`, `OwnershipDiagnosticIds`, `UseAfterMoveRule`, `UseAfterReleaseRule`, `DoubleReleaseRule`, `AbandonedOwnerRule`
+- Notes: Version 1.0.0, netstandard2.0. NuGet deps: none. AnointedAutomation deps: none. A development dependency: the dll ships in analyzers/dotnet/cs, the package has no lib/ folder and no dependencies. The analyzer resolves Owner<T> and the ownership attributes by metadata name. AnalyzerReleases.Unshipped.md lists AA1000 (Error), AA1001, AA1004, AA1005 and AA1008 (Warning).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers
 - Target: netstandard2.0.
 
