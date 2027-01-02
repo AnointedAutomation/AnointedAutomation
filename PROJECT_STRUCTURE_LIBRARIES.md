@@ -1052,6 +1052,20 @@ Exact and fuzzy entity matching for data migration: normalized exact identifiers
 - Tests: `AnointedAutomation.DataMigration.Tests`.
 - README.md: usage and reference.
 
+### 66. AnointedAutomation.Adapter.Excel v1.0.0 (`dotnet/AnointedAutomation.Adapter.Excel/`)
+Excel workbook source and target adapter for AnointedAutomation.ETL: reads selected visible sheets/ranges without executing formulas or external links, preserves leading zeros and date/decimal semantics, rejects malformed headers, and writes new files by default with formula-injection-safe export.
+
+- Key types: `ExcelSourceAdapter`, `ExcelTargetAdapter`, `ExcelTypeMap`
+- Tests: `AnointedAutomation.Adapter.Excel.Tests`.
+- README.md: usage and reference.
+
+### 67. AnointedAutomation.Adapter.SQLite v1.0.0 (`dotnet/AnointedAutomation.Adapter.SQLite/`)
+SQLite source and target adapter for AnointedAutomation.ETL: read-only source connections, schema metadata from PRAGMA, explicit type affinities and conversion rules, parameterized writes, and transaction-protected targets.
+
+- Key types: `SQLiteSourceAdapter`, `SQLiteTargetAdapter`, `SQLiteTypeMap`
+- Tests: `AnointedAutomation.Adapter.SQLite.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
