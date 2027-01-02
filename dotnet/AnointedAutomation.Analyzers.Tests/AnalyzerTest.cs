@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -165,6 +166,21 @@ namespace AnointedAutomation.Analyzers.Tests
             }
 
             test.SolutionTransforms.Add(UseLatestLanguageVersion);
+
+            // Test snippets compile against an older reference-assembly set whose core library does not contain
+            // System.Threading.Tasks.Task or System.Threading.Lock. Append the runtime's net10
+            // System.Private.CoreLib (which contains object, Task and Lock) so the snippets used by the
+            // UseLockType and UnnecessaryAsync tests compile. It is appended after the default references so
+            // existing type binding is unchanged; Task and Lock resolve from the appended core lib.
+            test.SolutionTransforms.Add((solution, projectId) =>
+            {
+                var project = solution.GetProject(projectId)!;
+                var references = project.MetadataReferences.Concat(new[]
+                {
+                    MetadataReference.CreateFromFile(typeof(object).Assembly.Location)
+                });
+                return solution.WithProjectMetadataReferences(projectId, references);
+            });
         }
     }
 }

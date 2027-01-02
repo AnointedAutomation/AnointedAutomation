@@ -11,7 +11,7 @@ namespace AnointedAutomation.Analyzers.Tests
         [Fact]
         public async Task FileNameMatchesType_Reports()
         {
-            string source = @"class C
+            string source = @"class {|AA0032:C|}
 {
     public void M() { }
 }";
@@ -29,7 +29,7 @@ class MyProject
     public void M() { }
 }";
 
-            await AnalyzerTest.VerifyAnalyzerAsync<FileNameMatchesTypeAnalyzer>(source);
+            await AnalyzerTest.VerifyAnalyzerInFileAsync<FileNameMatchesTypeAnalyzer>("MyProject.cs", source);
         }
 
         [Fact]

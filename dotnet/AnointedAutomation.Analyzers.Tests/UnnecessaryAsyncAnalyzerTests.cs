@@ -13,7 +13,7 @@ namespace AnointedAutomation.Analyzers.Tests
         {
             string source = @"class C
 {
-    public async Task M() { }
+    public async Task {|AA0034:M|}() { }
 }";
 
             await AnalyzerTest.VerifyAnalyzerAsync<UnnecessaryAsyncAnalyzer>(source);

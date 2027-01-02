@@ -15,7 +15,7 @@ namespace AnointedAutomation.Analyzers.Tests
 {
     public void M()
     {
-        var obj = new object();
+        var obj = new {|AA0033:object|}();
     }
 }";
 

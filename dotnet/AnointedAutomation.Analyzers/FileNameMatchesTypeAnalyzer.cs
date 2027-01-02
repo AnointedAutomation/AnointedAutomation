@@ -24,7 +24,7 @@ namespace AnointedAutomation.Analyzers
             title: "File name must match type name",
             messageFormat: "The file name must match the type name '{0}'",
             category: DiagnosticIds.Category,
-            defaultSeverity: DiagnosticSeverity.Error,
+            defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
             description: "The file name must match the type name of the declared type.",
             helpLinkUri: HelpLink);

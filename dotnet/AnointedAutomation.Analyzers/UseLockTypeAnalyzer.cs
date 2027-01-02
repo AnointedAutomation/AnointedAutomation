@@ -24,7 +24,7 @@ namespace AnointedAutomation.Analyzers
             title: "Use System.Threading.Lock instead of object",
             messageFormat: "Use System.Threading.Lock instead of {0}",
             category: DiagnosticIds.Category,
-            defaultSeverity: DiagnosticSeverity.Error,
+            defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
             description: "Prefer System.Threading.Lock over object for thread synchronization.",
             helpLinkUri: HelpLink);
