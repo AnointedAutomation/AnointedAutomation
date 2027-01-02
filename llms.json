@@ -649,6 +649,7 @@
         "A11yBaseline",
         "A11yGate",
         "A11yGateResult",
+        "A11yScore",
         "GuardedFetcher",
         "CrawlOptions",
         "SiteCrawler",

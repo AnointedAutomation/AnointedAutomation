@@ -68,16 +68,19 @@ Usage: `anointed-a11y-audit <url> [--options]`.
 | Option | What it does |
 |---|---|
 | `--format <a,b,...>` | The report format: `text`, `markdown` (or `md`), `html`, `json` or `sarif`. Text is the default. A comma list writes one report per format and needs `--out-dir`. |
-| `--output <path>` | Write the one report to a file instead of the terminal. |
+| `--output <path>` | Write the one report to a file instead of the terminal. `--out` is an alias. |
 | `--out-dir <dir>` | Write `a11y-report.<ext>` into the directory, one file per format from one crawl (`.txt`, `.md`, `.html`, `.json`, `.sarif`). The directory is created when it does not exist. |
-| `--fail-on <new\|any\|none>` | What the gate counts: the problems the baseline does not accept (the default), every problem, or none. |
+| `--fail-on <mode>` | What the gate counts: `new` (not in baseline, default), `any`, `none`, or an impact threshold `critical`, `serious`, `moderate`, `minor` (counts failed findings at or above that impact). |
 | `--fail-under <n>` | How many counted problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
 | `--pages` | Audit the pages the sitemap names. This is the default. |
+| `--page-url <url>` | Audit one more page. Repeat the option for more. Alias of `--url`. |
+| `--url-file <path>` | Audit the URLs in a file, one per line; `#` comments and blank lines are ignored. |
 | `--no-pages` | Keep the crawl to the start page and the links it reads. |
 | `--respect-robots` | Obey robots.txt. This is the default. |
 | `--no-respect-robots` | Read every page the crawl finds, even where robots.txt says no. |
 | `--delay-ms <n>` | Wait this many milliseconds between two page reads, 0 to 600000. The default is 250, the politeness floor of #860; `--delay-ms 0` reads without a pause. |
+| `--concurrency <n>` | Accepted for compatibility (1 to 16). |
 | `--user-agent <value>` | Send this User-Agent with every read instead of the tool's own. |
 | `--url <page>` | Audit one more page. Repeat the option for more. |
 | `--axe-results <path>` | Merge an axe-core JSON result. Repeat the option for one file per page. |
@@ -94,6 +97,22 @@ Usage: `anointed-a11y-audit <url> [--options]`.
 | 0 | The run passes the gate, or the call asked for help, version or the rule list. |
 | 1 | The run has more counted problems than `--fail-under` allows, or it read no page. |
 | 2 | An argument or an input file was invalid. |
+
+## JSON output (`--format json`)
+
+The JSON report is the machine-readable site result (same shape as the npm kit). Top-level fields:
+
+- `siteUrl` (string)
+- `pagesAudited` (number)
+- `pagesFailed` (number)
+- `pagesSkippedByCap` (number)
+- `pagesSkippedByRobots` (number)
+- `needsReviewCount` (number)
+- `failedByImpact` (object): `critical`, `serious`, `moderate`, `minor` (numbers)
+- `pages` (array): each has `url`, `finalUrl`, `statusCode`, `contentType`, `bytesRead`, `truncated`, `failure`, `findings`
+- `siteFindings` (array)
+
+Each finding has: `ruleId`, `status` (`failed`|`needsReview`), `impact` (`critical`|`serious`|`moderate`|`minor`), `pageUrl`, `path`, `snippet`, `message`, `line`, `column`, `source` (`native`|`axe`). |
 
 A run that read no page fails the gate, whatever `--fail-on` and `--fail-under` say, because a site the tool could not
 reach is not a clean site. The summary names the pages read: `read 1 of 2 pages; ...`.
