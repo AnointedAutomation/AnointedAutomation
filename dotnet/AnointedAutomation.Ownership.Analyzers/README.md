@@ -4,23 +4,55 @@ Jesus is King ✝️
 
 Roslyn analyzers for ownership contracts: the shared per-method ownership flow engine (live, moved, released and uncertain states through branches, loops and finally blocks) and rules AA1000 to AA1015.
 
+## Install
+
+```bash
+dotnet add package AnointedAutomation.Ownership.Analyzers
+```
+
+The package is a development dependency: the analyzer assembly ships in `analyzers/dotnet/cs`, so it adds no `lib/` folder and no runtime dependency. It recognizes the ownership types by metadata name only and coexists with `AnointedAutomation.Analyzers`.
+
+## Strict build
+
+By default the AA10xx rules are warnings. To make them errors in your project, opt in to strict mode:
+
+```xml
+<PropertyGroup>
+  <AnointedOwnershipStrict>true</AnointedOwnershipStrict>
+</PropertyGroup>
+```
+
+The package's `build/AnointedAutomation.Ownership.Analyzers.props` exposes the property to the analyzer as `build_property.AnointedOwnershipStrict` and appends AA1000 through AA1015 to `WarningsAsErrors` when it is `true`. Leaving it unset keeps standard mode; any value other than `true` or `false` reports AA1000 once and runs in standard mode.
+
 ## Rules
+
+AA1000 and AA1001 report diagnostics today; the remaining ids are reserved for the rules listed below.
 
 | Rule ID | Title | Severity |
 |---------|-------|----------|
-| AA1000 | Invalid ownership configuration | Warning |
-| AA1001 | Use after move | Warning |
-| AA1002 | ... | ... |
-| ... | ... | ... |
+| [AA1000](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1000.md) | Invalid ownership configuration | Warning |
+| [AA1001](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1001.md) | Use after move | Warning |
+| AA1002 | Use after release | Reserved |
+| AA1003 | Double release | Reserved |
+| AA1004 | Abandoned owner | Reserved |
+| AA1005 | Implicit alias | Reserved |
+| AA1006 | Uncertain state | Reserved |
+| AA1007 | Exclusive write | Reserved |
+| AA1008 | Unreleased owner exit | Reserved |
+| AA1009 | Transition conflict | Reserved |
+| AA1010 | Shared read | Reserved |
+| AA1011 | Implicit copy | Reserved |
+| AA1012 | Lease stale | Reserved |
+| AA1013 | Generation mismatch | Reserved |
+| AA1014 | Abandoned field | Reserved |
+| AA1015 | Moved struct | Reserved |
 
 ## Configuration
 
 | Key | Kind | Default | Meaning |
 |-----|------|---------|---------|
-| ... | ... | ... | ... |
+| `AnointedOwnershipStrict` | bool | unset | Enables strict mode when set to `true` (ordinal, case-insensitive). Any other value reports AA1000. |
 
-## Installation
+## Hosted checks are optional
 
-```bash
-dotnet add package AnointedAutomation.Ownership.Analyzers
-```
+Hosted runtime checks (such as `Owner<T>.Value` throwing `OwnershipViolationException`) are optional. They guard what the compiler can observe; they are not a substitute for required validation at a trust boundary. This package analyzes source at build time and does not claim Rust-equivalent safety or built-in C# language support.

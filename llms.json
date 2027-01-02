@@ -2469,6 +2469,35 @@
       "notes": "Install with dotnet tool install --global AnointedAutomation.Analyzers.Cli. Usage: anointed-analyze <path to .sln, .slnx or .csproj> [--rules AA0001,AA0007] [--severity warning|error] [--baseline <file>] [--write-baseline <file>] [--json <file>] [--sarif <file>] [--exclude <glob>]... The path is required; an unknown flag, a missing path or an unknown rule id prints the usage and exits 2. Loads the target with MSBuildWorkspace and Microsoft.Build.Locator, skips a project that fails to load with a warning that names its path, and exits 3 when no project loads. Honors the repository .editorconfig through the project's AnalyzerConfigDocuments, including dotnet_diagnostic.*.severity and aa0001.allow_in_tests. Drops findings in generated code and in the --exclude globs, matched against the repo-relative path. --json writes [{ruleId, severity, path, line, column, message}]; --sarif writes SARIF 2.1.0 with one result per reported finding; --write-baseline records rule, path and message without the line and exits 0; --baseline reports and fails only on findings the file does not hold, and the JSON and SARIF files then hold the new findings only. Exit codes: 0 no (new) findings, 1 findings, 2 usage error, 3 no project loaded."
     },
     {
+      "id": "AnointedAutomation.Ownership.Analyzers",
+      "version": "1.0.0",
+      "targetFramework": "netstandard2.0",
+      "description": "Roslyn analyzers for ownership contracts: one OwnershipAnalyzer runs a shared per-method ownership flow engine over live, moved, released and uncertain states through branches, loops and finally blocks, then hands the result to one internal rule checker per rule. Rules AA1000 (invalid ownership configuration) and AA1001 (use after move) are implemented; AA1002 to AA1015 are reserved.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Ownership.Analyzers",
+        "AnointedAutomation.Ownership.Analyzers.Rules"
+      ],
+      "keyTypes": [
+        "OwnershipAnalyzer",
+        "OwnershipDiagnosticIds",
+        "OwnershipSymbols",
+        "OwnershipFlowAnalysis",
+        "OwnershipFlowResult",
+        "OwnerStates",
+        "ResourceFacts",
+        "IOwnershipRule",
+        "UseAfterMoveRule"
+      ],
+      "notes": "A development dependency (developmentDependency true, IncludeBuildOutput false): the analyzer dll ships in analyzers/dotnet/cs, so the package has no lib/ folder and no dependencies, and build/AnointedAutomation.Ownership.Analyzers.props exposes AnointedOwnershipStrict as build_property.AnointedOwnershipStrict and appends AA1000 to AA1015 to WarningsAsErrors when it is true. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. Types are recognized by metadata name (AnointedAutomation.Ownership.Owner`1, ReadLease`1, WriteLease`1), so the analyzer carries no runtime dependency on the Ownership library."
+    },
+    {
       "id": "AnointedAutomation.GrantKit",
       "version": "2.0.1",
       "targetFramework": "net10.0",

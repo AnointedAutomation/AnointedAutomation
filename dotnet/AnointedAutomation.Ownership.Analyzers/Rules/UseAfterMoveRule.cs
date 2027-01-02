@@ -18,13 +18,13 @@ namespace AnointedAutomation.Ownership.Analyzers.Rules
         public void Check(OwnershipFlowResult result, OperationBlockAnalysisContext context)
         {
             // Check each operation for use after move
-            foreach (var operation in context.OperationBlocks)
+            foreach (IOperation operation in context.OperationBlocks)
             {
-                var stateBefore = result.StateBefore(operation);
+                ResourceFacts? stateBefore = result.StateBefore(operation);
                 if (stateBefore != null && stateBefore.Flags.HasFlag(OwnerStates.Moved))
                 {
                     // Report diagnostic at the operation
-                    var diagnostic = Diagnostic.Create(
+                    Diagnostic diagnostic = Diagnostic.Create(
                         OwnershipAnalyzer.Rule2,
                         operation.Syntax.GetLocation(),
                         "Use after move");
