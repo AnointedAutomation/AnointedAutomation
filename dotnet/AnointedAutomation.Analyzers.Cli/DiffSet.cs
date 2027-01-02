@@ -7,13 +7,14 @@ using System.Linq;
 namespace AnointedAutomation.Analyzers.Cli
 {
     /// <summary>
-    /// Computes the changed .cs files between a base ref and the working tree, so a gate can scope itself to
-    /// the diff instead of scanning the whole solution.
+    /// Computes the changed .cs files between a base ref and HEAD, plus untracked files, so a gate can scope itself
+    /// to the diff instead of scanning the whole solution.
     /// </summary>
     internal static class DiffSet
     {
         /// <summary>
-        /// Computes the changed .cs files, by asking git for the files that differ from the base ref.
+        /// Computes the changed .cs files, by asking git for the files that differ from the base ref using the merge
+        /// base, together with untracked files.
         /// </summary>
         /// <param name="baseRef">The base ref.</param>
         /// <param name="git">The command that returns git stdout for an argument list.</param>

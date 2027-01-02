@@ -55,7 +55,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         [InlineData("[Retry]")]
         [InlineData("[RetryFact]")]
         [InlineData("[Repeat(3)]")]
-        [InlineData("while (true) { }")]
+        [InlineData("public class Sample { [Fact] public void Go() { while (true) { } } }")]
         public void IsRetryLoop_DetectsEachRetryMarker(string marker)
         {
             Assert.True(SkipDetector.IsRetryLoop(marker));

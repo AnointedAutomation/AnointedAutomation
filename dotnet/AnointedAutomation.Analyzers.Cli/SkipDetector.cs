@@ -1,6 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace AnointedAutomation.Analyzers.Cli
 {
@@ -34,10 +38,13 @@ namespace AnointedAutomation.Analyzers.Cli
                 throw new ArgumentNullException(nameof(source));
             }
 
-            return source.Contains("[Retry]", StringComparison.Ordinal)
-                || source.Contains("[RetryFact]", StringComparison.Ordinal)
-                || source.Contains("[Repeat", StringComparison.Ordinal)
-                || source.Contains("while (true)", StringComparison.Ordinal);
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest));
+            if (HasRetryAttribute(tree))
+            {
+                return true;
+            }
+
+            return HasRetryLoopInTestMethod(tree);
         }
 
         /// <summary>
@@ -53,12 +60,88 @@ namespace AnointedAutomation.Analyzers.Cli
                 throw new ArgumentNullException(nameof(source));
             }
 
-            return source.Contains("[Fact(Skip", StringComparison.Ordinal)
-                || source.Contains("[Theory(Skip", StringComparison.Ordinal)
-                || source.Contains("[Ignore", StringComparison.Ordinal)
-                || source.Contains("Skip =", StringComparison.Ordinal)
-                || source.Contains("Skip=\"", StringComparison.Ordinal)
-                || source.Contains("Skip.If", StringComparison.Ordinal);
+            if (source.Contains("Skip.If", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            SyntaxTree tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest));
+            return tree.GetRoot().DescendantNodes().OfType<AttributeSyntax>().Any(IsSkipAttribute);
+        }
+
+        private static string GetAttributeName(AttributeSyntax attribute)
+        {
+            switch (attribute.Name)
+            {
+                case IdentifierNameSyntax identifier:
+                    return identifier.Identifier.ValueText;
+                case QualifiedNameSyntax qualified:
+                    return qualified.Right.Identifier.ValueText;
+                default:
+                    return attribute.Name.ToString();
+            }
+        }
+
+        private static bool HasRetryAttribute(SyntaxTree tree)
+        {
+            return tree.GetRoot().DescendantNodes().OfType<AttributeSyntax>().Any(attribute =>
+            {
+                string name = GetAttributeName(attribute);
+                return name.IndexOf("Retry", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("Repeat", StringComparison.Ordinal) >= 0;
+            });
+        }
+
+        private static bool HasRetryLoopInTestMethod(SyntaxTree tree)
+        {
+            return tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Where(IsTestMethod)
+                .Any(method => method.DescendantNodes().OfType<WhileStatementSyntax>()
+                    .Any(whileStatement => IsTrueLiteral(whileStatement.Condition)));
+        }
+
+        private static bool IsSkipAttribute(AttributeSyntax attribute)
+        {
+            string name = GetAttributeName(attribute);
+            if (name.IndexOf("Ignore", StringComparison.Ordinal) >= 0)
+            {
+                return true;
+            }
+
+            AttributeArgumentListSyntax? argumentList = attribute.ArgumentList;
+            if (argumentList == null)
+            {
+                return false;
+            }
+
+            return argumentList.Arguments.Any(argument =>
+                argument.NameEquals != null &&
+                string.Equals(argument.NameEquals.Name.Identifier.ValueText, "Skip", StringComparison.Ordinal));
+        }
+
+        private static bool IsTestMethod(MethodDeclarationSyntax method)
+        {
+            return method.AttributeLists.SelectMany(list => list.Attributes).Any(attribute =>
+            {
+                string name = GetAttributeName(attribute);
+                return name.IndexOf("Test", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("Fact", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("Theory", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("Retry", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("Repeat", StringComparison.Ordinal) >= 0
+                    || name.IndexOf("Case", StringComparison.Ordinal) >= 0;
+            });
+        }
+
+        private static bool IsTrueLiteral(ExpressionSyntax expression)
+        {
+            switch (expression)
+            {
+                case LiteralExpressionSyntax literal:
+                    return literal.Token.IsKind(SyntaxKind.TrueKeyword);
+                default:
+                    return false;
+            }
         }
     }
 }

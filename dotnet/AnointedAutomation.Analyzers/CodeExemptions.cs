@@ -32,13 +32,191 @@ namespace AnointedAutomation.Analyzers
             }
 
             SyntaxNode root = tree.GetRoot();
-            if (root is CompilationUnitSyntax compilationUnit &&
+            CompilationUnitSyntax? compilationUnit = root switch
+            {
+                CompilationUnitSyntax c => c,
+                _ => null
+            };
+            if (compilationUnit != null &&
                 compilationUnit.Members.OfType<GlobalStatementSyntax>().Any())
             {
                 return false;
             }
 
             if (!root.DescendantNodes().OfType<TypeDeclarationSyntax>().All(IsDataType))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Decides whether a member declaration holds a body or logic, so an interface with such a member is not data.
+        /// </summary>
+        /// <param name="member">The member declaration.</param>
+        /// <returns>True when the member has a body.</returns>
+        private static bool HasBody(MemberDeclarationSyntax member)
+        {
+            switch (member)
+            {
+                case BaseMethodDeclarationSyntax method:
+                    return method.Body != null || method.ExpressionBody != null;
+                case IndexerDeclarationSyntax indexer:
+                    return indexer.ExpressionBody != null || HasLogicAccessors(indexer);
+                case PropertyDeclarationSyntax property:
+                    return HasPropertyBody(property);
+                case EventDeclarationSyntax eventDeclaration:
+                    return HasLogicAccessors(eventDeclaration);
+                case FieldDeclarationSyntax field:
+                    return HasLogic(field);
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Decides whether an initializer holds logic, such as a lambda, a conditional or a call.
+        /// </summary>
+        /// <param name="initializer">The initializer to check.</param>
+        /// <returns>True when the initializer holds logic.</returns>
+        private static bool HasLogic(EqualsValueClauseSyntax initializer)
+        {
+            if (initializer == null || initializer.Value == null)
+            {
+                return false;
+            }
+
+            if (initializer.Value.DescendantNodesAndSelf().OfType<LambdaExpressionSyntax>().Any())
+            {
+                return true;
+            }
+
+            switch (initializer.Value)
+            {
+                case ConditionalExpressionSyntax _:
+                case InvocationExpressionSyntax _:
+                    return true;
+                default:
+                    break;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Decides whether a field declaration's initializers hold logic.
+        /// </summary>
+        /// <param name="field">The field declaration.</param>
+        /// <returns>True when an initializer holds logic.</returns>
+        private static bool HasLogic(FieldDeclarationSyntax field)
+        {
+            return field.Declaration.Variables.Any(declarator => declarator.Initializer != null && HasLogic(declarator.Initializer));
+        }
+
+        /// <summary>
+        /// Decides whether an event or property accessor list holds logic, such as a block body or an
+        /// expression-bodied accessor.
+        /// </summary>
+        /// <param name="declaration">The event or property declaration.</param>
+        /// <returns>True when an accessor has a body.</returns>
+        private static bool HasLogicAccessors(MemberDeclarationSyntax declaration)
+        {
+            AccessorListSyntax? accessorList = declaration switch
+            {
+                PropertyDeclarationSyntax property => property.AccessorList,
+                EventDeclarationSyntax eventDeclaration => eventDeclaration.AccessorList,
+                IndexerDeclarationSyntax indexer => indexer.AccessorList,
+                _ => null
+            };
+
+            if (accessorList == null)
+            {
+                return false;
+            }
+
+            foreach (AccessorDeclarationSyntax accessor in accessorList.Accessors)
+            {
+                if (accessor.Body != null || accessor.ExpressionBody != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Decides whether a property declaration holds a body or logic.
+        /// </summary>
+        /// <param name="property">The property declaration.</param>
+        /// <returns>True when the property holds logic.</returns>
+        private static bool HasPropertyBody(PropertyDeclarationSyntax property)
+        {
+            if (property.ExpressionBody != null)
+            {
+                return true;
+            }
+
+            if (HasLogicAccessors(property))
+            {
+                return true;
+            }
+
+            return property.Initializer != null && HasLogic(property.Initializer);
+        }
+
+        /// <summary>
+        /// Decides whether a member declaration is data: a field, an auto-property or an event without logic,
+        /// or a nested type that is data.
+        /// </summary>
+        /// <param name="member">The member declaration.</param>
+        /// <returns>True when the member is data.</returns>
+        private static bool IsDataMember(MemberDeclarationSyntax member)
+        {
+            switch (member)
+            {
+                case FieldDeclarationSyntax field:
+                    return !HasLogic(field);
+                case EventDeclarationSyntax eventDeclaration:
+                    return !HasLogicAccessors(eventDeclaration);
+                case PropertyDeclarationSyntax property:
+                    return IsDataProperty(property);
+                case IndexerDeclarationSyntax indexer:
+                    if (indexer.ExpressionBody != null)
+                    {
+                        return false;
+                    }
+
+                    return !HasLogicAccessors(indexer);
+                case TypeDeclarationSyntax nested:
+                    return IsDataType(nested);
+                case BaseMethodDeclarationSyntax _:
+                case DelegateDeclarationSyntax _:
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Decides whether a property declaration is data.
+        /// </summary>
+        /// <param name="property">The property declaration.</param>
+        /// <returns>True when the property is data.</returns>
+        private static bool IsDataProperty(PropertyDeclarationSyntax property)
+        {
+            if (property.ExpressionBody != null)
+            {
+                return false;
+            }
+
+            if (HasLogicAccessors(property))
+            {
+                return false;
+            }
+
+            if (property.Initializer != null && HasLogic(property.Initializer))
             {
                 return false;
             }
@@ -54,104 +232,17 @@ namespace AnointedAutomation.Analyzers
         /// <returns>True when the type is data.</returns>
         private static bool IsDataType(TypeDeclarationSyntax type)
         {
-            if (IsRecord(type))
+            switch (type)
             {
-                return true;
+                case RecordDeclarationSyntax _:
+                case ClassDeclarationSyntax _:
+                case StructDeclarationSyntax _:
+                    return type.Members.All(IsDataMember);
+                case InterfaceDeclarationSyntax _:
+                    return type.Members.All(static member => !HasBody(member));
+                default:
+                    return false;
             }
-
-            if (type is ClassDeclarationSyntax || type is StructDeclarationSyntax)
-            {
-                return type.Members.All(IsDataMember);
-            }
-
-            return type is InterfaceDeclarationSyntax && type.Members.All(static member => !HasBody(member));
-        }
-
-        /// <summary>
-        /// Decides whether a member declaration is data: a field, an auto-property or an event without logic,
-        /// or a nested type that is data.
-        /// </summary>
-        /// <param name="member">The member declaration.</param>
-        /// <returns>True when the member is data.</returns>
-        private static bool IsDataMember(MemberDeclarationSyntax member)
-        {
-            if (member is FieldDeclarationSyntax)
-            {
-                return true;
-            }
-
-            if (member is EventDeclarationSyntax)
-            {
-                return !HasLogicAccessors(member);
-            }
-
-            if (member is PropertyDeclarationSyntax property)
-            {
-                return property.ExpressionBody == null && !HasLogicAccessors(property);
-            }
-
-            if (member is TypeDeclarationSyntax nested)
-            {
-                return IsDataType(nested);
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Decides whether a type declaration is a record.
-        /// </summary>
-        /// <param name="type">The type declaration.</param>
-        /// <returns>True when the type is a record.</returns>
-        private static bool IsRecord(TypeDeclarationSyntax type)
-        {
-            return type is RecordDeclarationSyntax;
-        }
-
-        /// <summary>
-        /// Decides whether a member declaration holds a body or logic, so an interface with such a member is not data.
-        /// </summary>
-        /// <param name="member">The member declaration.</param>
-        /// <returns>True when the member has a body.</returns>
-        private static bool HasBody(MemberDeclarationSyntax member)
-        {
-            return member switch
-            {
-                MethodDeclarationSyntax method => method.Body != null || method.ExpressionBody != null,
-                PropertyDeclarationSyntax property => property.ExpressionBody != null || HasLogicAccessors(property),
-                EventDeclarationSyntax eventDeclaration => HasLogicAccessors(eventDeclaration),
-                _ => false
-            };
-        }
-
-        /// <summary>
-        /// Decides whether an event or property accessor list holds logic, such as a block body or an
-        /// expression-bodied accessor.
-        /// </summary>
-        /// <param name="declaration">The event or property declaration.</param>
-        /// <returns>True when an accessor has a body.</returns>
-        private static bool HasLogicAccessors(MemberDeclarationSyntax declaration)
-        {
-            AccessorListSyntax? accessorList = declaration switch
-            {
-                PropertyDeclarationSyntax property => property.AccessorList,
-                EventDeclarationSyntax eventDeclaration => eventDeclaration.AccessorList,
-                _ => null
-            };
-            if (accessorList == null)
-            {
-                return false;
-            }
-
-            foreach (AccessorDeclarationSyntax accessor in accessorList.Accessors)
-            {
-                if (accessor.Body != null || accessor.ExpressionBody != null)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }
