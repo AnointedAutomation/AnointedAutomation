@@ -132,7 +132,8 @@ class Test
     void M()
     {
         Owner<Foo> owner = Owner<Foo>.Create(() => new Foo(), foo => { });
-        Parallel.Invoke(() => {|AA1013:owner|}.Value.Id = 1, () => {|AA1013:owner|}.Value.Id = 2);
+        Task.Run(() => {|AA1013:owner|}.Value.Id = 1);
+        Task.Run(() => {|AA1013:owner|}.Value.Id = 2);
     }
 }
 ";
