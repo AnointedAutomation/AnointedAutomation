@@ -1612,7 +1612,7 @@ dotnet add package AnointedAutomation.Ownership
 
 Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`. Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console. `createLogger(prefix)` builds a sink per kit, and the `./log` subpath exports it so other kits reuse the logger without sharing a sink.
 
-### @anointedautomation/anointed-a11y-audit 1.2.1
+### @anointedautomation/anointed-a11y-audit 1.2.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit
 - Runtime: Node 20+. One runtime dependency: `@anointedautomation/anointed-seo` 1.4.1 or later (the guarded fetcher
@@ -1644,7 +1644,7 @@ are split into `src/report-text.js`, `src/report-md.js` and `src/report-html.js`
 names are `src/crawl.js`, `src/axe-import.js`, `src/report-text.js`, `src/report-md.js`, `src/report-html.js`,
 `src/baseline.js`, `src/score.js`, `src/sarif.js` and `src/cli.js`.
 
-### @anointedautomation/sso 0.3.1
+### @anointedautomation/sso 0.3.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso
 - Runtime: Node 18+, Deno (Base44 backend functions), edge runtimes. Zero dependencies. Server only.
@@ -1680,7 +1680,7 @@ app.get("/auth/anointed/callback", anointed.callback);
 `createWebHandlers` gives the same `start` / `callback` / `backchannelLogout` as `Request -> Response` handlers
 for Next.js App Router, Base44 and Workers. Failures are `AnointedSsoError` with a stable `code`. Every caught failure writes one log line at Warning or higher, and a rejected token is logged once; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
 
-### @anointedautomation/sso-react 0.1.4
+### @anointedautomation/sso-react 0.1.5
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react
 - Runtime: browser and SSR, peer dependency react >=18. No secrets, no OIDC logic. On npm: `npm install @anointedautomation/sso-react`.
@@ -1694,7 +1694,7 @@ const { signIn } = useAnointedSignIn({ startUrl: "/api/auth/anointed/start" }); 
 
 `startUrl` is required (no default). The partner server (`@anointedautomation/sso`) holds the secret.
 
-### @anointedautomation/sso-next 0.1.2
+### @anointedautomation/sso-next 0.1.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-next
 - Runtime: Next.js App Router (Node 18+), server only. Depends on `@anointedautomation/sso`. On npm: `npm install @anointedautomation/sso-next`.
@@ -1716,42 +1716,42 @@ const anointed = createAnointedRouteHandlers({
 // .../backchannel-logout/route.js:          export const POST = anointed.backchannelLogout; (needs onLogout)
 ```
 
-### @anointedautomation/sso-vue 0.1.5
+### @anointedautomation/sso-vue 0.1.6
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-vue
 - Runtime: Vue 3 (browser). On npm: `npm install @anointedautomation/sso-vue`.
 
 Vue 3 sign-in button and useAnointedSignIn composable that send the browser to the partner server's start route. No secrets client side. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`.
 
-### @anointedautomation/sso-nuxt 0.1.3
+### @anointedautomation/sso-nuxt 0.1.4
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-nuxt
 - Runtime: Nuxt 3 and 4 (Nitro/h3 server). Depends on @anointedautomation/sso. On npm: `npm install @anointedautomation/sso-nuxt`.
 
 Nuxt server routes (start, callback, logout, back-channel logout) built on @anointedautomation/sso. Server only. Key exports: `createAnointedEventHandlers`, `redirectTo`.
 
-### @anointedautomation/sso-angular 0.1.9
+### @anointedautomation/sso-angular 0.2.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-angular
 - Runtime: Angular 17+ (browser). On npm: `npm install @anointedautomation/sso-angular`.
 
 Angular standalone sign-in button, AnointedSignInService and provideAnointedSignIn() that send the browser to the partner server's start route. No secrets client side. Key exports: `AnointedSignInButtonComponent`, `AnointedSignInService`, `provideAnointedSignIn`, `buildStartUrl`.
 
-### @anointedautomation/sso-sveltekit 0.1.2
+### @anointedautomation/sso-sveltekit 0.1.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-sveltekit
 - Runtime: SvelteKit 2 + Svelte 5. Depends on @anointedautomation/sso. On npm: `npm install @anointedautomation/sso-sveltekit`.
 
 SvelteKit start, callback, logout and back-channel logout handlers (handle hook or +server.js) built on @anointedautomation/sso, plus a sign-in button (./client). Key exports: `createAnointedHandle`, `createAnointedHandlers`, `redirectTo`, `AnointedSignInButton`.
 
-### @anointedautomation/sso-react-native 0.2.1
+### @anointedautomation/sso-react-native 0.2.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react-native
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
 
 React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`. Required: call `setLogger(sink)` with a sink that sends to your backend before `createAnointedSignIn`, `createExpoOpener` or `createLinkingOpener`, which refuse to run without one (the kit never prints to a device console); `resetLogger()` removes the sink.
 
-### @anointedautomation/anointed-deliverability 1.0.2
+### @anointedautomation/anointed-deliverability 1.0.3
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md
 - Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
@@ -1773,7 +1773,7 @@ const finding = new DeliverabilityFinding(
 );
 ```
 
-### @anointedautomation/anointed-donation-receipts 1.0.1
+### @anointedautomation/anointed-donation-receipts 1.0.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-donation-receipts
 - Runtime: Node 20+. Zero dependencies.
