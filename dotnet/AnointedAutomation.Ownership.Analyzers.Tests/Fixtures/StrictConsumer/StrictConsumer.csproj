@@ -10,6 +10,11 @@
     <FixtureCase Condition="'$(FixtureCase)' == ''">Valid</FixtureCase>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
   <Import Project="$(OwnershipAnalyzersProps)" />
 
   <ItemGroup>

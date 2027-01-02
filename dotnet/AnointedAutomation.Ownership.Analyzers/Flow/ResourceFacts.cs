@@ -9,7 +9,7 @@ namespace AnointedAutomation.Ownership.Analyzers
     /// The facts about a resource in the ownership flow analysis.
     /// </summary>
     public class ResourceFacts
-{
+    {
         /// <summary>
         /// The owner state flags.
         /// </summary>
@@ -18,11 +18,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// <summary>
         /// The live leases associated with this resource.
         /// </summary>
-        public ImmutableHashSet<ISymbol> LiveLeases { get; set; } = ImmutableHashSet<ISymbol>.Empty;
+        public ImmutableHashSet<ISymbol> LiveLeases { get; set; } = ImmutableHashSet<ISymbol>.Empty.WithComparer(SymbolEqualityComparer.Default);
 
         /// <summary>
-        /// True when the resource is owned (has Live or Moved flag).
+        /// True when this resource is owned by the method; false for a borrowed parameter.
         /// </summary>
-        public bool Owned => Flags.HasFlag(OwnerStates.Live) || Flags.HasFlag(OwnerStates.Moved);
+        public bool Owned { get; set; }
     }
 }

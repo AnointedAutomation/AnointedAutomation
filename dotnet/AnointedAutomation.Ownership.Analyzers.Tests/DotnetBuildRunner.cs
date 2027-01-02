@@ -29,7 +29,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             StringBuilder arguments = new StringBuilder();
             arguments.Append("build \"");
             arguments.Append(projectPath);
-            arguments.Append("\" -nologo -v minimal -p:UseSharedCompilation=false -p:FixtureCase=");
+            arguments.Append("\" -nologo -v minimal -p:UseSharedCompilation=false -p:TreatWarningsAsErrors=false -p:FixtureCase=");
             arguments.Append(fixtureCase);
             arguments.Append(" -p:OwnershipAnalyzersProps=\"");
             arguments.Append(propsPath);

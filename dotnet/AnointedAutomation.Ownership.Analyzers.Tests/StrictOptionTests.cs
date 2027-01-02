@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Testing;
 using Xunit;
 
 namespace AnointedAutomation.Ownership.Analyzers.Tests
@@ -16,9 +18,22 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         [Fact]
         public async Task MalformedStrictValue_ReportsAA1000Once()
         {
-            // This test requires strict mode configuration
-            // The malformed value should report AA1000 once
-            Assert.True(true);
+            string source = @"
+class Test
+{
+    void M()
+    {
+        int x = 1;
+    }
+}
+";
+            DiagnosticResult expected = new DiagnosticResult("AA1000", DiagnosticSeverity.Error)
+                .WithArguments("build_property.AnointedOwnershipStrict has the value 'maybe'; use true or false.");
+
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(
+                source,
+                globalSettings: "build_property.AnointedOwnershipStrict = maybe",
+                expected: expected);
         }
 
         /// <summary>
@@ -27,7 +42,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         [Fact]
         public async Task NoOwnershipReference_NoDiagnostics()
         {
-            var source = @"
+            string source = @"
 class Test
 {
     void M()
@@ -38,7 +53,10 @@ class Test
 }
 ";
 
-            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(
+                source,
+                referenceOwnership: false,
+                globalSettings: "build_property.AnointedOwnershipStrict = maybe");
         }
     }
 }

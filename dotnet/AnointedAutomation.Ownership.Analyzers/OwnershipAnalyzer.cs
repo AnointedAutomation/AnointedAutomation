@@ -1,10 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Immutable;
 using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.FlowAnalysis;
 
@@ -17,32 +16,10 @@ namespace AnointedAutomation.Ownership.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class OwnershipAnalyzer : DiagnosticAnalyzer
     {
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1001.md";
-
         /// <summary>
-        /// The option that enables strict mode.
+        /// The build property that enables strict mode.
         /// </summary>
-        public const string StrictKey = "aa1001.strict";
-
-        internal static readonly DiagnosticDescriptor Rule1 = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule1,
-            title: "Invalid ownership configuration",
-            messageFormat: "Invalid ownership configuration: {0}",
-            category: OwnershipDiagnosticIds.Category,
-            defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true,
-            description: "The ownership configuration is invalid.",
-            helpLinkUri: HelpLink);
-
-        internal static readonly DiagnosticDescriptor Rule2 = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule2,
-            title: "Use after move",
-            messageFormat: "Use after move: the resource was moved on some path",
-            category: OwnershipDiagnosticIds.Category,
-            defaultSeverity: DiagnosticSeverity.Warning,
-            isEnabledByDefault: true,
-            description: "A resource that has been moved cannot be used. The analyzer tracks ownership through branches, loops and finally blocks.",
-            helpLinkUri: HelpLink);
+        public const string StrictPropertyKey = "build_property.AnointedOwnershipStrict";
 
         /// <summary>
         /// The rule checkers, one per rule.
@@ -54,36 +31,75 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// Gets the descriptors this analyzer reports.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(Rule1, Rule2);
+            ImmutableArray.Create(OwnershipDescriptors.InvalidConfiguration, OwnershipDescriptors.UseAfterMove);
 
         /// <summary>
-        /// Initializes the analyzer, registering the operation block action.
+        /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
+        /// the operation block action only when Owner`1 is present.
         /// </summary>
         /// <param name="context">The analysis context.</param>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterOperationBlockAction(CheckOwnership);
+            context.RegisterCompilationStartAction(startContext =>
+            {
+                OwnershipSymbols symbols = new OwnershipSymbols();
+                symbols.Resolve(startContext.Compilation);
+                if (!symbols.HasOwnerType)
+                {
+                    return;
+                }
+
+                bool strict = ReadStrictOption(startContext.Options, out string? malformedValue);
+                if (malformedValue != null)
+                {
+                    startContext.RegisterCompilationEndAction(endContext =>
+                    {
+                        endContext.ReportDiagnostic(Diagnostic.Create(
+                            OwnershipDescriptors.InvalidConfiguration,
+                            Location.None,
+                            string.Format(
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                "{0} has the value '{1}'; use true or false.",
+                                StrictPropertyKey,
+                                malformedValue)));
+                    });
+                }
+
+                startContext.RegisterOperationBlockAction(blockContext => CheckOwnership(blockContext, symbols, strict));
+            });
         }
 
-        private static void CheckOwnership(OperationBlockAnalysisContext context)
+        private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            // Build the control flow graph
             ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
+            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
 
-            // Resolve ownership symbols for this compilation
-            OwnershipSymbols symbols = new OwnershipSymbols();
-            symbols.Resolve(context.Compilation);
-
-            // Run the flow analysis
-            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, false);
-
-            // Hand the result to each rule checker
             foreach (IOwnershipRule rule in Rules)
             {
                 rule.Check(result, context);
             }
+        }
+
+        private static bool ReadStrictOption(AnalyzerOptions options, out string? malformedValue)
+        {
+            malformedValue = null;
+            if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictPropertyKey, out string? value) || string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+            if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (string.Equals(value, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            malformedValue = value;
+            return false;
         }
     }
 }
