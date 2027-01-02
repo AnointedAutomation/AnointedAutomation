@@ -45,6 +45,15 @@ not) and the existing hits have not been measured by a full build yet. The follo
 with a hit: add the smaller overload or group the parameters into a type, then flip AA0019 to `error` and remove it
 from `<WarningsNotAsErrors>` in the pull request that takes the count to zero.
 
+## AA0025 and AA0026 (duplicate string literals and commented-out code, replace Sonar S1192 and S125)
+
+AA0025 and AA0026 are errors by default in the package, so every consumer that installs it enforces them. This
+repository adopts them the way it adopted AA0019: `.editorconfig` sets both to `warning` and
+`dotnet/Directory.Build.props` lists them in `<WarningsNotAsErrors>`, because the existing hits have not been measured
+by a full build yet. The follow-up is one issue per project group with a hit: move the repeated literals to consts and
+delete the commented-out code, then flip the rule to `error` and remove it from `<WarningsNotAsErrors>` in the pull
+request that takes the count to zero.
+
 ## Plan to zero
 
 One row is one follow-up issue, largest count first, and packages before tests inside a rule. `pts` is one point per 20
