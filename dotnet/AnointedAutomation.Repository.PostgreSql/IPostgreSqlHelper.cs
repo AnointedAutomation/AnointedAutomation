@@ -77,7 +77,7 @@ namespace AnointedAutomation.Repository.PostgreSql
     /// <summary>
     /// A database transaction owned by one connection: commit, rollback, savepoints and rollback to savepoint.
     /// </summary>
-    public interface IPostgreSqlTransaction
+    public interface IPostgreSqlTransaction : IAsyncDisposable
     {
         /// <summary>The connection this transaction runs on.</summary>
         NpgsqlConnection Connection { get; }
@@ -120,8 +120,8 @@ namespace AnointedAutomation.Repository.PostgreSql
         NpgsqlDataSource DataSource { get; }
 
         /// <summary>
-        /// The default schema used to qualify unqualified identifiers and to set <c>search_path</c> per operation.
-        /// Null leaves PostgreSQL's default (<c>public</c>) in place.
+        /// The default schema used to qualify unqualified table identifiers.
+        /// Null leaves PostgreSQL's default (<c>public</c>) resolution in place.
         /// </summary>
         string? Schema { get; set; }
 

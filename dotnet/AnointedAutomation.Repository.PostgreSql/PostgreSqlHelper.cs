@@ -3,6 +3,7 @@
 using AnointedAutomation.Logging;
 using AnointedAutomation.Logging.Buffers;
 using Npgsql;
+using NpgsqlTypes;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -52,8 +53,8 @@ namespace AnointedAutomation.Repository.PostgreSql
         public NpgsqlDataSource DataSource => _dataSource;
 
         /// <summary>
-        /// The default schema used to qualify unqualified identifiers and to set <c>search_path</c> per operation.
-        /// Null leaves PostgreSQL's default (<c>public</c>) in place.
+        /// The default schema used to qualify unqualified table identifiers.
+        /// Null leaves PostgreSQL's default (<c>public</c>) resolution in place.
         /// </summary>
         public string? Schema
         {
@@ -86,8 +87,16 @@ namespace AnointedAutomation.Repository.PostgreSql
         public async Task<IPostgreSqlTransaction> BeginTransactionAsync(IsolationLevel isolationLevel = IsolationLevel.ReadCommitted, CancellationToken cancellationToken = default)
         {
             NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-            NpgsqlTransaction transaction = await connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false);
-            return new PostgreSqlTransaction(this, connection, transaction);
+            try
+            {
+                NpgsqlTransaction transaction = await connection.BeginTransactionAsync(isolationLevel, cancellationToken).ConfigureAwait(false);
+                return new PostgreSqlTransaction(this, connection, transaction);
+            }
+            catch
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
         }
 
         /// <summary>Clears all PostgreSQL operation logs and triggers the <see cref="LogCleared"/> event.</summary>
@@ -306,39 +315,66 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static void AddParameters(NpgsqlCommand command, IEnumerable<PgParameter> parameters)
         {
-            int index = 0;
             foreach (PgParameter parameter in parameters)
             {
-                NpgsqlParameter input = command.CreateParameter();
-                input.ParameterName = "@p" + index++;
-                input.Direction = ParameterDirection.Input;
-                input.NpgsqlDbType = parameter.DbType;
-                if (parameter.Value == null)
-                {
-                    input.Value = DBNull.Value;
-                }
-                else
-                {
-                    input.Value = parameter.Value;
-                }
-
-                if (parameter.Size.HasValue)
-                {
-                    input.Size = parameter.Size.Value;
-                }
-
-                if (parameter.Precision.HasValue)
-                {
-                    input.Precision = parameter.Precision.Value;
-                }
-
-                if (parameter.Scale.HasValue)
-                {
-                    input.Scale = parameter.Scale.Value;
-                }
-
-                command.Parameters.Add(input);
+                command.Parameters.Add(CreateParameter(command, parameter));
             }
+        }
+
+        private static NpgsqlParameter CreateParameter(NpgsqlCommand command, PgParameter parameter)
+        {
+            NpgsqlParameter input = command.CreateParameter();
+            input.ParameterName = NormalizeParameterName(parameter.Name);
+            input.Direction = ParameterDirection.Input;
+            input.NpgsqlDbType = parameter.DbType;
+            input.Value = NormalizeParameterValue(parameter.Value, parameter.DbType);
+            if (parameter.Size.HasValue)
+            {
+                input.Size = parameter.Size.Value;
+            }
+
+            if (parameter.Precision.HasValue)
+            {
+                input.Precision = parameter.Precision.Value;
+            }
+
+            if (parameter.Scale.HasValue)
+            {
+                input.Scale = parameter.Scale.Value;
+            }
+
+            return input;
+        }
+
+        private static string NormalizeParameterName(string name)
+        {
+            string normalized = name.StartsWith("@", StringComparison.Ordinal) ? name.Substring(1) : name;
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                throw new ArgumentException("The parameter name must not be empty.", nameof(name));
+            }
+
+            return normalized;
+        }
+
+        private static object NormalizeParameterValue(object? value, NpgsqlDbType dbType)
+        {
+            if (value == null)
+            {
+                return DBNull.Value;
+            }
+
+            if (value is DateTime dateTime && dbType == NpgsqlDbType.TimestampTz && dateTime.Kind == DateTimeKind.Unspecified)
+            {
+                return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
+            }
+
+            if (value is DateTime dateTime2 && dbType == NpgsqlDbType.Timestamp && dateTime2.Kind != DateTimeKind.Unspecified)
+            {
+                return DateTime.SpecifyKind(dateTime2, DateTimeKind.Unspecified);
+            }
+
+            return value;
         }
 
         private static NpgsqlCommand CreateCommand(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, IEnumerable<PgParameter> parameters)
@@ -469,8 +505,15 @@ namespace AnointedAutomation.Repository.PostgreSql
                 }
 
                 _completed = true;
-                await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                await _connection.DisposeAsync().ConfigureAwait(false);
+                try
+                {
+                    await _transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await _transaction.DisposeAsync().ConfigureAwait(false);
+                    await _connection.DisposeAsync().ConfigureAwait(false);
+                }
             }
 
             public Task<int> ExecuteNonQueryAsync(string sql, IEnumerable<PgParameter> parameters, CancellationToken cancellationToken = default)
@@ -501,8 +544,38 @@ namespace AnointedAutomation.Repository.PostgreSql
                 }
 
                 _completed = true;
-                await _transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                await _connection.DisposeAsync().ConfigureAwait(false);
+                try
+                {
+                    await _transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await _transaction.DisposeAsync().ConfigureAwait(false);
+                    await _connection.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+
+            public async ValueTask DisposeAsync()
+            {
+                if (_completed)
+                {
+                    return;
+                }
+
+                _completed = true;
+                try
+                {
+                    await _transaction.RollbackAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!IsFatal(ex))
+                {
+                    AddLog(LogMessage.Warning("PostgreSqlTransaction.DisposeAsync: rollback during dispose failed.", ex));
+                }
+                finally
+                {
+                    await _transaction.DisposeAsync().ConfigureAwait(false);
+                    await _connection.DisposeAsync().ConfigureAwait(false);
+                }
             }
 
             public Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default)
@@ -513,7 +586,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                     throw new ArgumentException("The savepoint name must not be empty.", nameof(name));
                 }
 
-                return ExecuteSavepointSql(_connection, $"ROLLBACK TO SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
+                return ExecuteSavepointSql(_connection, _transaction, $"ROLLBACK TO SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
             }
 
             public Task SavepointAsync(string name, CancellationToken cancellationToken = default)
@@ -524,18 +597,19 @@ namespace AnointedAutomation.Repository.PostgreSql
                     throw new ArgumentException("The savepoint name must not be empty.", nameof(name));
                 }
 
-                return ExecuteSavepointSql(_connection, $"SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
+                return ExecuteSavepointSql(_connection, _transaction, $"SAVEPOINT {_helper.QuoteIdentifier(name)}", cancellationToken);
             }
 
             /// <summary>
             /// Runs <c>SAVEPOINT</c> / <c>ROLLBACK TO SAVEPOINT</c> on a connection within a transaction.
             /// </summary>
-            private static Task ExecuteSavepointSql(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+            private static async Task ExecuteSavepointSql(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, CancellationToken cancellationToken)
             {
-                using NpgsqlCommand command = connection.CreateCommand();
+                await using NpgsqlCommand command = connection.CreateCommand();
+                command.Transaction = transaction;
                 command.CommandText = sql;
                 command.CommandTimeout = 30;
-                return command.ExecuteNonQueryAsync(cancellationToken);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
         }
     }

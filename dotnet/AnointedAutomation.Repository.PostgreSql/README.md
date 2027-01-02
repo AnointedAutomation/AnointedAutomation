@@ -23,7 +23,7 @@ dotnet add package AnointedAutomation.Repository.PostgreSql
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AnointedAutomation.Repository.PostgreSql;
-using Npgsql;
+using NpgsqlTypes;
 
 public class Customer
 {
@@ -36,13 +36,13 @@ public static class Example
 {
     public static async Task RunAsync(string connectionString)
     {
-        IPostgreSqlHelper helper = new PostgreSqlHelper(connectionString);
+        await using PostgreSqlHelper helper = new PostgreSqlHelper(connectionString);
         IGenericRepository<Customer> customers = new GenericRepository<Customer>(helper, "customers");
 
         Customer added = await customers.AddAsync(new Customer { Email = "john@example.com", IsActive = true });
         Customer? byId = await customers.GetByIdAsync(added.Id);
         List<Customer> page = await customers.GetPagedAsync(20);
-        long count = await customers.CountAsync("is_active = @p0", new[] { new PgParameter("p0", NpgsqlDbType.Boolean, true) });
+        long count = await customers.CountAsync("\"IsActive\" = @p0", new[] { new PgParameter("p0", NpgsqlDbType.Boolean, true) });
         await customers.DeleteAsync(added.Id);
     }
 }
@@ -51,6 +51,8 @@ public static class Example
 ## API overview
 
 All types are in the `AnointedAutomation.Repository.PostgreSql` namespace.
+
+Column names are quoted property names (for example `"IsActive"`), not snake_case. `AddRangeAsync` runs in a transaction. `UpdateAsync`/`DeleteAsync` throw when `useConcurrency` is true but no usable `Version` is provided.
 
 ### `IPostgreSqlHelper` / `PostgreSqlHelper`
 
@@ -78,7 +80,7 @@ Constructor: `GenericRepository<T>(IPostgreSqlHelper helper, string tableName, s
 
 | Area | Methods |
 |---|---|
-| Read | `ExistsAsync`, `CountAsync`, `GetByIdAsync`, `GetAllAsync`, `GetPagedAsync` |
+| Read | `ExistsAsync`, `CountAsync`, `GetByIdAsync`, `GetPagedAsync` |
 | Write | `AddAsync`, `AddRangeAsync`, `TryInsertAsync`, `UpdateAsync`, `DeleteAsync` |
 
 ### Other types

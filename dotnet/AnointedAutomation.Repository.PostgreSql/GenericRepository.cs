@@ -17,8 +17,9 @@ namespace AnointedAutomation.Repository.PostgreSql
 {
     /// <summary>
     /// Generic CRUD over native PostgreSQL. Entities map by convention: public readable/writable properties become
-    /// <c>snake_case</c> columns, the property named <c>Id</c> (configurable) is the primary key, and all statements are
-    /// parameterized. No LINQ provider is involved; filters and ordering are supplied as raw SQL with typed parameters.
+    /// quoted columns with the same name as the property, the property named <c>Id</c> (configurable) is the primary key,
+    /// and all statements are parameterized. No LINQ provider is involved; filters and ordering are supplied as raw SQL
+    /// with typed parameters.
     /// </summary>
     /// <typeparam name="T">The entity type this repository manages.</typeparam>
     public interface IGenericRepository<T> where T : class
@@ -152,8 +153,17 @@ namespace AnointedAutomation.Repository.PostgreSql
         public async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
-            (string columnSql, PgParameter[] parameters) = InsertSql(entity);
-            string sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({ParameterPlaceholders(parameters.Length)}) RETURNING {_quotedKeyColumn}";
+            (string columnSql, string valueSql, PgParameter[] parameters) = InsertSql(entity);
+            string sql;
+            if (columnSql.Length == 0)
+            {
+                sql = $"INSERT INTO {_tableName} DEFAULT VALUES RETURNING {_quotedKeyColumn}";
+            }
+            else
+            {
+                sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({valueSql}) RETURNING {_quotedKeyColumn}";
+            }
+
             object? key = await _helper.ExecuteScalarAsync<object>(sql, parameters, cancellationToken).ConfigureAwait(false);
             SetKey(entity, key);
             AddLog(LogMessage.Info("Inserted entity", (TableKey, _rawTableName), ("key", _keyProperty.Name)));
@@ -164,14 +174,47 @@ namespace AnointedAutomation.Repository.PostgreSql
         public async Task<int> AddRangeAsync(IEnumerable<T> entities, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entities);
-            int total = 0;
-            foreach (T entity in entities)
+            IPostgreSqlTransaction transaction = await _helper.BeginTransactionAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            await using (transaction)
             {
-                await AddAsync(entity, cancellationToken).ConfigureAwait(false);
-                total++;
-            }
+                int total = 0;
+                try
+                {
+                    foreach (T entity in entities)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        (string columnSql, string valueSql, PgParameter[] parameters) = InsertSql(entity);
+                        string sql;
+                        if (columnSql.Length == 0)
+                        {
+                            sql = $"INSERT INTO {_tableName} DEFAULT VALUES RETURNING {_quotedKeyColumn}";
+                        }
+                        else
+                        {
+                            sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({valueSql}) RETURNING {_quotedKeyColumn}";
+                        }
 
-            return total;
+                        object? key = await transaction.ExecuteScalarAsync<object>(sql, parameters, cancellationToken).ConfigureAwait(false);
+                        SetKey(entity, key);
+                        AddLog(LogMessage.Info("Inserted entity", (TableKey, _rawTableName), ("key", _keyProperty.Name)));
+                        total++;
+                    }
+
+                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    return total;
+                }
+                catch
+                {
+                    await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>Clears repository log messages for <typeparamref name="T"/>.</summary>
+        public static void ClearLogs()
+        {
+            repoLogs.Clear();
         }
 
         /// <summary>The number of rows, optionally filtered by raw SQL with typed parameters.</summary>
@@ -201,10 +244,21 @@ namespace AnointedAutomation.Repository.PostgreSql
                 KeyParameter(id)
             };
             string sql;
-            if (useConcurrency && _hasVersion && version != null)
+            if (useConcurrency)
             {
-                sql = $"DELETE FROM {_tableName} WHERE {_quotedKeyColumn} = @p0 AND {QuoteColumn(GetVersionProperty().Name)} = @p1";
-                parameters.Add(ValueParameter(GetVersionProperty(), "p1", version));
+                if (!_hasVersion)
+                {
+                    throw new InvalidOperationException($"Type {typeof(T).Name} declares no Version property for concurrency checks.");
+                }
+
+                if (version == null)
+                {
+                    throw new ArgumentNullException(nameof(version), "The version must not be null when concurrency is enabled.");
+                }
+
+                PropertyInfo versionProperty = GetVersionProperty();
+                sql = $"DELETE FROM {_tableName} WHERE {_quotedKeyColumn} = @p0 AND {QuoteColumn(versionProperty.Name)} = @p1";
+                parameters.Add(ValueParameter(versionProperty, "p1", version));
             }
             else
             {
@@ -233,6 +287,12 @@ namespace AnointedAutomation.Repository.PostgreSql
             return await _helper.QueryFirstOrDefaultAsync(sql, Map, new[] { KeyParameter(id) }, cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Gets a snapshot of repository log messages for <typeparamref name="T"/>.</summary>
+        public static IList<LogMessage> GetLogs()
+        {
+            return repoLogs.ToArray();
+        }
+
         /// <summary>A page of rows ordered by the key (keyset pagination). Pass <paramref name="after"/> to continue from the last key of the previous page.</summary>
         public async Task<List<T>> GetPagedAsync(int limit, object? after = null, bool? descending = null, CancellationToken cancellationToken = default)
         {
@@ -243,7 +303,7 @@ namespace AnointedAutomation.Repository.PostgreSql
 
             bool desc = descending.HasValue && descending.Value;
             string op = desc ? "<" : ">";
-            string where = after == null ? string.Empty : $"WHERE {_quotedKeyColumn} {op} @p0";
+            string where = after == null ? string.Empty : $" WHERE {_quotedKeyColumn} {op} @p0";
             PgParameter[] parameters = after == null ? Array.Empty<PgParameter>() : new[] { new PgParameter("p0", DbType(after.GetType()), after) };
             string sql = $"SELECT {SelectColumnSql()} FROM {_tableName}{where} ORDER BY {_quotedKeyColumn} {(desc ? "DESC" : "ASC")} LIMIT @p{parameters.Length}";
             List<PgParameter> allParams = new List<PgParameter>(parameters) { new PgParameter("p" + parameters.Length, DbType(typeof(int)), limit) };
@@ -254,8 +314,17 @@ namespace AnointedAutomation.Repository.PostgreSql
         public async Task<bool> TryInsertAsync(T entity, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
-            (string columnSql, PgParameter[] parameters) = InsertSql(entity);
-            string sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({ParameterPlaceholders(parameters.Length)}) ON CONFLICT ({_quotedKeyColumn}) DO NOTHING RETURNING {_quotedKeyColumn}";
+            (string columnSql, string valueSql, PgParameter[] parameters) = InsertSql(entity);
+            string sql;
+            if (columnSql.Length == 0)
+            {
+                sql = $"INSERT INTO {_tableName} DEFAULT VALUES ON CONFLICT ({_quotedKeyColumn}) DO NOTHING RETURNING {_quotedKeyColumn}";
+            }
+            else
+            {
+                sql = $"INSERT INTO {_tableName} ({columnSql}) VALUES ({valueSql}) ON CONFLICT ({_quotedKeyColumn}) DO NOTHING RETURNING {_quotedKeyColumn}";
+            }
+
             object? key = await _helper.ExecuteScalarAsync<object>(sql, parameters, cancellationToken).ConfigureAwait(false);
             bool inserted = key != null && key != DBNull.Value;
             if (inserted)
@@ -275,9 +344,13 @@ namespace AnointedAutomation.Repository.PostgreSql
         public async Task<int> UpdateAsync(T entity, bool useConcurrency = false, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(entity);
-            object id = _keyProperty.GetValue(entity)!;
-            bool concurrencyVersion = useConcurrency && _hasVersion;
-            PropertyInfo? versionProperty = concurrencyVersion ? GetVersionProperty() : null;
+            object? keyValue = _keyProperty.GetValue(entity);
+            if (keyValue == null)
+            {
+                throw new ArgumentException("The entity key must not be null.", nameof(entity));
+            }
+
+            PropertyInfo? versionProperty = RequireConcurrencyVersion(entity, useConcurrency);
             List<string> assignments = new List<string>();
             List<PgParameter> parameters = new List<PgParameter>();
             int index = 0;
@@ -288,7 +361,7 @@ namespace AnointedAutomation.Repository.PostgreSql
                     continue;
                 }
 
-                if (concurrencyVersion && column == versionProperty)
+                if (versionProperty != null && column == versionProperty)
                 {
                     string quotedVersion = QuoteColumn(versionProperty.Name);
                     assignments.Add($"{quotedVersion} = {quotedVersion} + 1");
@@ -301,10 +374,10 @@ namespace AnointedAutomation.Repository.PostgreSql
             }
 
             string where = $"{_quotedKeyColumn} = @p{index}";
-            parameters.Add(KeyParameter(id, "p" + index));
+            parameters.Add(KeyParameter(keyValue, "p" + index));
             index++;
 
-            if (concurrencyVersion && versionProperty != null)
+            if (versionProperty != null)
             {
                 where += $" AND {QuoteColumn(versionProperty.Name)} = @p{index}";
                 parameters.Add(ValueParameter(versionProperty, "p" + index, versionProperty.GetValue(entity)));
@@ -314,6 +387,27 @@ namespace AnointedAutomation.Repository.PostgreSql
             int affected = await _helper.ExecuteNonQueryAsync(sql, parameters, cancellationToken).ConfigureAwait(false);
             AddLog(LogMessage.Info("Updated entities", (TableKey, _rawTableName), ("affected", affected)));
             return affected;
+        }
+
+        private PropertyInfo? RequireConcurrencyVersion(T entity, bool useConcurrency)
+        {
+            if (!useConcurrency)
+            {
+                return null;
+            }
+
+            if (!_hasVersion)
+            {
+                throw new InvalidOperationException($"Type {typeof(T).Name} declares no Version property for concurrency checks.");
+            }
+
+            PropertyInfo versionProperty = GetVersionProperty();
+            if (versionProperty.GetValue(entity) == null)
+            {
+                throw new ArgumentException("The entity version must not be null when concurrency is enabled.", nameof(entity));
+            }
+
+            return versionProperty;
         }
 
         private static void AddLog(LogMessage logMessage)
@@ -334,25 +428,15 @@ namespace AnointedAutomation.Repository.PostgreSql
 
         private static object ConvertValue(object value, Type targetType)
         {
-            Type? nullableUnderlying = Nullable.GetUnderlyingType(targetType);
-            Type underlying;
-            if (nullableUnderlying == null)
-            {
-                underlying = targetType;
-            }
-            else
-            {
-                underlying = nullableUnderlying;
-            }
-
-            if (value == null || value == DBNull.Value)
-            {
-                return underlying.IsValueType ? Activator.CreateInstance(underlying)! : null!;
-            }
-
+            Type underlying = Nullable.GetUnderlyingType(targetType) ?? targetType;
             if (underlying.IsInstanceOfType(value))
             {
                 return value;
+            }
+
+            if (underlying.IsEnum)
+            {
+                return ConvertEnum(value, underlying);
             }
 
             if (underlying == typeof(Guid) && value is string guidString)
@@ -360,7 +444,47 @@ namespace AnointedAutomation.Repository.PostgreSql
                 return Guid.Parse(guidString);
             }
 
+            if (underlying == typeof(DateTimeOffset))
+            {
+                return ConvertDateTimeOffset(value);
+            }
+
+            if (underlying == typeof(DateTime) && value is DateTimeOffset dateTimeOffset)
+            {
+                return dateTimeOffset.UtcDateTime;
+            }
+
             return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+        }
+
+        private static object ConvertDateTimeOffset(object value)
+        {
+            if (value is DateTime dateTime)
+            {
+                if (dateTime.Kind == DateTimeKind.Unspecified)
+                {
+                    dateTime = DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
+                }
+
+                return new DateTimeOffset(dateTime);
+            }
+
+            if (value is string dateString)
+            {
+                return DateTimeOffset.Parse(dateString, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            }
+
+            return (DateTimeOffset)Convert.ChangeType(value, typeof(DateTimeOffset), CultureInfo.InvariantCulture);
+        }
+
+        private static object ConvertEnum(object value, Type underlying)
+        {
+            if (value is string enumString)
+            {
+                return Enum.Parse(underlying, enumString, true);
+            }
+
+            return Enum.ToObject(underlying, value);
         }
 
         private static NpgsqlDbType DbType(Type type)
@@ -396,18 +520,54 @@ namespace AnointedAutomation.Repository.PostgreSql
             return version;
         }
 
-        private (string columnSql, PgParameter[] parameters) InsertSql(T entity)
+        private (string columnSql, string valueSql, PgParameter[] parameters) InsertSql(T entity)
         {
             List<string> columns = new List<string>();
             List<PgParameter> parameters = new List<PgParameter>();
             int index = 0;
             foreach (PropertyInfo column in _columns)
             {
+                if (column == _keyProperty && IsDefaultKeyValue(column.GetValue(entity)))
+                {
+                    continue;
+                }
+
                 columns.Add(QuoteColumn(column.Name));
-                parameters.Add(ValueParameter(column, "p" + index++, column.GetValue(entity)));
+                parameters.Add(ValueParameter(column, "p" + index, column.GetValue(entity)));
+                index++;
             }
 
-            return (string.Join(", ", columns), parameters.ToArray());
+            return (string.Join(", ", columns), ParameterPlaceholders(parameters.Count), parameters.ToArray());
+        }
+
+        private static bool IsDefaultKeyValue(object? value)
+        {
+            if (value == null)
+            {
+                return true;
+            }
+
+            Type type = value.GetType();
+            if (!type.IsValueType)
+            {
+                return false;
+            }
+
+            Type underlying = Nullable.GetUnderlyingType(type) ?? type;
+            if (!IsNumericType(underlying))
+            {
+                return false;
+            }
+
+            object? defaultValue = Activator.CreateInstance(type);
+            return defaultValue != null && value.Equals(defaultValue);
+        }
+
+        private static bool IsNumericType(Type type)
+        {
+            return type == typeof(int) || type == typeof(long) || type == typeof(short)
+                || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort)
+                || type == typeof(byte) || type == typeof(sbyte) || type == typeof(decimal);
         }
 
         private PgParameter KeyParameter(object id, string name = "p0") => ValueParameter(_keyProperty, name, id);
@@ -467,9 +627,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             return string.Join(".", parts.Select(QuoteIdentifier));
         }
 
-        private string SelectColumnSql() => string.Join(", ", typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.CanRead)
-            .Select(p => $"{QuoteColumn(p.Name)} AS {QuoteColumn(p.Name)}"));
+        private string SelectColumnSql() => string.Join(", ", _columns.Select(p => $"{QuoteColumn(p.Name)} AS {QuoteColumn(p.Name)}"));
 
         private void SetKey(T entity, object? key)
         {
