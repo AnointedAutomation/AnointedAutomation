@@ -28,8 +28,10 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             AnalysisContext analysisContext = new AnalysisContext(symbols, strict);
+            analysisContext.Model = cfg.OriginalOperation.SemanticModel;
             IMethodSymbol? method = GetMethodSymbol(cfg);
             AnalyzeGraph(cfg, method, analysisContext);
+            CollectConflictingCaptures(cfg, symbols, strict, analysisContext);
             return analysisContext.CreateResult();
         }
         private static void AddBranchEdges(
@@ -123,6 +125,25 @@ namespace AnointedAutomation.Ownership.Analyzers
                 AddTryRegionEdges(nested, cfg, successors);
             }
         }
+        private static void AnalyzeFlowAnonymousFunction(IFlowAnonymousFunctionOperation flow, StateBuilder state, AnalysisContext analysisContext)
+        {
+            SemanticModel? model = analysisContext.Model;
+            if (model == null)
+            {
+                return;
+            }
+
+            foreach (SyntaxReference syntaxReference in flow.Symbol.DeclaringSyntaxReferences)
+            {
+                SyntaxNode syntax = syntaxReference.GetSyntax();
+                IOperation? operation = model.GetOperation(syntax);
+                if (operation is IAnonymousFunctionOperation anonymous && anonymous.Body != null)
+                {
+                    StateBuilder lambdaState = new StateBuilder(state.ToState());
+                    ProcessOperation(anonymous.Body, lambdaState, analysisContext, collectUses: true);
+                }
+            }
+        }
         private static void AnalyzeGraph(ControlFlowGraph cfg, IMethodSymbol? method, AnalysisContext analysisContext)
         {
             List<int>[] successors = BuildSuccessors(cfg);
@@ -165,6 +186,70 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return successors;
         }
+        private static void CollectCapturesFromLambda(
+            IAnonymousFunctionOperation anonymous,
+            IInvocationOperation invocation,
+            int delegateIndex,
+            bool parallelSelf,
+            bool strictUnknown,
+            OwnershipSymbols symbols,
+            List<CaptureRecord> captures)
+        {
+            if (anonymous.Body == null)
+            {
+                return;
+            }
+
+            List<SymbolReference> lambdaReferences = new List<SymbolReference>();
+            CollectSymbolReferences(anonymous.Body, lambdaReferences);
+            foreach (SymbolReference reference in lambdaReferences)
+            {
+                if (!IsCapturedFromOutside(reference.Symbol, anonymous.Syntax))
+                {
+                    continue;
+                }
+
+                CaptureKind kind = GetCaptureKind(reference.Symbol, symbols, out ITypeSymbol? viewType);
+                if (kind == CaptureKind.None)
+                {
+                    continue;
+                }
+
+                bool shareable = kind == CaptureKind.ReadLease && viewType != null && symbols.HasThreadShareable(viewType);
+                captures.Add(new CaptureRecord(reference.Symbol, reference.Operation, invocation, delegateIndex)
+                {
+                    Kind = kind,
+                    ParallelSelf = parallelSelf,
+                    StrictUnknown = strictUnknown,
+                    ViewShareable = shareable
+                });
+            }
+        }
+        private static void CollectConflictingCaptures(
+            ControlFlowGraph cfg,
+            OwnershipSymbols symbols,
+            bool strict,
+            AnalysisContext analysisContext)
+        {
+            IOperation root = cfg.OriginalOperation;
+            List<SymbolReference> allReferences = new List<SymbolReference>();
+            CollectSymbolReferences(root, allReferences);
+            Dictionary<ISymbol, List<IOperation>> references = new Dictionary<ISymbol, List<IOperation>>(SymbolEqualityComparer.Default);
+            foreach (SymbolReference reference in allReferences)
+            {
+                if (!references.TryGetValue(reference.Symbol, out List<IOperation>? list))
+                {
+                    list = new List<IOperation>();
+                    references.Add(reference.Symbol, list);
+                }
+
+                list.Add(reference.Operation);
+            }
+
+            List<CaptureRecord> captures = new List<CaptureRecord>();
+            ScanConcurrentInvocations(root, symbols, strict, captures);
+            ReportCaptureConflicts(captures, references, analysisContext);
+        }
         private static void CollectNestedRegions(ControlFlowRegion region, ControlFlowRegionKind kind, List<ControlFlowRegion> found)
         {
             foreach (ControlFlowRegion nested in region.NestedRegions)
@@ -175,6 +260,26 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
 
                 CollectNestedRegions(nested, kind, found);
+            }
+        }
+        private static void CollectSymbolReferences(IOperation operation, List<SymbolReference> output)
+        {
+            if (operation is ILocalReferenceOperation localReference)
+            {
+                output.Add(new SymbolReference(localReference.Local, operation));
+            }
+            else if (operation is IParameterReferenceOperation parameterReference)
+            {
+                output.Add(new SymbolReference(parameterReference.Parameter, operation));
+            }
+            else if (operation is IFieldReferenceOperation fieldReference)
+            {
+                output.Add(new SymbolReference(fieldReference.Field, operation));
+            }
+
+            foreach (IOperation child in operation.ChildOperations)
+            {
+                CollectSymbolReferences(child, output);
             }
         }
         private static void CollectUses(ControlFlowGraph cfg, OwnershipState?[] entries, AnalysisContext analysisContext)
@@ -289,6 +394,39 @@ namespace AnointedAutomation.Ownership.Analyzers
                 && first.Owned == second.Owned
                 && first.LiveLeases.SetEquals(second.LiveLeases);
         }
+        private static IAnonymousFunctionOperation? FindAnonymousFunction(IOperation operation)
+        {
+            IOperation? current = operation;
+            while (current != null)
+            {
+                if (current is IAnonymousFunctionOperation anonymous)
+                {
+                    return anonymous;
+                }
+
+                if (current is IDelegateCreationOperation delegateCreation)
+                {
+                    current = delegateCreation.Target;
+                    continue;
+                }
+
+                if (current is IConversionOperation conversion)
+                {
+                    current = conversion.Operand;
+                    continue;
+                }
+
+                if (current is IParenthesizedOperation parenthesized)
+                {
+                    current = parenthesized.Operand;
+                    continue;
+                }
+
+                break;
+            }
+
+            return null;
+        }
         private static ControlFlowRegion? FindNestedRegion(ControlFlowRegion region, ControlFlowRegionKind kind)
         {
             foreach (ControlFlowRegion nested in region.NestedRegions)
@@ -305,6 +443,50 @@ namespace AnointedAutomation.Ownership.Analyzers
                 }
             }
             return null;
+        }
+        private static CaptureKind GetCaptureKind(ISymbol symbol, OwnershipSymbols symbols, out ITypeSymbol? viewType)
+        {
+            viewType = null;
+            ITypeSymbol? type = null;
+            if (symbol is ILocalSymbol local)
+            {
+                type = local.Type;
+            }
+            else if (symbol is IParameterSymbol parameter)
+            {
+                type = parameter.Type;
+            }
+            else if (symbol is IFieldSymbol field)
+            {
+                type = field.Type;
+            }
+
+            if (type == null)
+            {
+                return CaptureKind.None;
+            }
+
+            if (symbols.IsOwnerType(type))
+            {
+                return CaptureKind.Owner;
+            }
+
+            if (symbols.IsWriteLeaseType(type))
+            {
+                return CaptureKind.WriteLease;
+            }
+
+            if (symbols.IsReadLeaseType(type))
+            {
+                if (type is INamedTypeSymbol named && named.TypeArguments.Length > 0)
+                {
+                    viewType = named.TypeArguments[0];
+                }
+
+                return CaptureKind.ReadLease;
+            }
+
+            return CaptureKind.None;
         }
         private static List<int> GetFinallyExitBlocks(ControlFlowGraph cfg, ControlFlowRegion region)
         {
@@ -352,6 +534,75 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return ProcessOperation(expression, state, analysisContext, collectUses);
+        }
+        private static bool HasOtherDelegateWriteLease(List<CaptureRecord> captures, CaptureRecord capture)
+        {
+            foreach (CaptureRecord other in captures)
+            {
+                if (ReferenceEquals(other, capture))
+                {
+                    continue;
+                }
+
+                if (other.Kind != CaptureKind.WriteLease)
+                {
+                    continue;
+                }
+
+                if (other.Invocation.Syntax.SpanStart != capture.Invocation.Syntax.SpanStart)
+                {
+                    continue;
+                }
+
+                if (other.DelegateIndex != capture.DelegateIndex)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        private static bool HasUseAfter(Dictionary<ISymbol, List<IOperation>> references, ISymbol symbol, int callEnd)
+        {
+            if (!references.TryGetValue(symbol, out List<IOperation>? operations))
+            {
+                return false;
+            }
+
+            foreach (IOperation operation in operations)
+            {
+                if (operation.Syntax.SpanStart >= callEnd)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        private static bool IsCapturedFromOutside(ISymbol symbol, SyntaxNode lambdaSyntax)
+        {
+            if (symbol is ILocalSymbol || symbol is IParameterSymbol)
+            {
+                foreach (SyntaxReference reference in symbol.DeclaringSyntaxReferences)
+                {
+                    SyntaxNode declaration = reference.GetSyntax();
+                    if (declaration.SpanStart >= lambdaSyntax.SpanStart && declaration.Span.End <= lambdaSyntax.Span.End)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+        private static bool IsDelegateArgument(IArgumentOperation argument)
+        {
+            if (argument.Parameter != null && argument.Parameter.Type.TypeKind == TypeKind.Delegate)
+            {
+                return true;
+            }
+
+            return argument.Value.Type != null && argument.Value.Type.TypeKind == TypeKind.Delegate;
         }
         private static bool IsStructuredExit(ControlFlowBranch? branch)
         {
@@ -437,6 +688,11 @@ namespace AnointedAutomation.Ownership.Analyzers
                     int transferred = GetResourceIdOfExpression(argument.Value, state, analysisContext, collectUses);
                     if (transferred >= 0)
                     {
+                        if (collectUses)
+                        {
+                            RecordUseIfMoved(argument.Value, transferred, state, analysisContext);
+                        }
+
                         state.Transition(transferred, OwnerStates.Moved);
                     }
 
@@ -482,6 +738,43 @@ namespace AnointedAutomation.Ownership.Analyzers
                 ProcessOperation(block.BranchValue, state, analysisContext, collectUses);
             }
             return state.ToState();
+        }
+        private static void ProcessConcurrentInvocation(
+            IInvocationOperation invocation,
+            OwnershipSymbols symbols,
+            bool strict,
+            List<CaptureRecord> captures)
+        {
+            IMethodSymbol method = invocation.TargetMethod;
+            bool recognized = symbols.ConcurrentOperations.IsRecognizedConcurrent(method);
+            bool strictUnknown = false;
+            if (!recognized)
+            {
+                if (!strict || method.DeclaringSyntaxReferences.Length != 0)
+                {
+                    return;
+                }
+
+                strictUnknown = true;
+            }
+
+            bool parallelSelf = recognized && symbols.ConcurrentOperations.IsParallelSelfConcurrent(method);
+            int delegateIndex = 0;
+            foreach (IArgumentOperation argument in invocation.Arguments)
+            {
+                if (!IsDelegateArgument(argument))
+                {
+                    continue;
+                }
+
+                IAnonymousFunctionOperation? anonymous = FindAnonymousFunction(argument.Value);
+                if (anonymous != null)
+                {
+                    CollectCapturesFromLambda(anonymous, invocation, delegateIndex, parallelSelf, strictUnknown, symbols, captures);
+                }
+
+                delegateIndex++;
+            }
         }
         private static int ProcessInvocation(
             IInvocationOperation invocation,
@@ -541,6 +834,11 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             ResourceFacts? original = state.GetFacts(targetResource);
+            if (collectUses && invocation.Instance != null)
+            {
+                RecordUseIfMoved(invocation.Instance, targetResource, state, analysisContext);
+            }
+
             bool owned = original != null && original.Owned;
             state.Transition(targetResource, OwnerStates.Moved);
             int successor = analysisContext.GetOrCreateOperationResource(invocation);
@@ -558,17 +856,13 @@ namespace AnointedAutomation.Ownership.Analyzers
             AnalysisContext analysisContext,
             bool collectUses)
         {
-            if (operation is IVariableDeclarationGroupOperation group)
+            if (TryProcessDeclaration(operation, state, analysisContext, collectUses, out int declarationResult))
             {
-                return ProcessVariableDeclarationGroup(group, state, analysisContext, collectUses);
+                return declarationResult;
             }
-            if (operation is IVariableDeclarationOperation declaration)
+            if (TryProcessAnonymousFunction(operation, state, analysisContext, collectUses))
             {
-                return ProcessVariableDeclaration(declaration, state, analysisContext, collectUses);
-            }
-            if (operation is IVariableDeclaratorOperation declarator)
-            {
-                return ProcessVariableDeclarator(declarator, state, analysisContext, collectUses);
+                return -1;
             }
             if (operation is ISimpleAssignmentOperation assignment)
             {
@@ -716,6 +1010,97 @@ namespace AnointedAutomation.Ownership.Analyzers
             bool uncertain = facts.Flags != OwnerStates.Moved;
             analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), uncertain);
         }
+        private static void ReportCaptureConflict(
+            CaptureRecord capture,
+            ISymbol symbol,
+            int delegateCount,
+            List<CaptureRecord> captures,
+            Dictionary<ISymbol, List<IOperation>> references,
+            AnalysisContext analysisContext)
+        {
+            if (capture.StrictUnknown)
+            {
+                analysisContext.RecordConcurrentCapture(capture.Operation, "the call is not a recognized concurrent operation and has no source in the compilation.");
+                return;
+            }
+
+            if (capture.Kind == CaptureKind.ReadLease)
+            {
+                if (!capture.ViewShareable)
+                {
+                    analysisContext.RecordConcurrentCapture(capture.Operation, "the read lease view type is not marked [ThreadShareable].");
+                }
+
+                return;
+            }
+
+            bool callerUsesAfter = HasUseAfter(references, symbol, capture.Invocation.Syntax.Span.End);
+            bool otherDelegateSameSymbol = delegateCount > 1;
+            bool otherDelegateWriteLease = capture.Kind == CaptureKind.WriteLease && HasOtherDelegateWriteLease(captures, capture);
+            if (callerUsesAfter)
+            {
+                analysisContext.RecordConcurrentCapture(capture.Operation, "the caller uses the resource after the call.");
+            }
+            else if (otherDelegateSameSymbol)
+            {
+                analysisContext.RecordConcurrentCapture(capture.Operation, "another concurrent delegate captures the resource.");
+            }
+            else if (capture.ParallelSelf)
+            {
+                analysisContext.RecordConcurrentCapture(capture.Operation, "the parallel loop body runs concurrently with itself.");
+            }
+            else if (otherDelegateWriteLease)
+            {
+                analysisContext.RecordConcurrentCapture(capture.Operation, "another concurrent delegate holds a write lease.");
+            }
+        }
+        private static void ReportCaptureConflicts(
+            List<CaptureRecord> captures,
+            Dictionary<ISymbol, List<IOperation>> references,
+            AnalysisContext analysisContext)
+        {
+            Dictionary<ISymbol, List<CaptureRecord>> groups = new Dictionary<ISymbol, List<CaptureRecord>>(SymbolEqualityComparer.Default);
+            foreach (CaptureRecord capture in captures)
+            {
+                if (!groups.TryGetValue(capture.Symbol, out List<CaptureRecord>? list))
+                {
+                    list = new List<CaptureRecord>();
+                    groups.Add(capture.Symbol, list);
+                }
+
+                list.Add(capture);
+            }
+
+            foreach (KeyValuePair<ISymbol, List<CaptureRecord>> group in groups)
+            {
+                HashSet<(int Start, int Index)> delegates = new HashSet<(int Start, int Index)>();
+                foreach (CaptureRecord capture in group.Value)
+                {
+                    delegates.Add((capture.Invocation.Syntax.SpanStart, capture.DelegateIndex));
+                }
+
+                foreach (CaptureRecord capture in group.Value)
+                {
+                    ReportCaptureConflict(capture, group.Key, delegates.Count, captures, references, analysisContext);
+                }
+            }
+        }
+        private static void ScanConcurrentInvocations(
+            IOperation operation,
+            OwnershipSymbols symbols,
+            bool strict,
+            List<CaptureRecord> captures)
+        {
+            if (operation is IInvocationOperation invocation)
+            {
+                ProcessConcurrentInvocation(invocation, symbols, strict, captures);
+            }
+
+            foreach (IOperation child in operation.ChildOperations)
+            {
+                ScanConcurrentInvocations(child, symbols, strict, captures);
+            }
+        }
         private static bool StateEquals(OwnershipState first, OwnershipState second)
         {
             if (first.Bindings.Count != second.Bindings.Count || first.Resources.Count != second.Resources.Count)
@@ -830,6 +1215,34 @@ namespace AnointedAutomation.Ownership.Analyzers
             wrapped = null;
             return false;
         }
+        private static bool TryProcessAnonymousFunction(
+            IOperation operation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            if (operation is IFlowAnonymousFunctionOperation flowAnonymousFunction)
+            {
+                if (collectUses)
+                {
+                    AnalyzeFlowAnonymousFunction(flowAnonymousFunction, state, analysisContext);
+                }
+
+                return true;
+            }
+            if (operation is IAnonymousFunctionOperation anonymousFunction)
+            {
+                if (collectUses && anonymousFunction.Body != null)
+                {
+                    StateBuilder lambdaState = new StateBuilder(state.ToState());
+                    ProcessOperation(anonymousFunction.Body, lambdaState, analysisContext, collectUses: true);
+                }
+
+                return true;
+            }
+
+            return false;
+        }
         private static bool TryProcessCreateOrAdoptInvocation(
             IInvocationOperation invocation,
             IMethodSymbol method,
@@ -852,6 +1265,32 @@ namespace AnointedAutomation.Ownership.Analyzers
             ProcessInvocationOperands(invocation, state, analysisContext, collectUses);
             result = CreateResource(invocation, state, analysisContext);
             return true;
+        }
+        private static bool TryProcessDeclaration(
+            IOperation operation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses,
+            out int result)
+        {
+            result = -1;
+            if (operation is IVariableDeclarationGroupOperation group)
+            {
+                result = ProcessVariableDeclarationGroup(group, state, analysisContext, collectUses);
+                return true;
+            }
+            if (operation is IVariableDeclarationOperation declaration)
+            {
+                result = ProcessVariableDeclaration(declaration, state, analysisContext, collectUses);
+                return true;
+            }
+            if (operation is IVariableDeclaratorOperation declarator)
+            {
+                result = ProcessVariableDeclarator(declarator, state, analysisContext, collectUses);
+                return true;
+            }
+
+            return false;
         }
         private static bool TryProcessDisposeInvocation(
             IInvocationOperation invocation,
@@ -891,17 +1330,21 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
         private sealed class AnalysisContext
         {
+            private OwnershipState _aggregate = OwnershipState.Empty;
+            private int _nextResourceId;
+            private readonly List<ConflictingCapture> _captures = new List<ConflictingCapture>();
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
+            private readonly HashSet<SyntaxNode> _recordedCaptureSyntax = new HashSet<SyntaxNode>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
-            private int _nextResourceId;
-            private OwnershipState _aggregate = OwnershipState.Empty;
 
             internal AnalysisContext(OwnershipSymbols symbols, bool strict)
             {
                 Symbols = symbols;
                 Strict = strict;
             }
+
+            internal SemanticModel? Model { get; set; }
 
             internal bool Strict { get; }
 
@@ -927,7 +1370,8 @@ namespace AnointedAutomation.Ownership.Analyzers
                     State = _aggregate,
                     Bindings = _aggregate.Bindings,
                     Resources = _aggregate.Resources,
-                    Uses = ImmutableArray.CreateRange(_uses)
+                    Uses = ImmutableArray.CreateRange(_uses),
+                    ConcurrentCaptures = ImmutableArray.CreateRange(_captures)
                 };
             }
 
@@ -943,6 +1387,16 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return resourceId;
             }
 
+            internal void RecordConcurrentCapture(IOperation operation, string reason)
+            {
+                if (!_recordedCaptureSyntax.Add(operation.Syntax))
+                {
+                    return;
+                }
+
+                _captures.Add(new ConflictingCapture(operation.Syntax.GetLocation(), reason));
+            }
+
             internal void RecordUse(IOperation operation, Location location, bool uncertain)
             {
                 if (!_recordedUses.Add(operation))
@@ -952,6 +1406,39 @@ namespace AnointedAutomation.Ownership.Analyzers
 
                 _uses.Add(new OwnershipUse(location, uncertain));
             }
+        }
+        private enum CaptureKind
+        {
+            None,
+            Owner,
+            ReadLease,
+            WriteLease
+        }
+        private sealed class CaptureRecord
+        {
+            internal CaptureRecord(ISymbol symbol, IOperation operation, IInvocationOperation invocation, int delegateIndex)
+            {
+                Symbol = symbol;
+                Operation = operation;
+                Invocation = invocation;
+                DelegateIndex = delegateIndex;
+            }
+
+            internal int DelegateIndex { get; }
+
+            internal IInvocationOperation Invocation { get; }
+
+            internal CaptureKind Kind { get; set; }
+
+            internal IOperation Operation { get; }
+
+            internal bool ParallelSelf { get; set; }
+
+            internal bool StrictUnknown { get; set; }
+
+            internal ISymbol Symbol { get; }
+
+            internal bool ViewShareable { get; set; }
         }
         private sealed class StateBuilder
         {
@@ -1054,6 +1541,18 @@ namespace AnointedAutomation.Ownership.Analyzers
                     });
                 }
             }
+        }
+        private sealed class SymbolReference
+        {
+            internal SymbolReference(ISymbol symbol, IOperation operation)
+            {
+                Symbol = symbol;
+                Operation = operation;
+            }
+
+            internal IOperation Operation { get; }
+
+            internal ISymbol Symbol { get; }
         }
 }
 }

@@ -30,7 +30,25 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// </summary>
         public bool Strict { get; set; }
 
+        internal ImmutableArray<ConflictingCapture> ConcurrentCaptures { get; set; } = ImmutableArray<ConflictingCapture>.Empty;
+
         internal ImmutableArray<OwnershipUse> Uses { get; set; } = ImmutableArray<OwnershipUse>.Empty;
+    }
+
+    /// <summary>
+    /// One conflicting capture of an owner or lease by a concurrent delegate.
+    /// </summary>
+    internal sealed class ConflictingCapture
+    {
+        internal ConflictingCapture(Location location, string reason)
+        {
+            Location = location;
+            Reason = reason;
+        }
+
+        internal Location Location { get; }
+
+        internal string Reason { get; }
     }
 
     /// <summary>

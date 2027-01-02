@@ -14,8 +14,14 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal const string OwnerTypeMetadataName = "AnointedAutomation.Ownership.Owner`1";
         internal const string ReadLeaseTypeMetadataName = "AnointedAutomation.Ownership.ReadLease`1";
         internal const string ReturnsOwnershipAttributeMetadataName = "AnointedAutomation.Ownership.ReturnsOwnershipAttribute";
+        internal const string ThreadShareableAttributeMetadataName = "AnointedAutomation.Ownership.ThreadShareableAttribute";
         internal const string TransfersOwnershipAttributeMetadataName = "AnointedAutomation.Ownership.TransfersOwnershipAttribute";
         internal const string WriteLeaseTypeMetadataName = "AnointedAutomation.Ownership.WriteLease`1";
+
+        /// <summary>
+        /// The recognized concurrent operations, resolved once per compilation.
+        /// </summary>
+        internal ConcurrentOperations ConcurrentOperations { get; private set; } = null!;
 
         /// <summary>
         /// True when Owner`1 was found in the compilation.
@@ -48,6 +54,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal INamedTypeSymbol? ReturnsOwnershipAttributeType { get; private set; }
 
         /// <summary>
+        /// The resolved ThreadShareableAttribute type, or null when absent.
+        /// </summary>
+        internal INamedTypeSymbol? ThreadShareableAttributeType { get; private set; }
+
+        /// <summary>
         /// The resolved TransfersOwnershipAttribute type, or null when absent.
         /// </summary>
         internal INamedTypeSymbol? TransfersOwnershipAttributeType { get; private set; }
@@ -72,6 +83,19 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
 
         /// <summary>
+        /// True when <paramref name="type"/> has <c>ThreadShareableAttribute</c>.
+        /// </summary>
+        internal bool HasThreadShareable(ITypeSymbol type)
+        {
+            if (ThreadShareableAttributeType == null)
+            {
+                return false;
+            }
+
+            return HasAttribute(type.GetAttributes(), ThreadShareableAttributeType);
+        }
+
+        /// <summary>
         /// True when <paramref name="parameter"/> has TransfersOwnershipAttribute.
         /// </summary>
         internal bool HasTransfersOwnership(IParameterSymbol parameter)
@@ -91,6 +115,26 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
 
         /// <summary>
+        /// True when <paramref name="type"/> is ReadLease`1.
+        /// </summary>
+        internal bool IsReadLeaseType(ITypeSymbol? type)
+        {
+            return type != null
+                && ReadLeaseType != null
+                && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, ReadLeaseType);
+        }
+
+        /// <summary>
+        /// True when <paramref name="type"/> is WriteLease`1.
+        /// </summary>
+        internal bool IsWriteLeaseType(ITypeSymbol? type)
+        {
+            return type != null
+                && WriteLeaseType != null
+                && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, WriteLeaseType);
+        }
+
+        /// <summary>
         /// Resolves the ownership types and attributes from the compilation.
         /// </summary>
         /// <param name="compilation">The compilation to search.</param>
@@ -99,8 +143,10 @@ namespace AnointedAutomation.Ownership.Analyzers
             OwnerType = compilation.GetTypeByMetadataName(OwnerTypeMetadataName);
             ReadLeaseType = compilation.GetTypeByMetadataName(ReadLeaseTypeMetadataName);
             ReturnsOwnershipAttributeType = compilation.GetTypeByMetadataName(ReturnsOwnershipAttributeMetadataName);
+            ThreadShareableAttributeType = compilation.GetTypeByMetadataName(ThreadShareableAttributeMetadataName);
             TransfersOwnershipAttributeType = compilation.GetTypeByMetadataName(TransfersOwnershipAttributeMetadataName);
             WriteLeaseType = compilation.GetTypeByMetadataName(WriteLeaseTypeMetadataName);
+            ConcurrentOperations = new ConcurrentOperations(compilation);
         }
 
         private static bool HasAttribute(ImmutableArray<AttributeData> attributes, INamedTypeSymbol attributeType)

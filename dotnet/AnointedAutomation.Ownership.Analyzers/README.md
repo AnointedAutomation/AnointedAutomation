@@ -10,6 +10,7 @@ Roslyn analyzers for ownership contracts: the shared per-method ownership flow e
 |---------|-------|----------|
 | AA1000 | Invalid ownership configuration | Error |
 | AA1001 | Use after move | Warning |
+| AA1013 | Conflicting capture in concurrent operation | Warning |
 
 ## Supported patterns
 

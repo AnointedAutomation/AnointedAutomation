@@ -107,7 +107,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Cryptogr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Cryptography.Tests", "AnointedAutomation.Cryptography.Tests\AnointedAutomation.Cryptography.Tests.csproj", "{A516491F-70E0-4562-8E53-AECAF28B19AD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.NativeMemory", "AnointedAutomation.NativeMemory\AnointedAutomation.NativeMemory.csproj", "{AAF0C8D5-9F12-4EAB-B3F1-9E5D-6A2F8C1B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.NativeMemory", "AnointedAutomation.NativeMemory\AnointedAutomation.NativeMemory.csproj", "{AAF0C8D5-9F12-4EAB-B3F1-9E5D6A2F8C1B}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.NativeMemory.Tests", "AnointedAutomation.NativeMemory.Tests\AnointedAutomation.NativeMemory.Tests.csproj", "{B5E2F1C3-8D6A-4F2C-B9E1-7A3C5D9E0F1A}"
 EndProject

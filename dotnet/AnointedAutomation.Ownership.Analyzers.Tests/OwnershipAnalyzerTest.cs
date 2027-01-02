@@ -23,7 +23,11 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         {
             CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>
             {
-                TestCode = source
+                TestCode = source,
+                ReferenceAssemblies = new ReferenceAssemblies(
+                    "net10.0",
+                    new PackageIdentity("Microsoft.NETCore.App.Ref", "10.0.0"),
+                    System.IO.Path.Combine("ref", "net10.0"))
             };
 
             if (referenceOwnership)

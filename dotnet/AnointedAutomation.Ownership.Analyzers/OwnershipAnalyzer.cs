@@ -6,6 +6,7 @@ using AnointedAutomation.Ownership.Analyzers.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.FlowAnalysis;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace AnointedAutomation.Ownership.Analyzers
 {
@@ -25,13 +26,16 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The rule checkers, one per rule.
         /// </summary>
         private static readonly ImmutableArray<IOwnershipRule> Rules =
-            ImmutableArray.Create<IOwnershipRule>(new UseAfterMoveRule());
+            ImmutableArray.Create<IOwnershipRule>(new UseAfterMoveRule(), new ConcurrentCaptureRule());
 
         /// <summary>
         /// Gets the descriptors this analyzer reports.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(OwnershipDescriptors.InvalidConfiguration, OwnershipDescriptors.UseAfterMove);
+            ImmutableArray.Create(
+                OwnershipDescriptors.InvalidConfiguration,
+                OwnershipDescriptors.UseAfterMove,
+                OwnershipDescriptors.ConflictingCapture);
 
         /// <summary>
         /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
@@ -73,12 +77,20 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            ControlFlowGraph cfg = context.GetControlFlowGraph(context.OperationBlocks[0]);
-            OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
-
-            foreach (IOwnershipRule rule in Rules)
+            foreach (IOperation operationBlock in context.OperationBlocks)
             {
-                rule.Check(result, context);
+                if (operationBlock is IParameterInitializerOperation)
+                {
+                    continue;
+                }
+
+                ControlFlowGraph cfg = context.GetControlFlowGraph(operationBlock);
+                OwnershipFlowResult result = OwnershipFlowAnalysis.Run(cfg, symbols, strict);
+
+                foreach (IOwnershipRule rule in Rules)
+                {
+                    rule.Check(result, context);
+                }
             }
         }
 

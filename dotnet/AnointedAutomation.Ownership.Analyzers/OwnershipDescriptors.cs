@@ -12,10 +12,23 @@ namespace AnointedAutomation.Ownership.Analyzers
         private const string HelpLinkBase = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/";
 
         /// <summary>
+        /// AA1013: conflicting captures in concurrent operations.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor ConflictingCapture = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.ConflictingCapture,
+            title: "Conflicting capture in concurrent operation",
+            messageFormat: "Conflicting capture in concurrent operation: {0}",
+            category: OwnershipDiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "An owner or lease captured by a concurrent delegate conflicts with the caller or another concurrent delegate, or a read lease view is not thread-shareable.",
+            helpLinkUri: HelpLinkBase + "AA1013.md");
+
+        /// <summary>
         /// AA1000: the ownership configuration is invalid.
         /// </summary>
         internal static readonly DiagnosticDescriptor InvalidConfiguration = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule1,
+            id: OwnershipDiagnosticIds.InvalidConfiguration,
             title: "Invalid ownership configuration",
             messageFormat: "Invalid ownership configuration: {0}",
             category: OwnershipDiagnosticIds.Category,
@@ -29,7 +42,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// AA1001: a resource is used after it was moved.
         /// </summary>
         internal static readonly DiagnosticDescriptor UseAfterMove = new DiagnosticDescriptor(
-            id: OwnershipDiagnosticIds.Rule2,
+            id: OwnershipDiagnosticIds.UseAfterMove,
             title: "Use after move",
             messageFormat: "Use after move{0}",
             category: OwnershipDiagnosticIds.Category,
