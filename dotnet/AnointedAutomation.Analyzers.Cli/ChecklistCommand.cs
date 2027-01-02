@@ -72,11 +72,12 @@ namespace AnointedAutomation.Analyzers.Cli
 
             if (command.ChecklistPath == null)
             {
-                error.WriteLine("The checklist does not exist: " + command.ChecklistPath);
+                error.WriteLine("No checklist path was given.");
                 return UsageError;
             }
 
             string fullPath = Path.GetFullPath(command.ChecklistPath);
+            if (!File.Exists(fullPath))
             {
                 error.WriteLine("The checklist does not exist: " + command.ChecklistPath);
                 return UsageError;
@@ -167,13 +168,65 @@ namespace AnointedAutomation.Analyzers.Cli
 
         private static string ExtractMarker(string line)
         {
-            int closeBracket = line.IndexOf(']');
+            int closeBracket = line.LastIndexOf(']');
             if (closeBracket < 0)
             {
                 return string.Empty;
             }
 
-            return line.Substring(closeBracket + 1).Trim();
+            string afterBracket = line.Substring(closeBracket + 1).Trim();
+            int metIndex = IndexOfWord(afterBracket, "Met");
+            int naIndex = IndexOfWord(afterBracket, "N/A");
+            if (naIndex < 0)
+            {
+                naIndex = IndexOfWord(afterBracket, "NA");
+            }
+
+            int markerIndex = -1;
+            if (metIndex >= 0 && naIndex >= 0)
+            {
+                markerIndex = Math.Min(metIndex, naIndex);
+            }
+            else if (metIndex >= 0)
+            {
+                markerIndex = metIndex;
+            }
+            else
+            {
+                markerIndex = naIndex;
+            }
+
+            if (markerIndex >= 0)
+            {
+                return afterBracket.Substring(markerIndex).Trim();
+            }
+
+            return afterBracket;
+        }
+
+        private static int IndexOfWord(string value, string word)
+        {
+            int searchFrom = 0;
+            while (searchFrom <= value.Length - word.Length)
+            {
+                int index = value.IndexOf(word, searchFrom, StringComparison.OrdinalIgnoreCase);
+                if (index < 0)
+                {
+                    return -1;
+                }
+
+                bool startOk = index == 0 || !char.IsLetterOrDigit(value[index - 1]);
+                int end = index + word.Length;
+                bool endOk = end >= value.Length || !char.IsLetterOrDigit(value[end]);
+                if (startOk && endOk)
+                {
+                    return index;
+                }
+
+                searchFrom = index + 1;
+            }
+
+            return -1;
         }
 
         private static string ExtractReason(string marker)
