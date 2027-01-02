@@ -116,35 +116,23 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         [Fact]
         public async Task DeleteAsync_WithConcurrencyAndVersion_MatchesVersion()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capturedSql = sql)
-                .ReturnsAsync(1);
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateNonQueryCaptureRepo();
             int affected = await repo.DeleteAsync(9, version: 3, useConcurrency: true);
 
             Assert.Equal(1, affected);
-            Assert.NotNull(capturedSql);
-            Assert.Equal("DELETE FROM \"items\" WHERE \"Id\" = @p0 AND version = @p1", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Equal("DELETE FROM \"items\" WHERE \"Id\" = @p0 AND \"Version\" = @p1", capture.Value);
         }
 
         [Fact]
         public async Task DeleteAsync_WithoutConcurrency_DeletesByKey()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capturedSql = sql)
-                .ReturnsAsync(1);
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateNonQueryCaptureRepo();
             int affected = await repo.DeleteAsync(9);
 
             Assert.Equal(1, affected);
-            Assert.NotNull(capturedSql);
-            Assert.Equal("DELETE FROM \"items\" WHERE \"Id\" = @p0", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Equal("DELETE FROM \"items\" WHERE \"Id\" = @p0", capture.Value);
         }
 
         [Fact]
@@ -181,52 +169,34 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         [Fact]
         public async Task GetPagedAsync_AscendingFirstPage_OmitsWhere()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.QueryAsync<TestEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, Func<NpgsqlDataReader, TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capturedSql = sql)
-                .Returns(ToAsyncEnumerable(new List<TestEntity>()));
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateQueryCaptureRepo();
             List<TestEntity> page = await repo.GetPagedAsync(5);
 
             Assert.Empty(page);
-            Assert.NotNull(capturedSql);
-            Assert.Equal("SELECT \"Id\" AS \"Id\", \"Name\" AS \"Name\", \"Version\" AS \"Version\" FROM \"items\" ORDER BY \"Id\" ASC LIMIT @p0", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Equal("SELECT \"Id\" AS \"Id\", \"Name\" AS \"Name\", \"Version\" AS \"Version\" FROM \"items\" ORDER BY \"Id\" ASC LIMIT @p0", capture.Value);
         }
 
         [Fact]
         public async Task GetPagedAsync_AscendingWithAfter_AddsGreaterThan()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.QueryAsync<TestEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, Func<NpgsqlDataReader, TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capturedSql = sql)
-                .Returns(ToAsyncEnumerable(new List<TestEntity>()));
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateQueryCaptureRepo();
             await repo.GetPagedAsync(5, after: 10);
 
-            Assert.NotNull(capturedSql);
-            Assert.Contains("WHERE \"Id\" > @p0", capturedSql);
-            Assert.Contains("ORDER BY \"Id\" ASC LIMIT @p1", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Contains("WHERE \"Id\" > @p0", capture.Value);
+            Assert.Contains("ORDER BY \"Id\" ASC LIMIT @p1", capture.Value);
         }
 
         [Fact]
         public async Task GetPagedAsync_Descending_UsesLessThanAndDesc()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.QueryAsync<TestEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, Func<NpgsqlDataReader, TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capturedSql = sql)
-                .Returns(ToAsyncEnumerable(new List<TestEntity>()));
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateQueryCaptureRepo();
             await repo.GetPagedAsync(5, after: 10, descending: true);
 
-            Assert.NotNull(capturedSql);
-            Assert.Contains("WHERE \"Id\" < @p0", capturedSql);
-            Assert.Contains("ORDER BY \"Id\" DESC LIMIT @p1", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Contains("WHERE \"Id\" < @p0", capture.Value);
+            Assert.Contains("ORDER BY \"Id\" DESC LIMIT @p1", capture.Value);
         }
 
         [Fact]
@@ -279,47 +249,60 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         [Fact]
         public async Task UpdateAsync_WithConcurrency_MatchesVersion()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capturedSql = sql)
-                .ReturnsAsync(1);
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateNonQueryCaptureRepo();
             int affected = await repo.UpdateAsync(new TestEntity { Id = 9, Name = "new", Version = 2 }, useConcurrency: true);
 
             Assert.Equal(1, affected);
-            Assert.NotNull(capturedSql);
-            Assert.Contains("AND version = @p3", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Contains("AND \"Version\" = @p2", capture.Value);
         }
 
         [Fact]
         public async Task UpdateAsync_WithoutConcurrency_UpdatesAllColumnsExceptKey()
         {
-            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
-            string? capturedSql = null;
-            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
-                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capturedSql = sql)
-                .ReturnsAsync(1);
-
-            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            var (repo, capture) = CreateNonQueryCaptureRepo();
             int affected = await repo.UpdateAsync(new TestEntity { Id = 9, Name = "new", Version = 2 });
 
             Assert.Equal(1, affected);
-            Assert.NotNull(capturedSql);
-            Assert.Contains("UPDATE \"items\" SET", capturedSql);
-            Assert.Contains("\"Name\" = @p0", capturedSql);
-            Assert.Contains("\"Version\" = @p1", capturedSql);
-            Assert.Contains("WHERE \"Id\" = @p2", capturedSql);
-            Assert.DoesNotContain("version = @", capturedSql);
+            Assert.NotNull(capture.Value);
+            Assert.Contains("UPDATE \"items\" SET", capture.Value);
+            Assert.Contains("\"Name\" = @p0", capture.Value);
+            Assert.Contains("\"Version\" = @p1", capture.Value);
+            Assert.Contains("WHERE \"Id\" = @p2", capture.Value);
+            Assert.DoesNotContain("version = @", capture.Value);
         }
 
+        /// <summary>
+        /// A mutable holder for SQL captured by a mocked helper callback.
+        /// </summary>
         private static Mock<IPostgreSqlHelper> CreateHelperMock()
         {
             Mock<IPostgreSqlHelper> mock = new Mock<IPostgreSqlHelper>(MockBehavior.Strict);
             mock.SetupGet(h => h.Schema).Returns((string?)null);
             mock.Setup(h => h.QuoteIdentifier(It.IsAny<string>())).Returns<string>(segment => "\"" + segment.Replace("\"", "\"\"") + "\"");
             return mock;
+        }
+
+        private static (GenericRepository<TestEntity> Repo, SqlCapture Capture) CreateNonQueryCaptureRepo()
+        {
+            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
+            SqlCapture capture = new SqlCapture();
+            helper.Setup(h => h.ExecuteNonQueryAsync(It.IsAny<string>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, IEnumerable<PgParameter>, CancellationToken>((sql, parameters, ct) => capture.Value = sql)
+                .ReturnsAsync(1);
+            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            return (repo, capture);
+        }
+
+        private static (GenericRepository<TestEntity> Repo, SqlCapture Capture) CreateQueryCaptureRepo()
+        {
+            Mock<IPostgreSqlHelper> helper = CreateHelperMock();
+            SqlCapture capture = new SqlCapture();
+            helper.Setup(h => h.QueryAsync<TestEntity>(It.IsAny<string>(), It.IsAny<Func<NpgsqlDataReader, TestEntity>>(), It.IsAny<IEnumerable<PgParameter>>(), It.IsAny<CancellationToken>()))
+                .Callback<string, Func<NpgsqlDataReader, TestEntity>, IEnumerable<PgParameter>, CancellationToken>((sql, map, parameters, ct) => capture.Value = sql)
+                .Returns(ToAsyncEnumerable(new List<TestEntity>()));
+            GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(helper.Object, "items");
+            return (repo, capture);
         }
 
         private static async IAsyncEnumerable<T> ToAsyncEnumerable<T>(IEnumerable<T> items, [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -340,6 +323,15 @@ namespace AnointedAutomation.Repository.PostgreSql.Tests
         {
             /// <summary>A property without an Id.</summary>
             public string? Name { get; set; }
+        }
+
+        /// <summary>
+        /// A mutable holder for SQL captured by a mocked helper callback.
+        /// </summary>
+        private sealed class SqlCapture
+        {
+            /// <summary>The captured SQL, or null before the callback runs.</summary>
+            public string? Value;
         }
 
         /// <summary>

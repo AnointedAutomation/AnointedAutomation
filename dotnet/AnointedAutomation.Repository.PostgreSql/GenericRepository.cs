@@ -203,7 +203,7 @@ namespace AnointedAutomation.Repository.PostgreSql
             string sql;
             if (useConcurrency && _hasVersion && version != null)
             {
-                sql = $"DELETE FROM {_tableName} WHERE {_quotedKeyColumn} = @p0 AND version = @p1";
+                sql = $"DELETE FROM {_tableName} WHERE {_quotedKeyColumn} = @p0 AND {QuoteColumn(GetVersionProperty().Name)} = @p1";
                 parameters.Add(ValueParameter(GetVersionProperty(), "p1", version));
             }
             else
@@ -276,6 +276,8 @@ namespace AnointedAutomation.Repository.PostgreSql
         {
             ArgumentNullException.ThrowIfNull(entity);
             object id = _keyProperty.GetValue(entity)!;
+            bool concurrencyVersion = useConcurrency && _hasVersion;
+            PropertyInfo? versionProperty = concurrencyVersion ? GetVersionProperty() : null;
             List<string> assignments = new List<string>();
             List<PgParameter> parameters = new List<PgParameter>();
             int index = 0;
@@ -283,6 +285,13 @@ namespace AnointedAutomation.Repository.PostgreSql
             {
                 if (column == _keyProperty)
                 {
+                    continue;
+                }
+
+                if (concurrencyVersion && column == versionProperty)
+                {
+                    string quotedVersion = QuoteColumn(versionProperty.Name);
+                    assignments.Add($"{quotedVersion} = {quotedVersion} + 1");
                     continue;
                 }
 
@@ -295,10 +304,9 @@ namespace AnointedAutomation.Repository.PostgreSql
             parameters.Add(KeyParameter(id, "p" + index));
             index++;
 
-            if (useConcurrency && _hasVersion)
+            if (concurrencyVersion && versionProperty != null)
             {
-                PropertyInfo versionProperty = GetVersionProperty();
-                where += $" AND version = @p{index}";
+                where += $" AND {QuoteColumn(versionProperty.Name)} = @p{index}";
                 parameters.Add(ValueParameter(versionProperty, "p" + index, versionProperty.GetValue(entity)));
             }
 
