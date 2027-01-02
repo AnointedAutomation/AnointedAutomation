@@ -26,6 +26,19 @@ namespace AnointedAutomation.Ownership.Analyzers
             customTags: WellKnownDiagnosticTags.CompilationEnd);
 
         /// <summary>
+        /// AA1014: an owner is disposed or moved while a lease is live.
+        /// </summary>
+        internal static readonly DiagnosticDescriptor ReleaseDuringLease = new DiagnosticDescriptor(
+            id: OwnershipDiagnosticIds.Rule15,
+            title: "Release during lease",
+            messageFormat: "Owner is disposed or moved while a lease is live",
+            category: OwnershipDiagnosticIds.Category,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "An owner cannot be disposed or moved while a lease is live.",
+            helpLinkUri: HelpLinkBase + "AA1014.md");
+
+        /// <summary>
         /// AA1001: a resource is used after it was moved.
         /// </summary>
         internal static readonly DiagnosticDescriptor UseAfterMove = new DiagnosticDescriptor(

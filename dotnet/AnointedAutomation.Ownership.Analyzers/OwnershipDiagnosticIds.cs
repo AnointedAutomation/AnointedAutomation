@@ -45,7 +45,7 @@ namespace AnointedAutomation.Ownership.Analyzers
         public const string Rule14 = "AA1013";
 
         /// <summary>
-        /// The id reserved for the fifteenth rule: AA1014 abandoned field.
+        /// The id reserved for the fifteenth rule: AA1014 release during lease.
         /// </summary>
         public const string Rule15 = "AA1014";
 

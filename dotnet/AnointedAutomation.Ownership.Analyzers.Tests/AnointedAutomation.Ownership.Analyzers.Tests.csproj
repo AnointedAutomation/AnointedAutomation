@@ -52,6 +52,7 @@
     <None Include="..\AnointedAutomation.Ownership.Analyzers\AnointedAutomation.Ownership.Analyzers.csproj" Link="package-metadata\AnointedAutomation.Ownership.Analyzers.csproj.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\AnointedAutomation.Ownership.Analyzers\README.md" Link="package-metadata\README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\AnointedAutomation.Ownership.Analyzers\build\AnointedAutomation.Ownership.Analyzers.props" Link="package-metadata\AnointedAutomation.Ownership.Analyzers.props" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\AnointedAutomation.Ownership.Analyzers\build\AnointedAutomation.Ownership.Analyzers.targets" Link="package-metadata\AnointedAutomation.Ownership.Analyzers.targets" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

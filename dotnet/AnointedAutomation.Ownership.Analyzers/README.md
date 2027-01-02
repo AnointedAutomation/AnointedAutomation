@@ -22,11 +22,11 @@ By default AA1001 to AA1015 are warnings and AA1000 reports an invalid configura
 </PropertyGroup>
 ```
 
-The package's `build/AnointedAutomation.Ownership.Analyzers.props` exposes the property to the analyzer as `build_property.AnointedOwnershipStrict` and appends AA1000 through AA1015 to `WarningsAsErrors` when it is `true`. Leaving it unset keeps standard mode; any non-empty value other than `true` or `false` reports AA1000 once and runs in standard mode.
+The package's `build/AnointedAutomation.Ownership.Analyzers.props` exposes the property to the analyzer as `build_property.AnointedOwnershipStrict`, and the packed `build/AnointedAutomation.Ownership.Analyzers.targets` appends AA1000 through AA1015 to `WarningsAsErrors` when it is `true`. The targets file is imported after the project body, so setting the property in the consumer's csproj works. Leaving it unset keeps standard mode; any non-empty value other than `true` or `false` reports AA1000 once and runs in standard mode.
 
 ## Rules
 
-AA1000 and AA1001 report diagnostics today; the remaining ids are reserved for the rules listed below.
+AA1000, AA1001 and AA1014 report diagnostics today; the remaining ids are reserved for the rules listed below.
 
 | Rule ID | Title | Severity |
 |---------|-------|----------|
@@ -44,7 +44,7 @@ AA1000 and AA1001 report diagnostics today; the remaining ids are reserved for t
 | AA1011 | Implicit copy | Reserved |
 | AA1012 | Lease stale | Reserved |
 | AA1013 | Generation mismatch | Reserved |
-| AA1014 | Abandoned field | Reserved |
+| [AA1014](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/docs/AA1014.md) | Release during lease | Warning |
 | AA1015 | Moved struct | Reserved |
 
 ## Supported patterns
@@ -53,6 +53,7 @@ AA1000 and AA1001 report diagnostics today; the remaining ids are reserved for t
 - `x.Move()` moves `x` and returns the live successor.
 - Passing `x` to a `[TransfersOwnership]` parameter moves `x`.
 - `x.Dispose()` releases `x`.
+- `owner.BorrowRead()` or `owner.BorrowWrite()` creates a lease; disposing or moving the owner while the lease is live reports AA1014.
 - A use of `x` after it is moved on any path reports AA1001. The successor and a reassigned owner stay clean.
 
 ## Configuration

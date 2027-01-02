@@ -14,7 +14,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
     public class PackageMetadataTests
     {
         /// <summary>
-        /// Proves the csproj packs the props file under build/ and the analyzer dll under analyzers/dotnet/cs.
+        /// Proves the csproj packs the props and targets files under build/ and the analyzer dll under analyzers/dotnet/cs.
         /// </summary>
         [Fact]
         public void PropsPackedUnderBuild()
@@ -22,24 +22,8 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             string csproj = ReadPackageFile("AnointedAutomation.Ownership.Analyzers.csproj.txt");
 
             Assert.Contains("<None Update=\"build\\AnointedAutomation.Ownership.Analyzers.props\" Pack=\"true\" PackagePath=\"build\\AnointedAutomation.Ownership.Analyzers.props\"", csproj);
+            Assert.Contains("<None Include=\"build\\AnointedAutomation.Ownership.Analyzers.targets\" Pack=\"true\" PackagePath=\"build\\AnointedAutomation.Ownership.Analyzers.targets\"", csproj);
             Assert.Contains("PackagePath=\"analyzers/dotnet/cs\"", csproj);
-        }
-
-        /// <summary>
-        /// Proves strict mode is opt-in: the props file hands a set property to the analyzer, elevates every AA10xx
-        /// rule to an error only when it is true and leaves an unset (empty) property out of the build.
-        /// </summary>
-        [Fact]
-        public void Props_ElevatesAllReservedRulesOnlyWhenStrict()
-        {
-            string props = ReadPackageFile("AnointedAutomation.Ownership.Analyzers.props");
-
-            Assert.Contains("<CompilerVisibleProperty Include=\"AnointedOwnershipStrict\" Condition=\"'$(AnointedOwnershipStrict)' != ''\" />", props);
-            Assert.Contains("Condition=\"'$(AnointedOwnershipStrict)' == 'true'\"", props);
-            for (int n = 1000; n <= 1015; n++)
-            {
-                Assert.Contains("AA" + n.ToString("D4"), props);
-            }
         }
 
         /// <summary>
@@ -57,6 +41,25 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             List<string> expected = Enumerable.Range(1000, 16).Select(n => "AA" + n.ToString("D4")).ToList();
 
             Assert.Equal(expected, listed);
+        }
+
+        /// <summary>
+        /// Proves strict mode is opt-in: the props file hands the property to the analyzer, the packed targets
+        /// elevate every AA10xx rule to an error only when it is true, and an unset or empty property stays standard.
+        /// </summary>
+        [Fact]
+        public void TargetsElevatesAllReservedRulesOnlyWhenStrict()
+        {
+            string props = ReadPackageFile("AnointedAutomation.Ownership.Analyzers.props");
+            string targets = ReadPackageFile("AnointedAutomation.Ownership.Analyzers.targets");
+
+            Assert.Contains("<CompilerVisibleProperty Include=\"AnointedOwnershipStrict\" />", props);
+            Assert.Contains("Condition=\"'$(AnointedOwnershipStrict)' == 'true'\"", targets);
+            Assert.Contains("<WarningsAsErrors>$(WarningsAsErrors);AA1000;", targets);
+            for (int n = 1000; n <= 1015; n++)
+            {
+                Assert.Contains("AA" + n.ToString("D4"), targets);
+            }
         }
 
         private static string ReadPackageFile(string name)

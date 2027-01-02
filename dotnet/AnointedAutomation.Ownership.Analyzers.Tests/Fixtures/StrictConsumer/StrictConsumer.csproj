@@ -17,6 +17,14 @@
 
   <Import Project="$(OwnershipAnalyzersProps)" />
 
+  <PropertyGroup>
+    <AnointedOwnershipStrict Condition="'$(FixtureStrict)' == 'true'">true</AnointedOwnershipStrict>
+    <AnointedOwnershipStrict Condition="'$(FixtureStrict)' == 'false'">false</AnointedOwnershipStrict>
+  </PropertyGroup>
+
+  <!-- The strict elevation is applied after the project body so a property set above takes effect. -->
+  <Import Project="$(OwnershipAnalyzersTargets)" />
+
   <ItemGroup>
     <Compile Remove="Valid/**/*.cs;Violation/**/*.cs;Suppressed/**/*.cs" />
     <Compile Include="$(FixtureCase)/**/*.cs" />

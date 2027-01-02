@@ -128,6 +128,37 @@ class Test
         }
 
         /// <summary>
+        /// A [ReturnsOwnership] call transfers its [TransfersOwnership] arguments, so a later use reports.
+        /// </summary>
+        [Fact]
+        public async Task ReturnsOwnership_TransfersOwnershipArgument_ThenUse_Reported()
+        {
+            string source = @"
+using AnointedAutomation.Ownership;
+
+class Foo { }
+
+class Test
+{
+    [return: ReturnsOwnership]
+    static Owner<Foo> Wrap([TransfersOwnership] Owner<Foo> owned)
+    {
+        return owned;
+    }
+
+    void M()
+    {
+        Owner<Foo> a = Owner<Foo>.Create(() => new Foo(), f => { });
+        Owner<Foo> b = Wrap(a);
+        Foo x = {|AA1001:a|}.Value;
+    }
+}
+";
+
+            await OwnershipAnalyzerTest.VerifyAnalyzerAsync<OwnershipAnalyzer>(source);
+        }
+
+        /// <summary>
         /// The successor returned by Move is clean: no diagnostic.
         /// </summary>
         [Fact]

@@ -25,6 +25,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             string repoRoot = FindRepoRoot();
             string projectPath = Path.Combine(repoRoot, "dotnet", "AnointedAutomation.Ownership.Analyzers.Tests", "Fixtures", "StrictConsumer", "StrictConsumer.csproj");
             string propsPath = Path.Combine(repoRoot, "dotnet", "AnointedAutomation.Ownership.Analyzers", "build", "AnointedAutomation.Ownership.Analyzers.props");
+            string targetsPath = Path.Combine(repoRoot, "dotnet", "AnointedAutomation.Ownership.Analyzers", "build", "AnointedAutomation.Ownership.Analyzers.targets");
 
             StringBuilder arguments = new StringBuilder();
             arguments.Append("build \"");
@@ -33,12 +34,15 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             arguments.Append(fixtureCase);
             arguments.Append(" -p:OwnershipAnalyzersProps=\"");
             arguments.Append(propsPath);
+            arguments.Append("\" -p:OwnershipAnalyzersTargets=\"");
+            arguments.Append(targetsPath);
             arguments.Append("\"");
             if (strict != null)
             {
-                arguments.Append(" -p:AnointedOwnershipStrict=");
+                arguments.Append(" -p:FixtureStrict=");
                 arguments.Append(strict);
             }
+            arguments.Append(" -nodeReuse:false --no-incremental");
 
             ProcessStartInfo startInfo = new ProcessStartInfo("dotnet", arguments.ToString());
             startInfo.WorkingDirectory = repoRoot;
@@ -54,20 +58,23 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
 
                 Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
                 Task<string> errorTask = process.StandardError.ReadToEndAsync();
-                bool exited = process.WaitForExit(300000);
+                DateTime deadline = DateTime.UtcNow.AddSeconds(300);
+                bool exited = process.WaitForExit(RemainingMilliseconds(deadline));
                 if (!exited)
                 {
                     process.Kill(entireProcessTree: true);
-                    process.WaitForExit();
+                    process.WaitForExit(5000);
+                }
+
+                Task[] streamTasks = new Task[] { outputTask, errorTask };
+                bool streamsCompleted = Task.WaitAll(streamTasks, RemainingMilliseconds(deadline));
+                if (!exited || !streamsCompleted)
+                {
+                    Assert.Fail("dotnet build timed out after 300000 ms. Output: " + ReadTask(outputTask) + " Error: " + ReadTask(errorTask));
                 }
 
                 string standardOutput = outputTask.GetAwaiter().GetResult();
                 string standardError = errorTask.GetAwaiter().GetResult();
-
-                if (!exited)
-                {
-                    Assert.Fail("dotnet build timed out after 300000 ms. Output: " + standardOutput + " Error: " + standardError);
-                }
 
                 return new DotnetBuildResult(process.ExitCode, standardOutput, standardError);
             }
@@ -88,6 +95,17 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
             }
 
             throw new DirectoryNotFoundException("Could not locate the repository root from " + AppContext.BaseDirectory + ".");
+        }
+
+        private static string ReadTask(Task<string> task)
+        {
+            return task.Status == TaskStatus.RanToCompletion ? task.Result : string.Empty;
+        }
+
+        private static int RemainingMilliseconds(DateTime deadline)
+        {
+            int remaining = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
+            return remaining < 0 ? 0 : remaining;
         }
     }
 

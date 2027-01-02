@@ -287,7 +287,9 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             return first.Flags == second.Flags
                 && first.Owned == second.Owned
-                && first.LiveLeases.SetEquals(second.LiveLeases);
+                && first.LiveLeases.SetEquals(second.LiveLeases)
+                && first.OwnerResourceId == second.OwnerResourceId
+                && first.LiveLeaseResourceIds.SetEquals(second.LiveLeaseResourceIds);
         }
         private static ControlFlowRegion? FindNestedRegion(ControlFlowRegion region, ControlFlowRegionKind kind)
         {
@@ -324,6 +326,20 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
             return exits;
         }
+        private static IOperation? GetLeaseReceiver(IInvocationOperation invocation)
+        {
+            if (invocation.Instance != null)
+            {
+                return invocation.Instance;
+            }
+
+            if (invocation.TargetMethod.IsExtensionMethod && invocation.Arguments.Length > 0)
+            {
+                return invocation.Arguments[0].Value;
+            }
+
+            return null;
+        }
         private static IMethodSymbol? GetMethodSymbol(ControlFlowGraph cfg)
         {
             SemanticModel? model = cfg.OriginalOperation.SemanticModel;
@@ -352,6 +368,12 @@ namespace AnointedAutomation.Ownership.Analyzers
             }
 
             return ProcessOperation(expression, state, analysisContext, collectUses);
+        }
+        private static bool IsLeaseCreationMethod(IMethodSymbol method)
+        {
+            string methodName = method.Name;
+            return string.Equals(methodName, "BorrowRead", StringComparison.Ordinal)
+                || string.Equals(methodName, "BorrowWrite", StringComparison.Ordinal);
         }
         private static bool IsStructuredExit(ControlFlowBranch? branch)
         {
@@ -386,7 +408,9 @@ namespace AnointedAutomation.Ownership.Analyzers
             {
                 Flags = first.Flags | second.Flags,
                 Owned = first.Owned || second.Owned,
-                LiveLeases = first.LiveLeases.Union(second.LiveLeases)
+                LiveLeases = first.LiveLeases.Union(second.LiveLeases),
+                OwnerResourceId = first.OwnerResourceId == second.OwnerResourceId ? first.OwnerResourceId : null,
+                LiveLeaseResourceIds = first.LiveLeaseResourceIds.Union(second.LiveLeaseResourceIds)
             };
         }
         private static void MergeBindings(
@@ -505,6 +529,16 @@ namespace AnointedAutomation.Ownership.Analyzers
                 return CreateResource(invocation, state, analysisContext);
             }
 
+            if (TryProcessLeaseCreation(invocation, state, analysisContext, collectUses, out int leaseResource))
+            {
+                return leaseResource;
+            }
+
+            if (TryProcessLeaseDispose(invocation, state, analysisContext, collectUses))
+            {
+                return -1;
+            }
+
             if (invocation.Instance != null)
             {
                 ProcessOperation(invocation.Instance, state, analysisContext, collectUses);
@@ -523,10 +557,7 @@ namespace AnointedAutomation.Ownership.Analyzers
                 ProcessOperation(invocation.Instance, state, analysisContext, collectUses);
             }
 
-            foreach (IArgumentOperation argument in invocation.Arguments)
-            {
-                ProcessOperation(argument, state, analysisContext, collectUses);
-            }
+            ProcessArguments(invocation, state, analysisContext, collectUses);
         }
         private static int ProcessMoveInvocation(
             IInvocationOperation invocation,
@@ -542,6 +573,11 @@ namespace AnointedAutomation.Ownership.Analyzers
 
             ResourceFacts? original = state.GetFacts(targetResource);
             bool owned = original != null && original.Owned;
+            if (original != null && original.LiveLeaseResourceIds.Count > 0)
+            {
+                analysisContext.RecordLeaseViolation(invocation, targetResource);
+            }
+
             state.Transition(targetResource, OwnerStates.Moved);
             int successor = analysisContext.GetOrCreateOperationResource(invocation);
             state.SetResource(successor, new ResourceFacts
@@ -716,6 +752,23 @@ namespace AnointedAutomation.Ownership.Analyzers
             bool uncertain = facts.Flags != OwnerStates.Moved;
             analysisContext.RecordUse(operation, operation.Syntax.GetLocation(), uncertain);
         }
+        private static void RemoveLease(StateBuilder state, int ownerResource, int leaseResource)
+        {
+            ResourceFacts? ownerFacts = state.GetFacts(ownerResource);
+            if (ownerFacts == null)
+            {
+                return;
+            }
+
+            state.SetResource(ownerResource, new ResourceFacts
+            {
+                Flags = ownerFacts.Flags,
+                Owned = ownerFacts.Owned,
+                LiveLeases = ownerFacts.LiveLeases,
+                OwnerResourceId = null,
+                LiveLeaseResourceIds = ownerFacts.LiveLeaseResourceIds.Remove(leaseResource)
+            });
+        }
         private static bool StateEquals(OwnershipState first, OwnershipState second)
         {
             if (first.Bindings.Count != second.Bindings.Count || first.Resources.Count != second.Resources.Count)
@@ -868,8 +921,100 @@ namespace AnointedAutomation.Ownership.Analyzers
             int targetResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses);
             if (targetResource >= 0)
             {
+                ResourceFacts? facts = state.GetFacts(targetResource);
+                if (facts != null && facts.OwnerResourceId.HasValue)
+                {
+                    RemoveLease(state, facts.OwnerResourceId.Value, targetResource);
+                }
+                else if (facts != null && facts.LiveLeaseResourceIds.Count > 0)
+                {
+                    analysisContext.RecordLeaseViolation(invocation, targetResource);
+                }
+
                 state.Transition(targetResource, OwnerStates.Released);
             }
+            return true;
+        }
+        private static bool TryProcessLeaseCreation(
+            IInvocationOperation invocation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses,
+            out int leaseResource)
+        {
+            leaseResource = -1;
+            if (!IsLeaseCreationMethod(invocation.TargetMethod))
+            {
+                return false;
+            }
+
+            IOperation? receiver = GetLeaseReceiver(invocation);
+            if (receiver == null)
+            {
+                return false;
+            }
+
+            if (!analysisContext.Symbols.IsLeaseType(invocation.TargetMethod.ReturnType))
+            {
+                return false;
+            }
+
+            int ownerResource = GetResourceIdOfExpression(receiver, state, analysisContext, collectUses);
+            if (ownerResource < 0)
+            {
+                return false;
+            }
+
+            ResourceFacts? ownerFacts = state.GetFacts(ownerResource);
+            if (ownerFacts == null || !ownerFacts.Flags.HasFlag(OwnerStates.Live))
+            {
+                return false;
+            }
+
+            int leaseId = analysisContext.AllocateResourceId();
+            state.SetResource(leaseId, new ResourceFacts
+            {
+                Flags = OwnerStates.Live,
+                Owned = false,
+                OwnerResourceId = ownerResource
+            });
+            state.SetResource(ownerResource, new ResourceFacts
+            {
+                Flags = ownerFacts.Flags,
+                Owned = ownerFacts.Owned,
+                LiveLeases = ownerFacts.LiveLeases,
+                OwnerResourceId = null,
+                LiveLeaseResourceIds = ownerFacts.LiveLeaseResourceIds.Add(leaseId)
+            });
+            leaseResource = leaseId;
+            return true;
+        }
+        private static bool TryProcessLeaseDispose(
+            IInvocationOperation invocation,
+            StateBuilder state,
+            AnalysisContext analysisContext,
+            bool collectUses)
+        {
+            IMethodSymbol method = invocation.TargetMethod;
+            if (method.IsStatic || !string.Equals(method.Name, "Dispose", StringComparison.Ordinal) || method.Parameters.Length != 0)
+            {
+                return false;
+            }
+
+            int leaseResource = GetResourceIdOfExpression(invocation.Instance, state, analysisContext, collectUses);
+            if (leaseResource < 0)
+            {
+                return false;
+            }
+
+            ResourceFacts? facts = state.GetFacts(leaseResource);
+            if (facts == null || !facts.OwnerResourceId.HasValue)
+            {
+                return false;
+            }
+
+            RemoveLease(state, facts.OwnerResourceId.Value, leaseResource);
+            state.Transition(leaseResource, OwnerStates.Released);
             return true;
         }
         private static bool TryProcessMoveInvocation(
@@ -891,7 +1036,9 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
         private sealed class AnalysisContext
         {
+            private readonly List<OwnershipLeaseViolation> _leaseViolations = new List<OwnershipLeaseViolation>();
             private readonly Dictionary<IOperation, int> _operationResources = new Dictionary<IOperation, int>();
+            private readonly HashSet<IOperation> _recordedLeaseViolations = new HashSet<IOperation>();
             private readonly HashSet<IOperation> _recordedUses = new HashSet<IOperation>();
             private readonly List<OwnershipUse> _uses = new List<OwnershipUse>();
             private int _nextResourceId;
@@ -927,7 +1074,8 @@ namespace AnointedAutomation.Ownership.Analyzers
                     State = _aggregate,
                     Bindings = _aggregate.Bindings,
                     Resources = _aggregate.Resources,
-                    Uses = ImmutableArray.CreateRange(_uses)
+                    Uses = ImmutableArray.CreateRange(_uses),
+                    LeaseViolations = ImmutableArray.CreateRange(_leaseViolations)
                 };
             }
 
@@ -941,6 +1089,16 @@ namespace AnointedAutomation.Ownership.Analyzers
                 resourceId = AllocateResourceId();
                 _operationResources.Add(operation, resourceId);
                 return resourceId;
+            }
+
+            internal void RecordLeaseViolation(IOperation operation, int resourceId)
+            {
+                if (!_recordedLeaseViolations.Add(operation))
+                {
+                    return;
+                }
+
+                _leaseViolations.Add(new OwnershipLeaseViolation(operation.Syntax.GetLocation(), resourceId));
             }
 
             internal void RecordUse(IOperation operation, Location location, bool uncertain)
@@ -1050,7 +1208,9 @@ namespace AnointedAutomation.Ownership.Analyzers
                     {
                         Flags = flags,
                         Owned = facts.Owned,
-                        LiveLeases = facts.LiveLeases
+                        LiveLeases = facts.LiveLeases,
+                        OwnerResourceId = facts.OwnerResourceId,
+                        LiveLeaseResourceIds = facts.LiveLeaseResourceIds
                     });
                 }
             }

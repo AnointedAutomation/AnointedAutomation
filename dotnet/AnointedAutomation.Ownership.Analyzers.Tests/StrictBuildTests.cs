@@ -35,9 +35,9 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a violating consumer fails in strict mode, reports AA1001 as an error and carries only AA10xx ids,
-        /// so no AnointedAutomation.Analyzers id appears beside the ownership diagnostics. The fixture holds one
-        /// AA1001 case; the AA1014 case and assertion join this test as soon as the AA1014 rule of #1174 ships.
+        /// Proves a violating consumer fails in strict mode, reports AA1001 and AA1014 as errors and carries only
+        /// AA10xx ids, so no AnointedAutomation.Analyzers id appears beside the ownership diagnostics. The property is
+        /// set in the consumer csproj and the packed targets are imported after the project body.
         /// </summary>
         [Fact]
         public void Violation_Fails_WithAA1001AndAA1014()
@@ -46,6 +46,7 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
 
             Assert.NotEqual(0, result.ExitCode);
             Assert.Contains("error AA1001", result.AllOutput);
+            Assert.Contains("error AA1014", result.AllOutput);
 
             MatchCollection ids = Regex.Matches(result.AllOutput, @"\bAA\d{4}\b");
             Assert.NotEmpty(ids);
@@ -56,15 +57,16 @@ namespace AnointedAutomation.Ownership.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the same violating consumer builds in non-strict mode while still reporting AA1001 as a warning.
+        /// Proves the same violating consumer builds in non-strict mode while still reporting AA1001 and AA1014 as warnings.
         /// </summary>
         [Fact]
         public void Violation_NotStrict_BuildsWithWarnings()
         {
-            DotnetBuildResult result = DotnetBuildRunner.BuildStrictConsumer("Violation", null);
+            DotnetBuildResult result = DotnetBuildRunner.BuildStrictConsumer("Violation", "false");
 
             Assert.True(result.ExitCode == 0, result.AllOutput);
             Assert.Contains("warning AA1001", result.AllOutput);
+            Assert.Contains("warning AA1014", result.AllOutput);
         }
     }
 }

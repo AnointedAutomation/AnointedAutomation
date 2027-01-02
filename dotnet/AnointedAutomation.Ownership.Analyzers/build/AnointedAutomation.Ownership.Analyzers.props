@@ -1,10 +1,5 @@
 <Project>
   <ItemGroup>
-    <!-- An unset property reaches MSBuild as an empty value; only a set value is handed to the analyzer,
-         so an empty value behaves like unset instead of a malformed configuration. -->
-    <CompilerVisibleProperty Include="AnointedOwnershipStrict" Condition="'$(AnointedOwnershipStrict)' != ''" />
+    <CompilerVisibleProperty Include="AnointedOwnershipStrict" />
   </ItemGroup>
-  <PropertyGroup Condition="'$(AnointedOwnershipStrict)' == 'true'">
-    <WarningsAsErrors>$(WarningsAsErrors);AA1000;AA1001;AA1002;AA1003;AA1004;AA1005;AA1006;AA1007;AA1008;AA1009;AA1010;AA1011;AA1012;AA1013;AA1014;AA1015</WarningsAsErrors>
-  </PropertyGroup>
 </Project>

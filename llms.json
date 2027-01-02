@@ -861,7 +861,7 @@
     {
       "id": "AnointedAutomation.Ownership",
       "version": "1.0.0",
-      "targetFramework": "net10.0",
+      "targetFramework": "netstandard2.0",
       "description": "Explicit ownership contracts for .NET: ownership attributes, the allocation-free OwnershipCell state machine (freestanding compatible) and the hosted Owner<T> with exclusive creation, adoption, move and exactly-once release. Checked contracts for the documented patterns, not proven memory safety.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership",
@@ -2472,7 +2472,7 @@
       "id": "AnointedAutomation.Ownership.Analyzers",
       "version": "1.0.0",
       "targetFramework": "netstandard2.0",
-      "description": "Roslyn analyzers for ownership contracts: one OwnershipAnalyzer runs a shared per-method ownership flow engine over live, moved, released and uncertain states through branches, loops and finally blocks, then hands the result to one internal rule checker per rule. Rules AA1000 (invalid ownership configuration) and AA1001 (use after move) are implemented; AA1002 to AA1015 are reserved.",
+      "description": "Roslyn analyzers for ownership contracts: one OwnershipAnalyzer runs a shared per-method ownership flow engine over live, moved, released and uncertain states through branches, loops and finally blocks, then hands the result to one internal rule checker per rule. Rules AA1000 (invalid ownership configuration), AA1001 (use after move) and AA1014 (release during lease) are implemented; AA1002 to AA1013 and AA1015 are reserved.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Ownership.Analyzers",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Ownership.Analyzers",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Ownership.Analyzers/README.md",
@@ -2493,9 +2493,10 @@
         "OwnerStates",
         "ResourceFacts",
         "IOwnershipRule",
-        "UseAfterMoveRule"
+        "UseAfterMoveRule",
+        "ReleaseDuringLeaseRule"
       ],
-      "notes": "A development dependency (developmentDependency true, IncludeBuildOutput false): the analyzer dll ships in analyzers/dotnet/cs, so the package has no lib/ folder and no dependencies, and build/AnointedAutomation.Ownership.Analyzers.props exposes AnointedOwnershipStrict as build_property.AnointedOwnershipStrict and appends AA1000 to AA1015 to WarningsAsErrors when it is true. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. Types are recognized by metadata name (AnointedAutomation.Ownership.Owner`1, ReadLease`1, WriteLease`1), so the analyzer carries no runtime dependency on the Ownership library."
+      "notes": "A development dependency (developmentDependency true, IncludeBuildOutput false): the analyzer dll ships in analyzers/dotnet/cs, so the package has no lib/ folder and no dependencies, and build/AnointedAutomation.Ownership.Analyzers.props exposes AnointedOwnershipStrict as build_property.AnointedOwnershipStrict while the packed build/AnointedAutomation.Ownership.Analyzers.targets appends AA1000 to AA1015 to WarningsAsErrors when it is true. The targets is imported after the project body, so setting the property in the consumer csproj works. netstandard2.0 is deliberate because analyzers load into compilers on older runtimes. Types are recognized by metadata name (AnointedAutomation.Ownership.Owner`1, ReadLease`1, WriteLease`1), so the analyzer carries no runtime dependency on the Ownership library."
     },
     {
       "id": "AnointedAutomation.GrantKit",

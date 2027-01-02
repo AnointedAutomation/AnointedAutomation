@@ -30,6 +30,11 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// </summary>
         public bool Strict { get; set; }
 
+        /// <summary>
+        /// The owner operations that disposed or moved a resource while a lease was live.
+        /// </summary>
+        internal ImmutableArray<OwnershipLeaseViolation> LeaseViolations { get; set; } = ImmutableArray<OwnershipLeaseViolation>.Empty;
+
         internal ImmutableArray<OwnershipUse> Uses { get; set; } = ImmutableArray<OwnershipUse>.Empty;
     }
 
@@ -47,5 +52,21 @@ namespace AnointedAutomation.Ownership.Analyzers
         internal Location Location { get; }
 
         internal bool Uncertain { get; }
+    }
+
+    /// <summary>
+    /// An owner disposal or move that happened while a lease was live.
+    /// </summary>
+    internal sealed class OwnershipLeaseViolation
+    {
+        internal OwnershipLeaseViolation(Location location, int resourceId)
+        {
+            Location = location;
+            ResourceId = resourceId;
+        }
+
+        internal Location Location { get; }
+
+        internal int ResourceId { get; }
     }
 }

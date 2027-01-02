@@ -81,6 +81,20 @@ namespace AnointedAutomation.Ownership.Analyzers
         }
 
         /// <summary>
+        /// True when <paramref name="type"/> is a ReadLease`1 or WriteLease`1.
+        /// </summary>
+        internal bool IsLeaseType(ITypeSymbol? type)
+        {
+            if (type == null)
+            {
+                return false;
+            }
+
+            return (ReadLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, ReadLeaseType))
+                || (WriteLeaseType != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, WriteLeaseType));
+        }
+
+        /// <summary>
         /// True when <paramref name="type"/> is Owner`1.
         /// </summary>
         internal bool IsOwnerType(ITypeSymbol? type)

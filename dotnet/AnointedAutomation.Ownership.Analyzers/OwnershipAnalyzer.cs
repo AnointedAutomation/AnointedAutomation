@@ -25,13 +25,16 @@ namespace AnointedAutomation.Ownership.Analyzers
         /// The rule checkers, one per rule.
         /// </summary>
         private static readonly ImmutableArray<IOwnershipRule> Rules =
-            ImmutableArray.Create<IOwnershipRule>(new UseAfterMoveRule());
+            ImmutableArray.Create<IOwnershipRule>(new UseAfterMoveRule(), new ReleaseDuringLeaseRule());
 
         /// <summary>
         /// Gets the descriptors this analyzer reports.
         /// </summary>
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(OwnershipDescriptors.InvalidConfiguration, OwnershipDescriptors.UseAfterMove);
+            ImmutableArray.Create(
+                OwnershipDescriptors.InvalidConfiguration,
+                OwnershipDescriptors.UseAfterMove,
+                OwnershipDescriptors.ReleaseDuringLease);
 
         /// <summary>
         /// Initializes the analyzer: resolves the ownership symbols once per compilation and registers
@@ -86,6 +89,10 @@ namespace AnointedAutomation.Ownership.Analyzers
         {
             malformedValue = null;
             if (!options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(StrictPropertyKey, out string? value))
+            {
+                return false;
+            }
+            if (string.IsNullOrEmpty(value))
             {
                 return false;
             }
