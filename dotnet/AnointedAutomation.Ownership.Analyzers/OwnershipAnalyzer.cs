@@ -80,12 +80,13 @@ namespace AnointedAutomation.Ownership.Analyzers
 
         private static void CheckOwnership(OperationBlockAnalysisContext context, OwnershipSymbols symbols, bool strict)
         {
-            if (context.OwningSymbol is not IMethodSymbol method)
+            IMethodSymbol? method = context.OwningSymbol as IMethodSymbol;
+            if (method == null)
             {
                 return;
             }
 
-            IOperation? bodyBlock = OwnershipFlowAnalysis.FindBodyBlock(context, method);
+            IOperation? bodyBlock = OwnershipMethodBody.FindBodyBlock(context, method);
             if (bodyBlock == null)
             {
                 return;
